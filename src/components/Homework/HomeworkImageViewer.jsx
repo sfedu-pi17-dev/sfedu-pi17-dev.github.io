@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal } from '@mantine/core';
 import { IconX } from '@tabler/icons-react';
 import { loadHomeworkFile } from '@/pkg/storage.js';
+import HomeworkViewerImage from './HomeworkViewerImage.jsx';
 
 // Фото на весь экран. Собственный object URL не переиспользуем: миниатюра в списке
 // живёт со своим и отзывается при размонтировании, а тут blob читается заново.
@@ -39,12 +40,7 @@ export default function HomeworkImageViewer({ attachment, onClose }) {
           <IconX size={22} />
         </button>
         {url && (
-          <img
-            src={url}
-            alt={attachment.name}
-            className="homeworkViewerImage"
-            onClick={onClose}
-          />
+          <HomeworkViewerImage key={attachment.id} url={url} alt={attachment.name} />
         )}
       </div>
     </Modal>
