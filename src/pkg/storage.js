@@ -115,6 +115,46 @@ export function saveDisabledExtraDisciplines(names) {
   }
 }
 
+// Личные домашние задания по дисциплинам: { [discipline]: [{ id, text, done }] }.
+// Это пользовательские данные, а не кэш расписания, поэтому свой ключ и без envelope:
+// SCHEMA_VERSION расписания их не затрагивает. Пустой объект в хранилище не держим.
+const HOMEWORK_KEY = 'sfedu.homework';
+
+export function loadHomework() {
+  try {
+    const raw = localStorage.getItem(HOMEWORK_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const result = {};
+    for (const [rawKey, rawItems] of Object.entries(parsed)) {
+      const key = rawKey.trim();
+      if (!key || !Array.isArray(rawItems)) continue;
+      const items = [];
+      for (const item of rawItems) {
+        if (!item || typeof item !== 'object') continue;
+        const id = typeof item.id === 'string' ? item.id.trim() : '';
+        const text = typeof item.text === 'string' ? item.text.trim() : '';
+        if (!id || !text) continue;
+        items.push({ id, text, done: !!item.done });
+      }
+      if (items.length) result[key] = items;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export function saveHomework(map) {
+  try {
+    if (map && Object.keys(map).length) localStorage.setItem(HOMEWORK_KEY, JSON.stringify(map));
+    else localStorage.removeItem(HOMEWORK_KEY);
+  } catch {
+    // приватный режим / переполнение хранилища — игнорируем
+  }
+}
+
 // Версия «что нового», которую пользователь уже подтвердил. Пишем её при нажатии «ОК»,
 // чтобы модалка не показывалась повторно на тот же релиз. Отдельный ключ, без envelope.
 const WHATS_NEW_KEY = 'sfedu.whatsNewVersion';

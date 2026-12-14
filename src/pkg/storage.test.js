@@ -8,6 +8,8 @@ import {
   saveGymPairs,
   loadDisabledExtraDisciplines,
   saveDisabledExtraDisciplines,
+  loadHomework,
+  saveHomework,
 } from './storage.js';
 
 // Мок localStorage поднимаем на уровень модуля, чтобы оба describe (кэш и выбор
@@ -122,5 +124,60 @@ describe('выключенные доборные пары', () => {
     saveDisabledExtraDisciplines([]);
     expect(loadDisabledExtraDisciplines()).toEqual([]);
     expect(localStorage.getItem('sfedu.disabledExtraDisciplines')).toBeNull();
+  });
+});
+
+describe('домашние задания', () => {
+  it('по умолчанию пустой объект', () => {
+    expect(loadHomework()).toEqual({});
+  });
+
+  it('сохраняет и загружает списки по дисциплинам', () => {
+    const map = {
+      Физика: [{ id: '1', text: 'Лаба 3', done: false }],
+      Химия: [{ id: '2', text: 'Задачи', done: true }],
+    };
+    saveHomework(map);
+    expect(loadHomework()).toEqual(map);
+  });
+
+  it('битый JSON -> {}', () => {
+    localStorage.setItem('sfedu.homework', '{not json');
+    expect(loadHomework()).toEqual({});
+  });
+
+  it('массив или null на верхнем уровне -> {}', () => {
+    localStorage.setItem('sfedu.homework', JSON.stringify([{ id: '1', text: 'a', done: false }]));
+    expect(loadHomework()).toEqual({});
+    localStorage.setItem('sfedu.homework', 'null');
+    expect(loadHomework()).toEqual({});
+  });
+
+  it('отбрасывает невалидные значения и элементы, обрезает ключи и текст', () => {
+    localStorage.setItem(
+      'sfedu.homework',
+      JSON.stringify({
+        '  Физика  ': [
+          { id: ' 1 ', text: '  Лаба 3 ', done: 1 },
+          { id: '', text: 'без id', done: false },
+          { id: '2', text: '   ', done: false },
+          'not an object',
+          null,
+        ],
+        Химия: 'not an array',
+        '   ': [{ id: '3', text: 'пустой ключ', done: false }],
+        Биология: [],
+      }),
+    );
+    expect(loadHomework()).toEqual({
+      Физика: [{ id: '1', text: 'Лаба 3', done: true }],
+    });
+  });
+
+  it('сохранение {} удаляет ключ', () => {
+    saveHomework({ Физика: [{ id: '1', text: 'Лаба 3', done: false }] });
+    saveHomework({});
+    expect(loadHomework()).toEqual({});
+    expect(localStorage.getItem('sfedu.homework')).toBeNull();
   });
 });

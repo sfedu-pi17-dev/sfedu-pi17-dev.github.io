@@ -3,6 +3,7 @@ import { IconDotsVertical } from '@tabler/icons-react';
 import { isSummerBreak, isCancelledOn, formatTeacher, getSlotState } from '@/pkg/domain.js';
 import TimeRange from './TimeRange.jsx';
 import { ChangedDiscipline, ChangedAudience } from './DiffCells.jsx';
+import HomeworkButton from '@/components/Homework/HomeworkButton.jsx';
 import { formatRemainingLabel, isNumericAudience } from './utils.js';
 
 // Ряды одного дня (6 пар) для одной панели карусели. highlight — состояние текущей/
@@ -12,11 +13,23 @@ import { formatRemainingLabel, isNumericAudience } from './utils.js';
 // глобальной — соседние недели могут содержать свой diff.
 // pane.times — актуальное время каждой пары дня с каскадным сдвигом переопределений;
 // по нему же считаем подпись «до конца/начала», чтобы она шла по реальному времени.
-export default function PaneRows({ pane, changes, now, highlight, pairSel, gymSel, extraSel }) {
+export default function PaneRows({
+  pane,
+  changes,
+  now,
+  highlight,
+  pairSel,
+  gymSel,
+  extraSel,
+  homeworkSel,
+  onOpenHomework,
+}) {
   const { day, week, weekDayMap, dayDates, times } = pane;
   const { toggle, isActive, isInactive } = pairSel || { toggle: () => {}, isActive: () => true, isInactive: () => false };
   const { addGym, removeGym, isGym } = gymSel || { addGym: () => {}, removeGym: () => {}, isGym: () => false };
   const { toggleExtra, isExtraDisabled } = extraSel || { toggleExtra: () => {}, isExtraDisabled: () => false };
+  const { unfinishedFor } = homeworkSel || { unfinishedFor: () => 0 };
+  const openHomework = onOpenHomework || (() => {});
   const weekChanges = changes[week] || {};
   const pairChange = (day, num) => weekChanges[day]?.[num] || null;
   const lectureRemaining = highlight ? formatRemainingLabel(highlight, now, times) : null;
@@ -35,6 +48,9 @@ export default function PaneRows({ pane, changes, now, highlight, pairSel, gymSe
       entry,
       { week, day, lectureNumber: number, isActive, isInactive, isGym, isExtraDisabled },
     );
+    // ДЗ привязываем к дисциплине; у физ-ры и в режиме diff непонятно, к какому предмету
+    // относить список, поэтому там значка нет.
+    const homeworkDiscipline = !gym && !change && entry?.discipline ? entry.discipline : null;
     // «Поставить {дисциплину}» отменяет физ-ру: пара снова посещается, слой физ-ры убираем.
     const toggleAttendance = () => {
       toggle(slot);
@@ -45,7 +61,6 @@ export default function PaneRows({ pane, changes, now, highlight, pairSel, gymSe
       number === highlight?.num ? 'currentLecture' : null,
       change ? 'changedPair' : null,
       cancelled ? 'cancelledPair' : null,
-      rowMenu ? 'groupRow' : null,
       dimmed ? 'groupDimmed' : null,
     ]
       .filter(Boolean)
@@ -89,15 +104,15 @@ export default function PaneRows({ pane, changes, now, highlight, pairSel, gymSe
               ) : entry?.discipline ? (
                 <>
                   <div className="subjectName">
-                    {entry.discipline}
+                    <span className="subjectNameText">{entry.discipline}</span>{' '}
                     {/* У добора после названия серая пометка ({формат}/добор) — отличает
                         дополнительные пары от обычных. Без формата остаётся просто (добор). */}
                     {extra ? (
                       <span className="formatText">
-                        {' '}({[entry.format, 'добор'].filter(Boolean).join('/')})
+                        ({[entry.format, 'добор'].filter(Boolean).join('/')})
                       </span>
                     ) : (
-                      entry.format && <span className="formatText"> ({entry.format})</span>
+                      entry.format && <span className="formatText">({entry.format})</span>
                     )}
                     {entry.subgroup && <span className="subgroupText">{entry.subgroup}</span>}
                   </div>
@@ -123,38 +138,47 @@ export default function PaneRows({ pane, changes, now, highlight, pairSel, gymSe
             </span>
           )}
         </div>
-        {rowMenu && (
+        {(homeworkDiscipline || rowMenu) && (
           <div
-            className="groupMenuWrap"
-            // не даём клику по точкам начать свайп карусели (у неё pointer-обработчики выше)
+            className="rowActions"
+            // не даём клику по кнопкам начать свайп карусели (у неё pointer-обработчики выше)
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <Menu position="top-end" shadow="md" width={230} classNames={{ dropdown: 'pairMenu' }}>
-              <Menu.Target>
-                <button type="button" className="groupMenuBtn" aria-label="Действия пары">
-                  <IconDotsVertical size={16} />
-                </button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                {sel && (
-                  <Menu.Item onClick={toggleAttendance}>
-                    {active
-                      ? `Убрать ${entry?.discipline || 'эту пару'}`
-                      : `Поставить ${entry?.discipline || 'эту пару'}`}
-                  </Menu.Item>
-                )}
-                {showGymItem && (
-                  <Menu.Item onClick={() => (gym ? removeGym(slot) : addGym(slot))}>
-                    {gymItemLabel}
-                  </Menu.Item>
-                )}
-                {showExtraItem && (
-                  <Menu.Item onClick={() => toggleExtra(entry.discipline)}>
-                    {extraItemLabel}
-                  </Menu.Item>
-                )}
-              </Menu.Dropdown>
-            </Menu>
+            {homeworkDiscipline && (
+              <HomeworkButton
+                count={unfinishedFor(homeworkDiscipline)}
+                dimmed={dimmed}
+                onClick={() => openHomework(homeworkDiscipline)}
+              />
+            )}
+            {rowMenu && (
+              <Menu position="top-end" shadow="md" width={230} classNames={{ dropdown: 'pairMenu' }}>
+                <Menu.Target>
+                  <button type="button" className="groupMenuBtn" aria-label="Действия пары">
+                    <IconDotsVertical size={16} />
+                  </button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {sel && (
+                    <Menu.Item onClick={toggleAttendance}>
+                      {active
+                        ? `Убрать ${entry?.discipline || 'эту пару'}`
+                        : `Поставить ${entry?.discipline || 'эту пару'}`}
+                    </Menu.Item>
+                  )}
+                  {showGymItem && (
+                    <Menu.Item onClick={() => (gym ? removeGym(slot) : addGym(slot))}>
+                      {gymItemLabel}
+                    </Menu.Item>
+                  )}
+                  {showExtraItem && (
+                    <Menu.Item onClick={() => toggleExtra(entry.discipline)}>
+                      {extraItemLabel}
+                    </Menu.Item>
+                  )}
+                </Menu.Dropdown>
+              </Menu>
+            )}
           </div>
         )}
       </div>

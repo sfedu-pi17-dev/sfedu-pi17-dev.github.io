@@ -17,6 +17,8 @@ import { usePullToRefresh } from '@/hooks/usePullToRefresh.js';
 import { usePairSelection } from '@/hooks/usePairSelection.js';
 import { useGymPairs } from '@/hooks/useGymPairs.js';
 import { useExtraPairs } from '@/hooks/useExtraPairs.js';
+import { useHomework } from '@/hooks/useHomework.js';
+import HomeworkModal from '@/components/Homework/HomeworkModal.jsx';
 import { useScheduleSource } from './useScheduleSource.js';
 import { useDayCarousel } from './useDayCarousel.js';
 import { weekForOffset } from './utils.js';
@@ -46,6 +48,9 @@ export default function Timetable() {
   const gymSel = useGymPairs();
   // Выключенные доборные пары: флаг хранится по дисциплине, а не по слоту.
   const extraSel = useExtraPairs();
+  // Личные ДЗ по дисциплинам; открытая в модалке дисциплина — состояние экрана.
+  const homeworkSel = useHomework();
+  const [homeworkDiscipline, setHomeworkDiscipline] = useState(null);
 
   // Обновление свайпом вниз: нативный pull-to-refresh отключён из-за overscroll-behavior: none,
   // поэтому делаем свой. Свайп из любого места (но только сверху прокрутки). Вместо сдвига
@@ -291,13 +296,13 @@ export default function Timetable() {
               }}
             >
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[0]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} />
+                <PaneRows pane={panes[0]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={setHomeworkDiscipline} />
               </div>
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[1]} changes={changes} now={now} highlight={lectureState} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} />
+                <PaneRows pane={panes[1]} changes={changes} now={now} highlight={lectureState} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={setHomeworkDiscipline} />
               </div>
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[2]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} />
+                <PaneRows pane={panes[2]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={setHomeworkDiscipline} />
               </div>
             </div>
           </div>
@@ -344,6 +349,15 @@ export default function Timetable() {
           </div>
         </div>
       </div>
+
+      <HomeworkModal
+        discipline={homeworkDiscipline}
+        items={homeworkDiscipline ? homeworkSel.itemsFor(homeworkDiscipline) : []}
+        onAdd={(text) => homeworkSel.add(homeworkDiscipline, text)}
+        onToggle={(id) => homeworkSel.toggle(homeworkDiscipline, id)}
+        onRemove={(id) => homeworkSel.remove(homeworkDiscipline, id)}
+        onClose={() => setHomeworkDiscipline(null)}
+      />
 
       {/* Всплывающее уведомление об ошибке обновления — скрывается через 10 секунд */}
       {toastVisible && (

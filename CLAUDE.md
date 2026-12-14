@@ -26,11 +26,14 @@
 
 - `src/pkg/domain.js` — чистая бизнес-логика без побочных эффектов: время пар (`LECTURE_TIMES`), чередование недель (`getCurrentWeekType`), сегодняшний день, каникулы, отмены, diff и группировка по дню/неделе.
 - `src/pkg/serialization.js` — CSV → нормализованные записи.
-- `src/pkg/storage.js` — кэш расписания в localStorage, envelope `{version: SCHEMA_VERSION, data: []}`.
+пос- `src/pkg/storage.js` — кэш расписания в localStorage, envelope `{version: SCHEMA_VERSION, data: []}`; пользовательские данные (не envelope): `sfedu.deselectedPairs`, `sfedu.gymPairs`, `sfedu.disabledExtraDisciplines`, `sfedu.homework`.
+- `src/pkg/homework.js` — чистые операции над личными ДЗ `{ [discipline]: [{ id, text, done }] }`.
 - `src/pkg/api.js` — URL и `fetchScheduleCsv()`.
 - `src/pkg/theme.js` — тема Mantine.
 - `src/pkg/whatsnew.js` — список релизов `WHATS_NEW` (версия-дата + изменения) для модалки «Что нового» на старте.
+- `src/hooks/useHomework.js` — состояние ДЗ поверх `storage.js` + `homework.js`.
 - `src/components/Timetable/` — всё расписание: карусель дней (свайп), панели, баннер изменений.
+- `src/components/Homework/` — кнопка с бейджем в строке пары, модалка со списком заданий по дисциплине.
 
 ### Определения окружения (vite.config.js)
 

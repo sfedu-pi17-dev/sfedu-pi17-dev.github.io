@@ -1,0 +1,70 @@
+/* Кнопка в строке пары: те же габариты и нейтральный вид, что у кнопки-точек.
+   position: relative — для абсолютного бейджа в углу. */
+.homeworkBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: var(--mantine-radius-sm);
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.homeworkBtn:hover {
+  background-color: var(--mantine-color-default-hover);
+  color: var(--mantine-color-text);
+}
+
+/* Активный цвет — когда есть незавершённые задания (тот же синий, что у выбранного дня) */
+.homeworkBtnActive,
+.homeworkBtnActive:hover {
+  color: var(--mantine-color-blue-filled);
+}
+
+/* Исключённая пара: значок остаётся точкой входа, но не акцентирует внимание */
+.homeworkBtnDimmed,
+.homeworkBtnDimmed:hover {
+  color: var(--mantine-color-dimmed);
+}
+
+.homeworkBadge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--mantine-color-blue-filled);
+  color: var(--mantine-color-white);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+}
+
+.homeworkList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+}
+
+.homeworkItem {
+  padding: 2px 0;
+}
+
+/* Длинный текст переносится, не распирая строку и не выталкивая корзину */
+.homeworkText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  /* Перенос строки, добавленный Shift+Enter, должен сохраняться в списке */
+  white-space: pre-wrap;
+}
