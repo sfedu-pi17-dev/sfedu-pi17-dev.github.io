@@ -359,6 +359,7 @@ export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
         }
         onAdd={(title, text, files) => homeworkSel.add(homeworkDiscipline, title, text, files)}
         onArchive={(id) => homeworkSel.archive(homeworkDiscipline, id)}
+        onRestore={(id) => homeworkSel.restore(homeworkDiscipline, id)}
         onRemove={(id) => homeworkSel.remove(homeworkDiscipline, id)}
         onAttach={(itemId, files) => homeworkSel.attach(homeworkDiscipline, itemId, files)}
         onRemoveAttachment={(itemId, attachmentId) =>

@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Group, Checkbox, Text, ActionIcon, Button } from '@mantine/core';
-import { IconArchive, IconPaperclip, IconTrash, IconX } from '@tabler/icons-react';
+import {
+  IconArchive,
+  IconArrowBackUp,
+  IconPaperclip,
+  IconTrash,
+  IconX,
+} from '@tabler/icons-react';
 import { attachmentsOf, formatFileSize } from '@/pkg/homework.js';
 import HomeworkImage from './HomeworkImage.jsx';
 
@@ -14,13 +20,14 @@ const archivedDateFormatter = new Intl.DateTimeFormat('ru-RU', {
   year: 'numeric',
 });
 
-// Карточка задания. В свёрнутом виде показываем заголовок (или тело, обрезанное
-// двумя строками, если заголовка нет); полное тело и вложения раскрываются кнопкой.
-// В архиве карточка та же, но без чекбокса и действий.
+// Карточка задания. В свёрнутом виде заголовок крупным шрифтом и одна строка-превью
+// тела (без заголовка тело занимает две строки); полное тело и вложения раскрываются
+// кнопкой. В архиве карточка та же, но без чекбокса и действий.
 export default function HomeworkNote({
   item,
   archived = false,
   onArchive,
+  onRestore,
   onRemove,
   onAttach,
   onOpenImage,
@@ -42,9 +49,9 @@ export default function HomeworkNote({
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   // Замер только свёрнутого вида: в развёрнутом текст не обрезан, и проверка
-  // «выходит за две строки» всегда давала бы false. После сворачивания пересчёт.
+  // «не помещается в превью» всегда давала бы false. После сворачивания пересчёт.
   useEffect(() => {
-    if (expanded || title) return undefined;
+    if (expanded) return undefined;
     const element = textRef.current;
     if (!element) return undefined;
     const check = () => setExcerptOverflows(element.scrollHeight > element.clientHeight + 1);
@@ -70,11 +77,11 @@ export default function HomeworkNote({
     setArchiving(false);
   };
 
-  // С заголовком тело и вложения по умолчанию скрыты, поэтому раскрыть можно всегда;
-  // без заголовка — только когда текст не помещается в две строки или есть вложения.
-  const expandable = title
-    ? Boolean(text) || attachments.length > 0
-    : excerptOverflows || attachments.length > 0;
+  // Свёрнутая карточка показывает превью тела (одна строка под заголовком или две
+  // строки без него), поэтому раскрывать есть что только когда превью обрезано.
+  const expandable = excerptOverflows || attachments.length > 0;
+  let bodyClass = 'homeworkText';
+  if (!expanded) bodyClass += title ? ' homeworkPreview' : ' homeworkExcerpt';
 
   return (
     <div className={`homeworkItem${archiving ? ' homeworkItemArchiving' : ''}`}>
@@ -93,15 +100,16 @@ export default function HomeworkNote({
         )}
         <div className="homeworkNoteContent">
           {title && (
-            <Text fw={600} size="sm" className="homeworkTitle">
+            <Text fw={700} className="homeworkTitle" title={title}>
               {title}
             </Text>
           )}
-          {(!title || expanded) && text && (
+          {text && (
             <Text
               ref={textRef}
               size="sm"
-              className={!title && !expanded ? 'homeworkText homeworkExcerpt' : 'homeworkText'}
+              c={!expanded && title ? 'dimmed' : undefined}
+              className={bodyClass}
             >
               {text}
             </Text>
@@ -142,22 +150,32 @@ export default function HomeworkNote({
           </Button>
         </div>
       )}
-      {archived && item.archivedAt > 0 && (
-        <Text size="xs" c="dimmed" className="homeworkArchivedDate">
-          Выполнено {archivedDateFormatter.format(new Date(item.archivedAt))}
-        </Text>
-      )}
-      {expandable && (
-        <Button
-          variant="subtle"
-          color="gray"
-          size="compact-xs"
-          className="homeworkExpand"
-          disabled={archiving}
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {expanded ? 'Свернуть' : 'Развернуть'}
-        </Button>
+      {(archived || expandable) && (
+        <div className="homeworkNoteActions">
+          {archived && (
+            <Button
+              variant="subtle"
+              color="gray"
+              size="compact-xs"
+              leftSection={<IconArrowBackUp size={14} />}
+              onClick={() => onRestore?.(item.id)}
+            >
+              Вернуть
+            </Button>
+          )}
+          {expandable && (
+            <Button
+              variant="subtle"
+              color="gray"
+              size="compact-xs"
+              className="homeworkExpand"
+              disabled={archiving}
+              onClick={() => setExpanded((value) => !value)}
+            >
+              {expanded ? 'Свернуть' : 'Развернуть'}
+            </Button>
+          )}
+        </div>
       )}
       {expanded && images.length > 0 && (
         <div className="homeworkImages">
@@ -207,6 +225,11 @@ export default function HomeworkNote({
             </span>
           ))}
         </div>
+      )}
+      {archived && item.archivedAt > 0 && (
+        <Text size="xs" c="dimmed" className="homeworkArchivedDate">
+          Выполнено {archivedDateFormatter.format(new Date(item.archivedAt))}
+        </Text>
       )}
     </div>
   );

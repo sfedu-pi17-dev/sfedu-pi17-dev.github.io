@@ -14,6 +14,7 @@ import {
   attachFiles,
   removeAttachment,
   archiveItem,
+  restoreItem,
   pruneArchive,
   retentionMs,
   isArchiveRetention,
@@ -171,6 +172,23 @@ describe('archiveItem', () => {
     expect(archiveItem(map, 'Физика', '1')).toBe(map);
     expect(archiveItem(map, 'Физика', 'nope')).toBe(map);
     expect(archiveItem(map, 'Химия', '1')).toBe(map);
+  });
+});
+
+describe('restoreItem', () => {
+  const map = { Физика: [{ id: '1', text: 'Лаба', archivedAt: 100 }] };
+
+  it('снимает отметку выполнения, не мутируя исходный map', () => {
+    const next = restoreItem(map, 'Физика', '1');
+    expect(next.Физика[0]).toEqual({ id: '1', text: 'Лаба' });
+    expect(map.Физика[0].archivedAt).toBe(100);
+  });
+
+  it('активное или неизвестное задание -> тот же объект по ссылке', () => {
+    const active = { Физика: [{ id: '1', text: 'Лаба' }] };
+    expect(restoreItem(active, 'Физика', '1')).toBe(active);
+    expect(restoreItem(map, 'Физика', 'nope')).toBe(map);
+    expect(restoreItem(map, 'Химия', '1')).toBe(map);
   });
 });
 

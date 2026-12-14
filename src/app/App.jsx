@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AppShell, Group, Title } from '@mantine/core';
 import { loadHomeworkEnabled, saveHomeworkEnabled } from '@/pkg/storage.js';
 import { useHomework } from '@/hooks/useHomework.js';
-import ThemeMenu from '@/components/ThemeMenu.jsx';
+import ThemeMenu from '@/components/ThemeMenu';
 import Timetable from '@/components/Timetable/index.jsx';
 import WhatsNewModal from '@/components/WhatsNewModal.jsx';
 import ConnectingText from '@/components/ConnectingText/index.jsx';

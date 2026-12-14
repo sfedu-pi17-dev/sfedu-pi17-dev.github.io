@@ -11,6 +11,7 @@ import {
 } from '@tabler/icons-react';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt.js';
 import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/homework.js';
+import './ThemeMenu.css';
 
 export default function ThemeMenu({
   homeworkEnabled,
@@ -36,7 +37,7 @@ export default function ThemeMenu({
           <IconSettings size={20} />
         </ActionIcon>
       </Menu.Target>
-      <Menu.Dropdown>
+      <Menu.Dropdown className="settingsMenu">
         <Menu.Label>Тема оформления</Menu.Label>
         <Menu.Item
           leftSection={<IconDeviceLaptop size={14} />}
@@ -76,7 +77,7 @@ export default function ThemeMenu({
           <Menu.Sub>
             <Menu.Sub.Target>
               <Menu.Sub.Item leftSection={<IconArchive size={14} />}>
-                Хранить выполненные
+                Очищать архив ДЗ через
               </Menu.Sub.Item>
             </Menu.Sub.Target>
             <Menu.Sub.Dropdown>

@@ -144,6 +144,23 @@ export function archiveItem(map, discipline, id, now = Date.now()) {
   };
 }
 
+// Возврат из архива: снимаем отметку выполнения, задание снова становится активным.
+export function restoreItem(map, discipline, id) {
+  const key = normalizeDiscipline(discipline);
+  const items = map?.[key];
+  const item = items?.find((entry) => entry.id === id);
+  if (!item || !item.archivedAt) return map;
+  return {
+    ...map,
+    [key]: items.map((entry) => {
+      if (entry.id !== id) return entry;
+      const restored = { ...entry };
+      delete restored.archivedAt;
+      return restored;
+    }),
+  };
+}
+
 // Удаляет из архива задания, пролежавшие дольше выбранного срока. «Сразу» —
 // нулевой срок, поэтому только что выполненное задание убирается немедленно.
 export function pruneArchive(map, retention = DEFAULT_ARCHIVE_RETENTION, now = Date.now()) {

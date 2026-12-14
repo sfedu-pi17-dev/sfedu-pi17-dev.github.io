@@ -14,6 +14,7 @@ import {
   attachFiles,
   removeAttachment as removeAttachmentFromMap,
   archiveItem,
+  restoreItem,
   pruneArchive,
   removeItem,
   attachmentsOf,
@@ -127,6 +128,7 @@ export function useHomework() {
       const next = pruneArchive(archived, retention);
       commit(next, [], removedAttachmentIds(map, next));
     },
+    restore: (discipline, id) => commit(restoreItem(map, discipline, id)),
     remove: (discipline, id) => {
       const item = itemsOf(map, discipline).find((entry) => entry.id === id);
       const removedFileIds = attachmentsOf(item).map((attachment) => attachment.id);

@@ -20,6 +20,7 @@ export default function HomeworkScreen({
   archivedItems,
   onAdd,
   onArchive,
+  onRestore,
   onRemove,
   onAttach,
   onRemoveAttachment,
@@ -207,6 +208,7 @@ export default function HomeworkScreen({
                 key={item.id}
                 item={item}
                 archived
+                onRestore={onRestore}
                 onOpenImage={openImage}
                 onDownloadAttachment={downloadAttachment}
               />
