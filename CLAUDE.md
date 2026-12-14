@@ -26,8 +26,8 @@
 
 - `src/pkg/domain.js` — чистая бизнес-логика без побочных эффектов: время пар (`LECTURE_TIMES`), чередование недель (`getCurrentWeekType`), сегодняшний день, каникулы, отмены, diff и группировка по дню/неделе.
 - `src/pkg/serialization.js` — CSV → нормализованные записи.
-- `src/pkg/storage.js` — кэш расписания в localStorage, envelope `{version: SCHEMA_VERSION, data: []}`; пользовательские настройки в localStorage (не envelope): `sfedu.deselectedPairs`, `sfedu.gymPairs`, `sfedu.disabledExtraDisciplines`, `sfedu.homeworkEnabled` (по умолчанию выключено; переключатель в меню настроек); личные ДЗ и файлы — в IndexedDB (БД `sfedu.homework`, таблицы `disciplines` и `files`, функции `loadHomework` / `persistHomework` / `loadHomeworkFile`).
-- `src/pkg/homework.js` — чистые операции над личными заметками-ДЗ `{ [discipline]: [{ id, title?, text, done, attachments? }] }` (метаданные вложений, без blob'ов).
+- `src/pkg/storage.js` — кэш расписания в localStorage, envelope `{version: SCHEMA_VERSION, data: []}`; пользовательские настройки в localStorage (не envelope): `sfedu.deselectedPairs`, `sfedu.gymPairs`, `sfedu.disabledExtraDisciplines`, `sfedu.homeworkEnabled` (по умолчанию выключено; переключатель в меню настроек), `sfedu.homeworkArchiveRetention` (срок автоочистки архива, по умолчанию `month`); личные ДЗ и файлы — в IndexedDB (БД `sfedu.homework`, таблицы `disciplines` и `files`, функции `loadHomework` / `persistHomework` / `loadHomeworkFile`).
+- `src/pkg/homework.js` — чистые операции над личными заданиями `{ [discipline]: [{ id, title?, text, archivedAt?, attachments? }] }` (метаданные вложений, без blob'ов): выполнение помечает `archivedAt`, `pruneArchive` чистит архив по сроку, `ARCHIVE_RETENTION_OPTIONS` — варианты срока для меню.
 - `src/pkg/api.js` — URL и `fetchScheduleCsv()`.
 - `src/pkg/theme.js` — тема Mantine.
 - `src/pkg/whatsnew.js` — список релизов `WHATS_NEW` (версия-дата + изменения) для модалки «Что нового» на старте.
@@ -35,7 +35,7 @@
 - `src/hooks/useHomework.js` — состояние ДЗ поверх `storage.js` + `homework.js`.
 - `src/hooks/useBackScreen.js` — состояние полноэкранного слоя (экран ДЗ, просмотр фото) поверх `backNavigation.js`.
 - `src/components/Timetable/` — всё расписание: карусель дней (свайп), панели, баннер изменений.
-- `src/components/Homework/` — кнопка с бейджем в строке пары, полноэкранный экран заметок по дисциплине (назад — стрелка в шапке и системный жест через историю, см. `src/hooks/useBackScreen.js`): кнопка «Новая заметка» открывает редактор (заголовок опционально + тело + вложения), карточки заметок в свёрнутом виде показывают заголовок или две строки тела, полный текст и вложения раскрываются кнопкой, превью прикреплённых фото и их полноэкранный просмотр.
+- `src/components/Homework/` — кнопка с бейджем в строке пары, полноэкранный экран заданий по дисциплине (назад — стрелка в шапке и системный жест через историю, см. `src/hooks/useBackScreen.js`): заголовок шапки «ДЗ <дисциплина>» с обрезкой троеточием, кнопка «Новое задание» открывает редактор (заголовок опционально + тело + вложения), карточки в свёрнутом виде показывают заголовок или две строки тела, полный текст и вложения раскрываются кнопкой. Отметка круглым чекбоксом запускает 3-секундную полоску с отменой, после чего задание уходит в архив; кнопка «Архив» открывает отдельный экран с выполненными заданиями и датами. Превью прикреплённых фото и полноэкранный просмотр.
 
 ### Определения окружения (vite.config.js)
 

@@ -1,12 +1,20 @@
-import { useEffect, useState } from 'react';
-import { loadHomework, persistHomework } from '@/pkg/storage.js';
+import { useEffect, useRef, useState } from 'react';
 import {
+  loadHomework,
+  persistHomework,
+  loadArchiveRetention,
+  saveArchiveRetention,
+} from '@/pkg/storage.js';
+import {
+  isArchiveRetention,
   itemsOf,
   unfinishedCount,
+  archivedItems,
   addItem,
   attachFiles,
   removeAttachment as removeAttachmentFromMap,
-  toggleItem,
+  archiveItem,
+  pruneArchive,
   removeItem,
   attachmentsOf,
 } from '@/pkg/homework.js';
@@ -31,17 +39,45 @@ function makeFileRecords(files, attachments) {
   return files.map((file, index) => ({ ...attachments[index], blob: file }));
 }
 
+function attachmentIds(map) {
+  const ids = [];
+  for (const items of Object.values(map || {})) {
+    for (const item of items) {
+      for (const attachment of attachmentsOf(item)) ids.push(attachment.id);
+    }
+  }
+  return ids;
+}
+
+// Файлы удалённых заданий (например, вычищенных из архива) держать в IndexedDB незачем.
+function removedAttachmentIds(prev, next) {
+  const kept = new Set(attachmentIds(next));
+  return attachmentIds(prev).filter((id) => !kept.has(id));
+}
+
 // Домашние задания пользователя: map «дисциплина -> список заданий» в IndexedDB.
 // Загрузка асинхронная; до её завершения список пуст, а операции применяются к
 // уже загруженному состоянию. commit сравнивает результат по ссылке: невалидные
 // операции возвращают тот же map, и мы не пишем зря.
 export function useHomework() {
   const [map, setMap] = useState(() => ({}));
+  const [retention, setRetentionState] = useState(loadArchiveRetention);
+  // Срок нужен и асинхронной загрузке (она может завершиться уже после смены
+  // настройки), поэтому храним его в ref и обновляем эффектом, а не в рендере.
+  const retentionRef = useRef(retention);
+  useEffect(() => {
+    retentionRef.current = retention;
+  }, [retention]);
 
   useEffect(() => {
     let cancelled = false;
-    loadHomework().then((loaded) => {
-      if (!cancelled) setMap(loaded);
+    loadHomework().then((loadedMap) => {
+      if (cancelled) return;
+      const pruned = pruneArchive(loadedMap, retentionRef.current);
+      setMap(pruned);
+      if (pruned !== loadedMap) {
+        void persistHomework(pruned, [], removedAttachmentIds(loadedMap, pruned));
+      }
     });
     return () => {
       cancelled = true;
@@ -54,8 +90,24 @@ export function useHomework() {
     void persistHomework(next, files, removedFileIds);
   };
 
+  // Срок меняется только из меню, поэтому чистим архив прямо в обработчике,
+  // а не эффектом: заодно сразу убираем файлы удалённых заданий.
+  const setRetention = (value) => {
+    if (!isArchiveRetention(value) || value === retention) return;
+    saveArchiveRetention(value);
+    setRetentionState(value);
+    const pruned = pruneArchive(map, value);
+    if (pruned !== map) {
+      setMap(pruned);
+      void persistHomework(pruned, [], removedAttachmentIds(map, pruned));
+    }
+  };
+
   return {
+    retention,
+    setRetention,
     itemsFor: (discipline) => itemsOf(map, discipline),
+    archivedFor: (discipline) => archivedItems(itemsOf(map, discipline)),
     unfinishedFor: (discipline) => unfinishedCount(itemsOf(map, discipline)),
     add: (discipline, title, text, files = []) => {
       const attachments = makeAttachments(files);
@@ -70,7 +122,11 @@ export function useHomework() {
     removeAttachment: (discipline, itemId, attachmentId) => {
       commit(removeAttachmentFromMap(map, discipline, itemId, attachmentId), [], [attachmentId]);
     },
-    toggle: (discipline, id) => commit(toggleItem(map, discipline, id)),
+    archive: (discipline, id) => {
+      const archived = archiveItem(map, discipline, id);
+      const next = pruneArchive(archived, retention);
+      commit(next, [], removedAttachmentIds(map, next));
+    },
     remove: (discipline, id) => {
       const item = itemsOf(map, discipline).find((entry) => entry.id === id);
       const removedFileIds = attachmentsOf(item).map((attachment) => attachment.id);

@@ -56,15 +56,71 @@
 }
 
 /* Каждая заметка — отдельная карточка на серой подложке экрана; у самого списка
-   видимой рамки/фона нет, он только раскладывает карточки. */
+   видимой рамки/фона нет, он только раскладывает карточки.
+   Поверхность та же, что у строк пар в расписании (--mantine-color-default),
+   поэтому в тёмной теме карточки не темнее карточки расписания. */
 .homeworkItem {
   display: flex;
   flex-direction: column;
   padding: var(--mantine-spacing-sm);
-  background-color: var(--mantine-color-body);
+  background-color: var(--mantine-color-default);
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-xl);
   box-shadow: var(--mantine-shadow-sm);
+}
+
+.homeworkItem .mantine-Checkbox-input {
+  border-radius: 50%;
+}
+
+/* Пока идёт перенос в архив, содержимое задания недоступно и приглушено */
+.homeworkItemArchiving .homeworkNoteContent,
+.homeworkItemArchiving .homeworkExpand {
+  opacity: 0.5;
+}
+
+.homeworkArchivedIcon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--mantine-color-dimmed);
+}
+
+.homeworkArchivedDate {
+  margin-top: 4px;
+  margin-left: 28px;
+}
+
+/* Полоска трёхсекундной задержки перед отправкой в архив и кнопка отмены */
+.homeworkArchiveRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  margin: 6px 0 0 28px;
+}
+
+.homeworkArchiveBar {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--mantine-color-default-hover);
+  overflow: hidden;
+}
+
+.homeworkArchiveBar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  border-radius: inherit;
+  background: var(--mantine-color-blue-filled);
+  animation: homeworkArchiveFill 3s linear forwards;
+}
+
+@keyframes homeworkArchiveFill {
+  to {
+    width: 100%;
+  }
 }
 
 /* Заголовок и тело занимают всю ширину между чекбоксом и кнопками */
@@ -315,6 +371,25 @@
 .homeworkTitle {
   overflow-wrap: break-word;
   word-break: break-word;
+}
+
+/* Обёртка заголовка в шапке модалки по умолчанию не сжимается: без этого
+   длинное название распирало бы шапку и обрезалось краем экрана, а не троеточием. */
+.homeworkScreenHeader .mantine-Modal-title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Заголовок шапки «ДЗ <дисциплина>»: одна строка, длинное название обрезаем троеточием.
+   text-wrap перебиваем явно: Mantine Title задаёт его через переменную и иначе
+   разрешает перенос, из-за чего text-overflow не срабатывает. */
+.homeworkScreenHeader .homeworkScreenTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-wrap: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* Длинный текст переносится, не распирая строку и не выталкивая корзину */

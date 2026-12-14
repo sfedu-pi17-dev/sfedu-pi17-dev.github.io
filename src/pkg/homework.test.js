@@ -2,14 +2,21 @@ import { describe, it, expect } from 'vitest';
 import {
   EMPTY_ITEMS,
   EMPTY_ATTACHMENTS,
+  DEFAULT_ARCHIVE_RETENTION,
+  ARCHIVE_RETENTION_MS,
   normalizeDiscipline,
   itemsOf,
   attachmentsOf,
   unfinishedCount,
+  activeItems,
+  archivedItems,
   addItem,
   attachFiles,
   removeAttachment,
-  toggleItem,
+  archiveItem,
+  pruneArchive,
+  retentionMs,
+  isArchiveRetention,
   removeItem,
   formatFileSize,
 } from './homework.js';
@@ -34,7 +41,7 @@ describe('itemsOf', () => {
   });
 
   it('находит список по нормализованному ключу', () => {
-    const items = [{ id: '1', text: 'Читать', done: false }];
+    const items = [{ id: '1', text: 'Читать' }];
     expect(itemsOf({ Программирование: items }, ' Программирование ')).toBe(items);
   });
 });
@@ -42,26 +49,26 @@ describe('itemsOf', () => {
 describe('addItem', () => {
   const id = 'id-1';
 
-  it('обрезает текст и ставит done: false', () => {
+  it('обрезает текст', () => {
     const next = addItem({}, 'Физика', { text: '  Лаба 3 ' }, id);
-    expect(next).toEqual({ Физика: [{ id, text: 'Лаба 3', done: false }] });
+    expect(next).toEqual({ Физика: [{ id, text: 'Лаба 3' }] });
   });
 
   it('сохраняет заголовок и тело', () => {
     const next = addItem({}, 'Физика', { title: '  Конспект ', text: ' Глава 3 ' }, id);
-    expect(next.Физика[0]).toEqual({ id, title: 'Конспект', text: 'Глава 3', done: false });
+    expect(next.Физика[0]).toEqual({ id, title: 'Конспект', text: 'Глава 3' });
   });
 
   it('заметка только с заголовком валидна', () => {
     const next = addItem({}, 'Физика', { title: 'Конспект' }, id);
-    expect(next.Физика[0]).toEqual({ id, title: 'Конспект', text: '', done: false });
+    expect(next.Физика[0]).toEqual({ id, title: 'Конспект', text: '' });
   });
 
   it('дописывает в существующий список дисциплины', () => {
-    const map = { Физика: [{ id: 'old', text: 'Лаба 2', done: true }] };
+    const map = { Физика: [{ id: 'old', text: 'Лаба 2', archivedAt: 1 }] };
     const next = addItem(map, 'Физика', { text: 'Лаба 3' }, id);
     expect(next.Физика).toHaveLength(2);
-    expect(next.Физика[1]).toEqual({ id, text: 'Лаба 3', done: false });
+    expect(next.Физика[1]).toEqual({ id, text: 'Лаба 3' });
   });
 
   it('игнорирует пустые заголовок и тело, а также пустую дисциплину', () => {
@@ -72,7 +79,7 @@ describe('addItem', () => {
   });
 
   it('не мутирует исходный map', () => {
-    const map = { Физика: [{ id: 'old', text: 'Лаба 2', done: false }] };
+    const map = { Физика: [{ id: 'old', text: 'Лаба 2' }] };
     const copy = structuredClone(map);
     addItem(map, 'Физика', { text: 'Лаба 3' }, id);
     expect(map).toEqual(copy);
@@ -86,19 +93,19 @@ describe('addItem', () => {
 
   it('без вложений не добавляет пустой массив', () => {
     const next = addItem({}, 'Физика', { text: 'Лаба 3' }, id);
-    expect(next.Физика[0]).toEqual({ id, text: 'Лаба 3', done: false });
+    expect(next.Физика[0]).toEqual({ id, text: 'Лаба 3' });
   });
 });
 
 describe('attachmentsOf', () => {
   it('возвращает стабильный пустой массив без вложений', () => {
-    expect(attachmentsOf({ id: '1', text: 'a', done: false })).toBe(EMPTY_ATTACHMENTS);
+    expect(attachmentsOf({ id: '1', text: 'a' })).toBe(EMPTY_ATTACHMENTS);
     expect(attachmentsOf(null)).toBe(EMPTY_ATTACHMENTS);
   });
 });
 
 describe('attachFiles', () => {
-  const map = { Физика: [{ id: '1', text: 'Лаба', done: false }] };
+  const map = { Физика: [{ id: '1', text: 'Лаба' }] };
   const attachment = { id: 'f1', name: 'лаб.pdf', type: 'application/pdf', size: 10 };
 
   it('дописывает вложения к нужному заданию', () => {
@@ -122,12 +129,12 @@ describe('attachFiles', () => {
 describe('removeAttachment', () => {
   const attachment = { id: 'f1', name: 'лаб.pdf', type: 'application/pdf', size: 10 };
   const map = {
-    Физика: [{ id: '1', text: 'Лаба', done: false, attachments: [attachment] }],
+    Физика: [{ id: '1', text: 'Лаба', attachments: [attachment] }],
   };
 
   it('удаляет вложение и убирает пустой массив', () => {
     const next = removeAttachment(map, 'Физика', '1', 'f1');
-    expect(next.Физика[0]).toEqual({ id: '1', text: 'Лаба', done: false });
+    expect(next.Физика[0]).toEqual({ id: '1', text: 'Лаба' });
     expect(map.Физика[0].attachments).toEqual([attachment]);
   });
 
@@ -143,46 +150,110 @@ describe('removeAttachment', () => {
   });
 });
 
-describe('toggleItem', () => {
-  it('переключает только нужный id', () => {
+describe('archiveItem', () => {
+  it('помечает только нужный id моментом выполнения', () => {
     const map = {
       Физика: [
-        { id: '1', text: 'Лаба 2', done: false },
-        { id: '2', text: 'Лаба 3', done: false },
+        { id: '1', text: 'Лаба 2' },
+        { id: '2', text: 'Лаба 3' },
       ],
     };
-    const next = toggleItem(map, 'Физика', '2');
+    const next = archiveItem(map, 'Физика', '2', 5000);
     expect(next.Физика).toEqual([
-      { id: '1', text: 'Лаба 2', done: false },
-      { id: '2', text: 'Лаба 3', done: true },
+      { id: '1', text: 'Лаба 2' },
+      { id: '2', text: 'Лаба 3', archivedAt: 5000 },
     ]);
-    expect(map.Физика[1].done).toBe(false);
+    expect(map.Физика[1].archivedAt).toBeUndefined();
   });
 
-  it('неизвестный id -> тот же объект по ссылке', () => {
-    const map = { Физика: [{ id: '1', text: 'Лаба 2', done: false }] };
-    expect(toggleItem(map, 'Физика', 'nope')).toBe(map);
-    expect(toggleItem(map, 'Химия', '1')).toBe(map);
+  it('уже выполненное или неизвестное задание -> тот же объект по ссылке', () => {
+    const map = { Физика: [{ id: '1', text: 'Лаба 2', archivedAt: 1 }] };
+    expect(archiveItem(map, 'Физика', '1')).toBe(map);
+    expect(archiveItem(map, 'Физика', 'nope')).toBe(map);
+    expect(archiveItem(map, 'Химия', '1')).toBe(map);
+  });
+});
+
+describe('activeItems и archivedItems', () => {
+  const items = [
+    { id: '1', text: 'a' },
+    { id: '2', text: 'b', archivedAt: 100 },
+    { id: '3', text: 'c', archivedAt: 200 },
+  ];
+
+  it('активные — без archivedAt, исходная ссылка при отсутствии архива', () => {
+    const active = [{ id: '1', text: 'a' }];
+    expect(activeItems(active)).toBe(active);
+    expect(activeItems(items).map((item) => item.id)).toEqual(['1']);
+  });
+
+  it('архивные — по убыванию даты выполнения', () => {
+    expect(archivedItems(items).map((item) => item.id)).toEqual(['3', '2']);
+    expect(archivedItems([{ id: '1', text: 'a' }])).toEqual([]);
+  });
+});
+
+describe('pruneArchive', () => {
+  const day = 24 * 60 * 60 * 1000;
+  const now = 10 * day;
+  const map = {
+    Физика: [
+      { id: 'active', text: 'активное' },
+      { id: 'fresh', text: 'недавно', archivedAt: now - 0.5 * day },
+      { id: 'old', text: 'давно', archivedAt: now - 40 * day },
+    ],
+    Химия: [{ id: 'onlyOld', text: 'давно', archivedAt: now - 40 * day }],
+  };
+
+  it('удаляет архивные старше срока и опустевшие дисциплины', () => {
+    expect(pruneArchive(map, 'month', now)).toEqual({
+      Физика: [
+        { id: 'active', text: 'активное' },
+        { id: 'fresh', text: 'недавно', archivedAt: now - 0.5 * day },
+      ],
+    });
+  });
+
+  it('активные задания не трогает', () => {
+    const active = { Физика: [{ id: '1', text: 'a' }] };
+    expect(pruneArchive(active, 'immediate', now)).toBe(active);
+  });
+
+  it('«сразу» удаляет только что выполненное задание', () => {
+    const justArchived = { Физика: [{ id: '1', text: 'a', archivedAt: now }] };
+    expect(pruneArchive(justArchived, 'immediate', now)).toEqual({});
+  });
+
+  it('без изменений возвращает тот же объект', () => {
+    const fresh = { Физика: [{ id: '1', text: 'a', archivedAt: now - day }] };
+    expect(pruneArchive(fresh, 'month', now)).toBe(fresh);
+  });
+
+  it('неизвестный или пустой срок работает как месяц', () => {
+    expect(retentionMs('nope')).toBe(ARCHIVE_RETENTION_MS.month);
+    expect(retentionMs(undefined)).toBe(ARCHIVE_RETENTION_MS.month);
+    expect(isArchiveRetention('nope')).toBe(false);
+    expect(isArchiveRetention(DEFAULT_ARCHIVE_RETENTION)).toBe(true);
   });
 });
 
 describe('removeItem', () => {
   const map = {
     Физика: [
-      { id: '1', text: 'Лаба 2', done: false },
-      { id: '2', text: 'Лаба 3', done: true },
+      { id: '1', text: 'Лаба 2' },
+      { id: '2', text: 'Лаба 3', archivedAt: 1 },
     ],
-    Химия: [{ id: '3', text: 'Задачи', done: false }],
+    Химия: [{ id: '3', text: 'Задачи' }],
   };
 
   it('удаляет пункт, оставляя остальные', () => {
     const next = removeItem(map, 'Физика', '1');
-    expect(next.Физика).toEqual([{ id: '2', text: 'Лаба 3', done: true }]);
+    expect(next.Физика).toEqual([{ id: '2', text: 'Лаба 3', archivedAt: 1 }]);
     expect(next.Химия).toEqual(map.Химия);
   });
 
   it('удаляет ключ дисциплины, когда список опустел', () => {
-    const next = removeItem({ Химия: [{ id: '3', text: 'Задачи', done: false }] }, 'Химия', '3');
+    const next = removeItem({ Химия: [{ id: '3', text: 'Задачи' }] }, 'Химия', '3');
     expect(next).toEqual({});
     expect('Химия' in next).toBe(false);
   });
@@ -194,12 +265,12 @@ describe('removeItem', () => {
 });
 
 describe('unfinishedCount', () => {
-  it('считает только незавершённые', () => {
+  it('считает только неархивные', () => {
     expect(
       unfinishedCount([
-        { id: '1', text: 'a', done: false },
-        { id: '2', text: 'b', done: true },
-        { id: '3', text: 'c', done: false },
+        { id: '1', text: 'a' },
+        { id: '2', text: 'b', archivedAt: 1 },
+        { id: '3', text: 'c' },
       ]),
     ).toBe(2);
   });

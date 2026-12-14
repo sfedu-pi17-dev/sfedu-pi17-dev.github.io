@@ -28,7 +28,7 @@ export default function HomeworkNoteEditor({ opened, draft, onChange, onSave, on
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} centered title="Новая заметка">
+    <Modal opened={opened} onClose={onClose} centered title="Новое задание">
       <TextInput
         label="Заголовок"
         placeholder="Необязательно"

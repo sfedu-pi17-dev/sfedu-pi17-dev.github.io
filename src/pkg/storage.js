@@ -5,6 +5,8 @@
 // и работаем как будто его нет. Версия схемы не меняется от деплоя,
 // поэтому обновление фронта не стирает расписание у офлайн-пользователя.
 
+import { DEFAULT_ARCHIVE_RETENTION, isArchiveRetention } from './homework.js';
+
 const STORAGE_KEY = 'sfedu.schedule';
 // Версия ФОРМАТА кэша (схема данных), а не сборки. Растёт только при изменении структуры
 // записей; деплой больше не стирает расписание у офлайн-пользователя.
@@ -136,6 +138,31 @@ export function saveHomeworkEnabled(enabled) {
   }
 }
 
+// Срок хранения выполненных заданий в архиве. Значение — ключ из ARCHIVE_RETENTION_MS;
+// по умолчанию месяц, поэтому отсутствующий или испорченный ключ не ломает настройку.
+const HOMEWORK_ARCHIVE_RETENTION_KEY = 'sfedu.homeworkArchiveRetention';
+
+export function loadArchiveRetention() {
+  try {
+    const raw = localStorage.getItem(HOMEWORK_ARCHIVE_RETENTION_KEY);
+    return isArchiveRetention(raw) ? raw : DEFAULT_ARCHIVE_RETENTION;
+  } catch {
+    return DEFAULT_ARCHIVE_RETENTION;
+  }
+}
+
+export function saveArchiveRetention(value) {
+  try {
+    if (isArchiveRetention(value)) {
+      localStorage.setItem(HOMEWORK_ARCHIVE_RETENTION_KEY, value);
+    } else {
+      localStorage.removeItem(HOMEWORK_ARCHIVE_RETENTION_KEY);
+    }
+  } catch {
+    // приватный режим / переполнение хранилища — игнорируем
+  }
+}
+
 // Личные домашние задания по дисциплинам и прикреплённые к ним файлы — в IndexedDB:
 // blob'ы не помещаются в localStorage (лимит ~5 МБ и только строки). Это пользовательские
 // данные, а не кэш расписания, поэтому своя БД и без envelope: SCHEMA_VERSION их не затрагивает.
@@ -200,8 +227,9 @@ function sanitizeItem(raw) {
   const title = typeof raw.title === 'string' ? raw.title.trim() : '';
   const text = typeof raw.text === 'string' ? raw.text.trim() : '';
   if (!id || (!title && !text)) return null;
-  const item = { id, text, done: !!raw.done };
+  const item = { id, text };
   if (title) item.title = title;
+  if (Number.isFinite(raw.archivedAt) && raw.archivedAt > 0) item.archivedAt = raw.archivedAt;
   if (Array.isArray(raw.attachments)) {
     const attachments = raw.attachments.map(sanitizeAttachment).filter(Boolean);
     if (attachments.length) item.attachments = attachments;

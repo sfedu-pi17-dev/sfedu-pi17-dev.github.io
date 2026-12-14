@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { Modal, Text, ActionIcon, Button, Group, Title } from '@mantine/core';
-import { IconArrowLeft, IconPlus } from '@tabler/icons-react';
+import { IconArchive, IconArrowLeft, IconPlus } from '@tabler/icons-react';
 import { loadHomeworkFile } from '@/pkg/storage.js';
+import { activeItems } from '@/pkg/homework.js';
 import { useBackScreen } from '@/hooks/useBackScreen.js';
 import HomeworkNote from './HomeworkNote.jsx';
 import HomeworkNoteEditor from './HomeworkNoteEditor.jsx';
@@ -16,17 +17,19 @@ const EMPTY_DRAFT = { title: '', text: '', files: EMPTY_FILES };
 export default function HomeworkScreen({
   discipline,
   items,
+  archivedItems,
   onAdd,
-  onToggle,
+  onArchive,
   onRemove,
   onAttach,
   onRemoveAttachment,
   onClose,
 }) {
-  // Черновик новой заметки. Редактор и просмотр фото — отдельные слои,
+  // Черновик новой заметки. Редактор, архив и просмотр фото — отдельные слои,
   // поэтому системный «назад» закрывает верхний, не уходя с экрана.
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [editorOpen, openEditor, closeEditor] = useBackScreen();
+  const [archiveOpen, openArchive, closeArchive] = useBackScreen();
   const [viewedImage, openImage, closeImage] = useBackScreen();
 
   const fileInputRef = useRef(null);
@@ -79,81 +82,144 @@ export default function HomeworkScreen({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const active = activeItems(items);
+
   return (
-    <Modal
-      opened={discipline !== null}
-      onClose={onClose}
-      fullScreen
-      withCloseButton={false}
-      // Экран въезжает справа и так же уезжает при закрытии — как нативная навигация.
-      transitionProps={{ transition: 'slide-left', duration: 250 }}
-      title={
-        <Group gap="xs" wrap="nowrap">
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size={36}
-            onClick={onClose}
-            aria-label="Назад"
-          >
-            <IconArrowLeft size={22} />
-          </ActionIcon>
-          <Title order={3}>Домашнее задание</Title>
-        </Group>
-      }
-      classNames={{
-        content: 'homeworkScreenContent',
-        header: 'homeworkScreenHeader',
-        body: 'homeworkScreenBody',
-      }}
-    >
-      {discipline && (
-        <>
-          <Text fw={600} mb="sm">
-            {discipline}
+    <>
+      <Modal
+        opened={discipline !== null}
+        onClose={onClose}
+        fullScreen
+        withCloseButton={false}
+        // Экран въезжает справа и так же уезжает при закрытии — как нативная навигация.
+        transitionProps={{ transition: 'slide-left', duration: 250 }}
+        title={
+          <Group gap="xs" wrap="nowrap" w="100%">
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size={36}
+              onClick={onClose}
+              aria-label="Назад"
+            >
+              <IconArrowLeft size={22} />
+            </ActionIcon>
+            <Title order={3} className="homeworkScreenTitle" title={discipline ? `ДЗ ${discipline}` : ''}>
+              {discipline ? `ДЗ ${discipline}` : ''}
+            </Title>
+          </Group>
+        }
+        classNames={{
+          content: 'homeworkScreenContent',
+          header: 'homeworkScreenHeader',
+          body: 'homeworkScreenBody',
+        }}
+      >
+        {discipline && (
+          <>
+            <Button
+              fullWidth
+              radius="lg"
+              variant="light"
+              leftSection={<IconPlus size={16} />}
+              onClick={openNewNote}
+              mb="sm"
+            >
+              Новое задание
+            </Button>
+            {archivedItems.length > 0 && (
+              <Button
+                variant="subtle"
+                color="gray"
+                size="compact-sm"
+                leftSection={<IconArchive size={16} />}
+                onClick={() => openArchive(true)}
+                mb="sm"
+              >
+                Архив · {archivedItems.length}
+              </Button>
+            )}
+            {/* Список без внешнего контейнера: каждая заметка — своя карточка */}
+            {active.length ? (
+              <div className="homeworkList">
+                {active.map((item) => (
+                  <HomeworkNote
+                    key={item.id}
+                    item={item}
+                    onArchive={onArchive}
+                    onRemove={onRemove}
+                    onAttach={openFilePicker}
+                    onOpenImage={openImage}
+                    onDownloadAttachment={downloadAttachment}
+                    onRemoveAttachment={(attachmentId) => onRemoveAttachment(item.id, attachmentId)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <Text size="sm" c="dimmed" ta="center" py="md">
+                Пока заданий нет
+              </Text>
+            )}
+            <input ref={fileInputRef} type="file" multiple hidden onChange={handleFileInput} />
+            <HomeworkNoteEditor
+              opened={Boolean(editorOpen)}
+              draft={draft}
+              onChange={updateDraft}
+              onSave={saveNote}
+              onClose={closeEditor}
+            />
+          </>
+        )}
+      </Modal>
+
+      <Modal
+        opened={Boolean(archiveOpen)}
+        onClose={closeArchive}
+        fullScreen
+        withCloseButton={false}
+        transitionProps={{ transition: 'slide-left', duration: 250 }}
+        title={
+          <Group gap="xs" wrap="nowrap" w="100%">
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size={36}
+              onClick={closeArchive}
+              aria-label="Назад"
+            >
+              <IconArrowLeft size={22} />
+            </ActionIcon>
+            <Title order={3} className="homeworkScreenTitle">
+              Архив
+            </Title>
+          </Group>
+        }
+        classNames={{
+          content: 'homeworkScreenContent',
+          header: 'homeworkScreenHeader',
+          body: 'homeworkScreenBody',
+        }}
+      >
+        {archivedItems.length ? (
+          <div className="homeworkList">
+            {archivedItems.map((item) => (
+              <HomeworkNote
+                key={item.id}
+                item={item}
+                archived
+                onOpenImage={openImage}
+                onDownloadAttachment={downloadAttachment}
+              />
+            ))}
+          </div>
+        ) : (
+          <Text size="sm" c="dimmed" ta="center" py="md">
+            В архиве пока пусто
           </Text>
-          <Button
-            fullWidth
-            radius="lg"
-            variant="light"
-            leftSection={<IconPlus size={16} />}
-            onClick={openNewNote}
-            mb="sm"
-          >
-            Новая заметка
-          </Button>
-          {/* Список без внешнего контейнера: каждая заметка — своя карточка */}
-          {items.length ? (
-            <div className="homeworkList">
-              {items.map((item) => (
-                <HomeworkNote
-                  key={item.id}
-                  item={item}
-                  onToggle={onToggle}
-                  onRemove={onRemove}
-                  onAttach={openFilePicker}
-                  onOpenImage={openImage}
-                  onDownloadAttachment={downloadAttachment}
-                  onRemoveAttachment={(attachmentId) => onRemoveAttachment(item.id, attachmentId)}
-                />
-              ))}
-            </div>
-          ) : (
-            <Text size="sm" c="dimmed" ta="center" py="md">
-              Пока заметок нет
-            </Text>
-          )}
-          <input ref={fileInputRef} type="file" multiple hidden onChange={handleFileInput} />
-          <HomeworkNoteEditor
-            opened={Boolean(editorOpen)}
-            draft={draft}
-            onChange={updateDraft}
-            onSave={saveNote}
-            onClose={closeEditor}
-          />
-          <HomeworkImageViewer attachment={viewedImage} onClose={closeImage} />
-        </>
-      )}
-    </Modal>
+        )}
+      </Modal>
+
+      <HomeworkImageViewer attachment={viewedImage} onClose={closeImage} />
+    </>
   );
 }

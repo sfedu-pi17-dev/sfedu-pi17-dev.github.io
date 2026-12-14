@@ -11,6 +11,8 @@ import {
   saveDisabledExtraDisciplines,
   loadHomeworkEnabled,
   saveHomeworkEnabled,
+  loadArchiveRetention,
+  saveArchiveRetention,
   loadHomework,
   persistHomework,
   loadHomeworkFile,
@@ -160,6 +162,25 @@ describe('настройка «Домашние задания»', () => {
   });
 });
 
+describe('срок хранения архива', () => {
+  it('по умолчанию — месяц', () => {
+    expect(loadArchiveRetention()).toBe('month');
+  });
+
+  it('сохраняет и загружает выбранный срок', () => {
+    saveArchiveRetention('week');
+    expect(loadArchiveRetention()).toBe('week');
+    expect(localStorage.getItem('sfedu.homeworkArchiveRetention')).toBe('week');
+  });
+
+  it('неизвестное значение не сохраняется и читается как месяц', () => {
+    localStorage.setItem('sfedu.homeworkArchiveRetention', 'forever');
+    expect(loadArchiveRetention()).toBe('month');
+    saveArchiveRetention('forever');
+    expect(localStorage.getItem('sfedu.homeworkArchiveRetention')).toBeNull();
+  });
+});
+
 describe('домашние задания в IndexedDB', () => {
   it('по умолчанию пустой объект', async () => {
     expect(await loadHomework()).toEqual({});
@@ -167,17 +188,17 @@ describe('домашние задания в IndexedDB', () => {
 
   it('сохраняет и загружает списки по дисциплинам', async () => {
     const map = {
-      Физика: [{ id: '1', text: 'Лаба 3', done: false }],
-      Химия: [{ id: '2', text: 'Задачи', done: true }],
+      Физика: [{ id: '1', text: 'Лаба 3' }],
+      Химия: [{ id: '2', text: 'Задачи', archivedAt: 100 }],
     };
     await persistHomework(map);
     expect(await loadHomework()).toEqual(map);
   });
 
   it('удаляет из БД дисциплины, которых больше нет в map', async () => {
-    const chemistry = [{ id: '2', text: 'Задачи', done: true }];
+    const chemistry = [{ id: '2', text: 'Задачи', archivedAt: 100 }];
     await persistHomework({
-      Физика: [{ id: '1', text: 'Лаба 3', done: false }],
+      Физика: [{ id: '1', text: 'Лаба 3' }],
       Химия: chemistry,
     });
     await persistHomework({ Химия: chemistry });
@@ -191,7 +212,7 @@ describe('домашние задания в IndexedDB', () => {
           id: ' 1 ',
           title: '  Конспект ',
           text: '  Лаба 3 ',
-          done: 1,
+          archivedAt: 12345,
           attachments: [
             { id: ' f1 ', name: ' файл.pdf ', type: 'application/pdf', size: 12 },
             { id: '', name: 'без id' },
@@ -199,14 +220,14 @@ describe('домашние задания в IndexedDB', () => {
             { id: 'f4', name: 'bad-size', size: -5 },
           ],
         },
-        { id: '2', title: '  Только заголовок ', done: false },
-        { id: '', text: 'без id', done: false },
-        { id: '3', text: '   ', done: false },
+        { id: '2', title: '  Только заголовок ' },
+        { id: '', text: 'без id' },
+        { id: '3', text: '   ' },
         'not an object',
         null,
       ],
       Химия: 'not an array',
-      '   ': [{ id: '3', text: 'пустой ключ', done: false }],
+      '   ': [{ id: '3', text: 'пустой ключ' }],
       Биология: [],
     });
     expect(await loadHomework()).toEqual({
@@ -215,13 +236,13 @@ describe('домашние задания в IndexedDB', () => {
           id: '1',
           title: 'Конспект',
           text: 'Лаба 3',
-          done: true,
+          archivedAt: 12345,
           attachments: [
             { id: 'f1', name: 'файл.pdf', type: 'application/pdf', size: 12 },
             { id: 'f4', name: 'bad-size', type: '', size: 0 },
           ],
         },
-        { id: '2', title: 'Только заголовок', text: '', done: false },
+        { id: '2', title: 'Только заголовок', text: '' },
       ],
     });
   });
@@ -234,7 +255,6 @@ describe('домашние задания в IndexedDB', () => {
           {
             id: '1',
             text: 'Лаба',
-            done: false,
             attachments: [{ id: 'f1', name: 'note.txt', type: 'text/plain', size: 5 }],
           },
         ],

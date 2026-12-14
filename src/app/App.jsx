@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AppShell, Group, Title } from '@mantine/core';
 import { loadHomeworkEnabled, saveHomeworkEnabled } from '@/pkg/storage.js';
+import { useHomework } from '@/hooks/useHomework.js';
 import ThemeMenu from '@/components/ThemeMenu.jsx';
 import Timetable from '@/components/Timetable/index.jsx';
 import WhatsNewModal from '@/components/WhatsNewModal.jsx';
@@ -21,6 +22,9 @@ export default function App() {
     saveHomeworkEnabled(next);
     setHomeworkEnabled(next);
   };
+  // ДЗ и срок автоочистки архива нужны и меню настроек, и расписанию, поэтому
+  // состояние живёт здесь, а вниз уходит уже готовый набор операций.
+  const homeworkSel = useHomework();
   // Вместо голубой крутилки в хедере показываем «Соединение…» при любом обновлении:
   // либо нет сети, либо идёт фоновая догрузка расписания (isRefreshing из источника данных).
   // По завершении возвращаем исходный заголовок «Расписание».
@@ -33,11 +37,16 @@ export default function App() {
             <Group gap="xs">
               {isConnecting ? <ConnectingText /> : <Title order={3}>Расписание</Title>}
             </Group>
-            <ThemeMenu homeworkEnabled={homeworkEnabled} onToggleHomework={toggleHomework} />
+            <ThemeMenu
+              homeworkEnabled={homeworkEnabled}
+              onToggleHomework={toggleHomework}
+              archiveRetention={homeworkSel.retention}
+              onChangeArchiveRetention={homeworkSel.setRetention}
+            />
           </Group>
         </AppShell.Header>
         <AppShell.Main className="appMain">
-          <Timetable homeworkEnabled={homeworkEnabled} />
+          <Timetable homeworkEnabled={homeworkEnabled} homeworkSel={homeworkSel} />
         </AppShell.Main>
       </AppShell>
       <WhatsNewModal />

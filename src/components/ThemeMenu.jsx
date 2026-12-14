@@ -7,10 +7,17 @@ import {
   IconChecklist,
   IconSettings,
   IconDownload,
+  IconArchive,
 } from '@tabler/icons-react';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt.js';
+import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/homework.js';
 
-export default function ThemeMenu({ homeworkEnabled, onToggleHomework }) {
+export default function ThemeMenu({
+  homeworkEnabled,
+  onToggleHomework,
+  archiveRetention,
+  onChangeArchiveRetention,
+}) {
   // Mantine — единственный источник правды. defaultColorScheme="auto" в MantineProvider
   // заставляет приложение следовать системной теме, выбор в меню переключает явно.
   const { colorScheme, setColorScheme } = useMantineColorScheme();
@@ -65,6 +72,29 @@ export default function ThemeMenu({ homeworkEnabled, onToggleHomework }) {
         >
           Домашние задания
         </Menu.Item>
+        {homeworkEnabled && (
+          <Menu.Sub>
+            <Menu.Sub.Target>
+              <Menu.Sub.Item leftSection={<IconArchive size={14} />}>
+                Хранить выполненные
+              </Menu.Sub.Item>
+            </Menu.Sub.Target>
+            <Menu.Sub.Dropdown>
+              {ARCHIVE_RETENTION_OPTIONS.map((option) => (
+                <Menu.Item
+                  key={option.value}
+                  rightSection={
+                    archiveRetention === option.value ? <IconCheck size={14} /> : null
+                  }
+                  color={archiveRetention === option.value ? 'blue' : undefined}
+                  onClick={() => onChangeArchiveRetention(option.value)}
+                >
+                  {option.label}
+                </Menu.Item>
+              ))}
+            </Menu.Sub.Dropdown>
+          </Menu.Sub>
+        )}
         {canInstall && (
           <>
             <Menu.Divider />

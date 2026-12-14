@@ -17,7 +17,6 @@ import { usePullToRefresh } from '@/hooks/usePullToRefresh.js';
 import { usePairSelection } from '@/hooks/usePairSelection.js';
 import { useGymPairs } from '@/hooks/useGymPairs.js';
 import { useExtraPairs } from '@/hooks/useExtraPairs.js';
-import { useHomework } from '@/hooks/useHomework.js';
 import { useBackScreen } from '@/hooks/useBackScreen.js';
 import HomeworkScreen from '@/components/Homework/HomeworkScreen.jsx';
 import { useScheduleSource } from './useScheduleSource.js';
@@ -30,7 +29,7 @@ import PaneRows from './PaneRows.jsx';
 import ScheduleError from './ScheduleError.jsx';
 import './Timetable.css';
 
-export default function Timetable({ homeworkEnabled = false }) {
+export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
   // Данные (кэш + фоновая догрузка CSV + diff) и индикаторы загрузки/ошибки — в хуке.
   const {
     schedule,
@@ -49,10 +48,9 @@ export default function Timetable({ homeworkEnabled = false }) {
   const gymSel = useGymPairs();
   // Выключенные доборные пары: флаг хранится по дисциплине, а не по слоту.
   const extraSel = useExtraPairs();
-  // Личные ДЗ по дисциплинам; открытая дисциплина — состояние полноэкранного экрана.
-  // useBackScreen добавляет запись в историю: системный жест «назад» (Android/iOS)
-  // закрывает экран, а не уводит со страницы.
-  const homeworkSel = useHomework();
+  // Состояние ДЗ приходит из App (оно же нужно меню настроек); здесь — только
+  // открытая дисциплина. useBackScreen добавляет запись в историю: системный жест
+  // «назад» (Android/iOS) закрывает экран, а не уводит со страницы.
   const [homeworkDiscipline, openHomework, closeHomework] = useBackScreen();
 
   // Обновление свайпом вниз: нативный pull-to-refresh отключён из-за overscroll-behavior: none,
@@ -356,8 +354,11 @@ export default function Timetable({ homeworkEnabled = false }) {
       {homeworkEnabled && <HomeworkScreen
         discipline={homeworkDiscipline}
         items={homeworkDiscipline ? homeworkSel.itemsFor(homeworkDiscipline) : []}
+        archivedItems={
+          homeworkDiscipline ? homeworkSel.archivedFor(homeworkDiscipline) : []
+        }
         onAdd={(title, text, files) => homeworkSel.add(homeworkDiscipline, title, text, files)}
-        onToggle={(id) => homeworkSel.toggle(homeworkDiscipline, id)}
+        onArchive={(id) => homeworkSel.archive(homeworkDiscipline, id)}
         onRemove={(id) => homeworkSel.remove(homeworkDiscipline, id)}
         onAttach={(itemId, files) => homeworkSel.attach(homeworkDiscipline, itemId, files)}
         onRemoveAttachment={(itemId, attachmentId) =>
