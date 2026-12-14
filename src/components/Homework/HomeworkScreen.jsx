@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Text, ActionIcon, Button, Group, Title } from '@mantine/core';
-import { IconArchive, IconArrowLeft, IconPlus } from '@tabler/icons-react';
+import { IconArchive, IconArrowLeft, IconListCheck, IconPlus, IconX } from '@tabler/icons-react';
 import { loadHomeworkFile } from '@/pkg/storage.js';
 import { activeItems } from '@/pkg/homework.js';
 import { useBackScreen } from '@/hooks/useBackScreen.js';
@@ -203,12 +203,19 @@ export default function HomeworkScreen({
     exitSelection();
   };
 
-  // «Удалить все» — весь архив дисциплины, не только выбранное. Действие
-  // немедленное, как и удаление одной карточки.
-  const deleteAllArchived = () => {
-    if (!archivedItems.length) return;
-    onRemoveMany(archivedItems.map((item) => item.id));
+  // Возврат пачкой: операции применяются к последнему состоянию (mapRef в
+  // useHomework), поэтому последовательные вызовы не затирают друг друга.
+  const restoreSelected = () => {
+    if (!selectedIds.length) return;
+    const ids = selectedIds;
     exitSelection();
+    ids.forEach((id) => onRestore(id));
+  };
+
+  const allSelected = archivedItems.length > 0 && selectedIds.length === archivedItems.length;
+
+  const toggleSelectAll = () => {
+    setSelectedIds(allSelected ? [] : archivedItems.map((item) => item.id));
   };
 
   // Системный «назад» и Esc закрывают архив через closeArchive, поэтому режим
@@ -216,6 +223,16 @@ export default function HomeworkScreen({
   const closeArchiveScreen = () => {
     exitSelection();
     closeArchive();
+  };
+
+  // Esc во время выделения выходит из него, как и крестик в шапке, а не
+  // закрывает весь архив.
+  const closeArchiveLayer = () => {
+    if (selectionMode) {
+      exitSelection();
+      return;
+    }
+    closeArchiveScreen();
   };
 
   const downloadAttachment = async (attachment) => {
@@ -345,24 +362,49 @@ export default function HomeworkScreen({
 
       <Modal
         opened={Boolean(archiveOpen)}
-        onClose={closeArchiveScreen}
+        onClose={closeArchiveLayer}
         fullScreen
         withCloseButton={false}
         transitionProps={{ transition: 'slide-left', duration: 250 }}
         title={
           <Group gap="xs" wrap="nowrap" w="100%">
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size={36}
-              onClick={closeArchiveScreen}
-              aria-label="Назад"
-            >
-              <IconArrowLeft size={22} />
-            </ActionIcon>
-            <Title order={3} className="homeworkScreenTitle">
-              Архив
-            </Title>
+            {selectionMode ? (
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={36}
+                onClick={exitSelection}
+                aria-label="Выйти из выбора"
+              >
+                <IconX size={22} />
+              </ActionIcon>
+            ) : (
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={36}
+                onClick={closeArchiveScreen}
+                aria-label="Назад"
+              >
+                <IconArrowLeft size={22} />
+              </ActionIcon>
+            )}
+            {selectionMode ? (
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={36}
+                onClick={toggleSelectAll}
+                aria-label={allSelected ? 'Снять выделение' : 'Отметить все'}
+                style={{ marginLeft: 'auto' }}
+              >
+                <IconListCheck size={22} />
+              </ActionIcon>
+            ) : (
+              <Title order={3} className="homeworkScreenTitle">
+                Архив
+              </Title>
+            )}
           </Group>
         }
         classNames={{
@@ -384,7 +426,6 @@ export default function HomeworkScreen({
                     selected={selectedIds.includes(item.id)}
                     onLongPress={startSelection}
                     onSelectToggle={toggleSelection}
-                    onRestore={onRestore}
                     onRemove={onRemove}
                     onOpenImage={openImage}
                     onDownloadAttachment={downloadAttachment}
@@ -399,21 +440,21 @@ export default function HomeworkScreen({
           </div>
           {selectionMode && (
             <div className="homeworkSelectionActions">
-              <Button
-                variant="default"
-                c="red"
-                fullWidth
-                disabled={!selectedIds.length}
-                onClick={deleteSelected}
-              >
-                Удалить выделенные{selectedIds.length ? ` · ${selectedIds.length}` : ''}
-              </Button>
               <Group grow gap="sm">
-                <Button variant="default" c="red" onClick={deleteAllArchived}>
-                  Удалить все
+                <Button
+                  variant="default"
+                  disabled={!selectedIds.length}
+                  onClick={restoreSelected}
+                >
+                  Восстановить
                 </Button>
-                <Button variant="default" onClick={exitSelection}>
-                  Отмена
+                <Button
+                  variant="default"
+                  c="red"
+                  disabled={!selectedIds.length}
+                  onClick={deleteSelected}
+                >
+                  Удалить
                 </Button>
               </Group>
             </div>

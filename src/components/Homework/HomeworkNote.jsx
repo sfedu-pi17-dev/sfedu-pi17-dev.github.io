@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Group, Checkbox, Text, ActionIcon, Button } from '@mantine/core';
 import {
   IconArchive,
-  IconArrowBackUp,
   IconCalendarEvent,
   IconCheck,
   IconPaperclip,
@@ -56,7 +55,6 @@ export default function HomeworkNote({
   onSortEnd,
   onSelectToggle,
   onArchive,
-  onRestore,
   onRemove,
   onAttach,
   onOpenImage,
@@ -157,8 +155,8 @@ export default function HomeworkNote({
 
   const handleCardPointerDown = (event) => {
     if (!onLongPress && !onSortStart) return;
-    // Кнопки внутри карточки («Вернуть», «Развернуть», файлы) работают как обычно
-    // и не должны запускать сортировку или выделение.
+    // Кнопки внутри карточки («Развернуть», файлы) работают как обычно и не
+    // должны запускать сортировку или выделение.
     if (event.target.closest('button, a, input, textarea')) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     pressStartRef.current = { x: event.clientX, y: event.clientY };
@@ -371,31 +369,18 @@ export default function HomeworkNote({
       )}
       {/* В режиме выделения вся карточка — одна цель тапа, поэтому внутренние
           действия и вложения прячем */}
-      {!selectionMode && (archived || expandable) && (
+      {!selectionMode && expandable && (
         <div className="homeworkNoteActions">
-          {archived && (
-            <Button
-              variant="subtle"
-              color="gray"
-              size="compact-xs"
-              leftSection={<IconArrowBackUp size={14} />}
-              onClick={() => onRestore?.(item.id)}
-            >
-              Вернуть
-            </Button>
-          )}
-          {expandable && (
-            <Button
-              variant="subtle"
-              color="gray"
-              size="compact-xs"
-              className="homeworkExpand"
-              disabled={archiving}
-              onClick={() => setExpanded((value) => !value)}
-            >
-              {expanded ? 'Свернуть' : 'Развернуть'}
-            </Button>
-          )}
+          <Button
+            variant="subtle"
+            color="gray"
+            size="compact-xs"
+            className="homeworkExpand"
+            disabled={archiving}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? 'Свернуть' : 'Развернуть'}
+          </Button>
         </div>
       )}
       {!selectionMode && expanded && images.length > 0 && (
