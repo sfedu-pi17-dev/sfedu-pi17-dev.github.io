@@ -65,8 +65,15 @@ export default function HomeworkModal({ discipline, items, onAdd, onToggle, onRe
               </ActionIcon>
             </Group>
           </form>
+          {/* present — резервируем место под скроллбар только при переполнении,
+              иначе корзина у правого края уезжает под абсолютный скроллбар */}
           {items.length ? (
-            <ScrollArea.Autosize mah="45vh">
+            <ScrollArea.Autosize
+              mah="45vh"
+              offsetScrollbars="present"
+              scrollbarSize={6}
+              classNames={{ scrollbar: 'homeworkScrollbar' }}
+            >
               <div className="homeworkList">
                 {items.map((item) => (
                   <HomeworkItem
