@@ -12,10 +12,11 @@ import { formatRemainingLabel, isNumericAudience } from './utils.js';
 // глобальной — соседние недели могут содержать свой diff.
 // pane.times — актуальное время каждой пары дня с каскадным сдвигом переопределений;
 // по нему же считаем подпись «до конца/начала», чтобы она шла по реальному времени.
-export default function PaneRows({ pane, changes, now, highlight, pairSel, gymSel }) {
+export default function PaneRows({ pane, changes, now, highlight, pairSel, gymSel, extraSel }) {
   const { day, week, weekDayMap, dayDates, times } = pane;
   const { toggle, isActive, isInactive } = pairSel || { toggle: () => {}, isActive: () => true, isInactive: () => false };
   const { addGym, removeGym, isGym } = gymSel || { addGym: () => {}, removeGym: () => {}, isGym: () => false };
+  const { toggleExtra, isExtraDisabled } = extraSel || { toggleExtra: () => {}, isExtraDisabled: () => false };
   const weekChanges = changes[week] || {};
   const pairChange = (day, num) => weekChanges[day]?.[num] || null;
   const lectureRemaining = highlight ? formatRemainingLabel(highlight, now, times) : null;
@@ -27,12 +28,12 @@ export default function PaneRows({ pane, changes, now, highlight, pairSel, gymSe
     const entry = summerBreak ? null : weekDayMap[day][number];
     const change = summerBreak ? null : pairChange(day, number);
     const cancelled = isCancelledOn(entry?.cancelDate, dayDates[day]);
-    // Состояние слота (пустой/«не ходить»/физ-ра/посещаемая) и доступные действия меню —
+    // Состояние слота (пустой/«не ходить»/физ-ра/добор/посещаемая) и доступные действия меню —
     // чистая функция в domain.js. Тут только читаем результат и дергаем выбранные ходы:
-    // toggle() для «не ходить», removeGym()/addGym() для физ-ры.
-    const { slot, sel, active, gym, rowMenu, showGymItem, gymItemLabel, dimmed } = getSlotState(
+    // toggle() для «не ходить», removeGym()/addGym() для физ-ры, toggleExtra() для добора.
+    const { slot, sel, extra, active, gym, rowMenu, showGymItem, gymItemLabel, showExtraItem, extraItemLabel, dimmed } = getSlotState(
       entry,
-      { week, day, lectureNumber: number, isActive, isInactive, isGym },
+      { week, day, lectureNumber: number, isActive, isInactive, isGym, isExtraDisabled },
     );
     // «Поставить {дисциплину}» отменяет физ-ру: пара снова посещается, слой физ-ры убираем.
     const toggleAttendance = () => {
@@ -89,7 +90,15 @@ export default function PaneRows({ pane, changes, now, highlight, pairSel, gymSe
                 <>
                   <div className="subjectName">
                     {entry.discipline}
-                    {entry.format && <span className="formatText"> ({entry.format})</span>}
+                    {/* У добора после названия серая пометка ({формат}/добор) — отличает
+                        дополнительные пары от обычных. Без формата остаётся просто (добор). */}
+                    {extra ? (
+                      <span className="formatText">
+                        {' '}({[entry.format, 'добор'].filter(Boolean).join('/')})
+                      </span>
+                    ) : (
+                      entry.format && <span className="formatText"> ({entry.format})</span>
+                    )}
                     {entry.subgroup && <span className="subgroupText">{entry.subgroup}</span>}
                   </div>
                   {entry.teacher && <div className="subjectTeacher">{formatTeacher(entry.teacher)}</div>}
@@ -137,6 +146,11 @@ export default function PaneRows({ pane, changes, now, highlight, pairSel, gymSe
                 {showGymItem && (
                   <Menu.Item onClick={() => (gym ? removeGym(slot) : addGym(slot))}>
                     {gymItemLabel}
+                  </Menu.Item>
+                )}
+                {showExtraItem && (
+                  <Menu.Item onClick={() => toggleExtra(entry.discipline)}>
+                    {extraItemLabel}
                   </Menu.Item>
                 )}
               </Menu.Dropdown>

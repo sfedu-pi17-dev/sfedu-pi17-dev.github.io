@@ -286,6 +286,7 @@ function entriesEqual(a, b) {
     a.cancelDate === b.cancelDate &&
     a.overrideTime === b.overrideTime &&
     a.isSelectable === b.isSelectable &&
+    a.isExtra === b.isExtra &&
     a.week === b.week &&
     a.day === b.day &&
     a.lectureNumber === b.lectureNumber
@@ -356,21 +357,51 @@ export function pairKey(record) {
 }
 
 // Состояние слота строки расписания: какие действия доступны в меню и как отобразить строку.
-// Чистая функция — предикаты выбора пары/физ-ры передаются параметрами, поэтому не зависит
-// от стора. Возвращает ключ слота (единый для «не ходить» и физ-ры) и флаги для вёрстки.
-export function getSlotState(entry, { week, day, lectureNumber, isActive, isInactive, isGym }) {
+// Чистая функция — предикаты выбора пары/физ-ры/добора передаются параметрами, поэтому не
+// зависит от стора. Возвращает ключ слота (единый для «не ходить» и физ-ры) и флаги для вёрстки.
+// Доборная пара (isExtra) выключается целой дисциплиной, поэтому для неё персональный пункт
+// «Убрать <пару>» не показываем: иначе рядом оказались бы два похожих действия с разным охватом.
+export function getSlotState(
+  entry,
+  { week, day, lectureNumber, isActive, isInactive, isGym, isExtraDisabled = () => false },
+) {
   const slot = { week, day, lectureNumber };
-  const sel = isSelectableRecord(entry);
+  const extra = !!entry?.isExtra && !!entry.discipline;
+  const sel = isSelectableRecord(entry) && !extra;
   const empty = !entry?.discipline;
-  const active = isActive(slot);
-  const inactive = isInactive(slot);
+  const extraDisabled = extra && isExtraDisabled(entry);
+  // Для добора «активность» хранится не в слоте, а в наборе выключенных дисциплин.
+  const active = extra ? !extraDisabled : isActive(slot);
+  const inactive = extra ? extraDisabled : isInactive(slot);
   const gym = isGym(slot);
   // Физ-ру можно поставить на пустую пару или «не ходить», убрать — если она стоит.
   const showGymItem = gym || empty || inactive;
   const gymItemLabel = gym ? 'Убрать физ-ру' : 'Поставить физ-ру';
+  const showExtraItem = extra;
+  // Подпись без названия дисциплины: меню ограничено по ширине, длинное название обрезалось
+  // бы многоточием, а действие всё равно относится ко всем парам дисциплины. У пустой/обычной
+  // строки entry может не быть вовсе, поэтому подпись собираем только для добора.
+  const extraItemLabel = extra
+    ? extraDisabled
+      ? 'Поставить дисциплину'
+      : 'Убрать дисциплину'
+    : '';
   // Кнопка-точки нужна, если в меню есть хотя бы одно действие: выбрать пару, поставить
-  // физ-ру или освободить слот. Ряд затемняем только когда пара исключена и физ-ры нет.
-  const rowMenu = sel || empty || inactive || gym;
+  // физ-ру, выключить добор или освободить слот. Ряд затемняем только когда пара исключена
+  // и физ-ры нет.
+  const rowMenu = sel || extra || empty || inactive || gym;
   const dimmed = inactive && !gym;
-  return { slot, sel, active, gym, rowMenu, showGymItem, gymItemLabel, dimmed };
+  return {
+    slot,
+    sel,
+    extra,
+    active,
+    gym,
+    rowMenu,
+    showGymItem,
+    gymItemLabel,
+    showExtraItem,
+    extraItemLabel,
+    dimmed,
+  };
 }

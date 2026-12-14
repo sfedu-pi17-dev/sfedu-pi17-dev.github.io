@@ -79,6 +79,9 @@ function normalizeRecord(rec) {
     overrideTime: normalizeOverrideTime(rec.override_time ?? rec.overrideTime ?? ''),
     // Можно ли выбрать пару (на какие ходить): колонка может быть is_selectable или isSelectable.
     isSelectable: parseBool(rec.is_selectable ?? rec.isSelectable ?? ''),
+    // Доборная пара — посещается/выключается целой дисциплиной, а не отдельным слотом.
+    // Колонка может быть is_extra или isExtra.
+    isExtra: parseBool(rec.is_extra ?? rec.isExtra ?? ''),
   };
 }
 

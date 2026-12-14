@@ -6,6 +6,8 @@ import {
   saveDeselectedPairs,
   loadGymPairs,
   saveGymPairs,
+  loadDisabledExtraDisciplines,
+  saveDisabledExtraDisciplines,
 } from './storage.js';
 
 // Мок localStorage поднимаем на уровень модуля, чтобы оба describe (кэш и выбор
@@ -102,5 +104,23 @@ describe('физ-ра в слотах', () => {
     saveGymPairs([]);
     expect(loadGymPairs()).toEqual([]);
     expect(localStorage.getItem('sfedu.gymPairs')).toBeNull();
+  });
+});
+
+describe('выключенные доборные пары', () => {
+  it('по умолчанию список пуст', () => {
+    expect(loadDisabledExtraDisciplines()).toEqual([]);
+  });
+
+  it('хранит названия дисциплин, а не слоты', () => {
+    saveDisabledExtraDisciplines(['Программирование', 'Иностранный язык']);
+    expect(loadDisabledExtraDisciplines()).toEqual(['Программирование', 'Иностранный язык']);
+  });
+
+  it('пустой список -> сбрасывает выбор', () => {
+    saveDisabledExtraDisciplines(['Программирование']);
+    saveDisabledExtraDisciplines([]);
+    expect(loadDisabledExtraDisciplines()).toEqual([]);
+    expect(localStorage.getItem('sfedu.disabledExtraDisciplines')).toBeNull();
   });
 });

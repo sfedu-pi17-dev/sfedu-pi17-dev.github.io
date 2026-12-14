@@ -26,6 +26,7 @@ describe('parseScheduleCsv', () => {
       cancelDate: '',
       overrideTime: null,
       isSelectable: false,
+      isExtra: false,
     });
 
     expect(rows[1].format).toBe('практ');
@@ -102,5 +103,25 @@ describe('parseScheduleCsv', () => {
     expect(rows[0].isSelectable).toBe(true);
     expect(rows[1].isSelectable).toBe(false);
     expect(rows[2].isSelectable).toBe(true);
+  });
+
+  it('парсит флаг isExtra: TRUE/1 -> true, пусто -> false', () => {
+    const csv = `week,day,lecture_number,discipline,format,teacher,auaudience,subgroup,isExtra
+верхняя,пн,1,Иностранный язык,,индивидуально,MS Teams,,TRUE
+верхняя,пн,2,Физика,лек,Иванов,101,,
+верхняя,пн,3,Матанализ,практ,Петров,102,,1
+`;
+    const rows = parseScheduleCsv(csv);
+    expect(rows[0].isExtra).toBe(true);
+    expect(rows[1].isExtra).toBe(false);
+    expect(rows[2].isExtra).toBe(true);
+  });
+
+  it('понимает змеиный вариант is_extra', () => {
+    const csv = `week,day,lecture_number,discipline,format,teacher,auaudience,subgroup,is_extra
+верхняя,сб,4,Программирование,лаб,Ефимов,608,группа I,да
+`;
+    const rows = parseScheduleCsv(csv);
+    expect(rows[0].isExtra).toBe(true);
   });
 });

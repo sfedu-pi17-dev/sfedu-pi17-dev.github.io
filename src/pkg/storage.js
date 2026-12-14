@@ -90,6 +90,31 @@ export function saveGymPairs(keys) {
   }
 }
 
+// Дисциплины, доборные пары которых пользователь выключил. Храним названия дисциплин, а не
+// слоты: выключение действует на все пары этой дисциплины (обе недели, все дни и подгруппы).
+// Отдельный ключ, без envelope — это пользовательское предпочтение, а не кэш расписания.
+const DISABLED_EXTRA_DISCIPLINES_KEY = 'sfedu.disabledExtraDisciplines';
+
+export function loadDisabledExtraDisciplines() {
+  try {
+    const raw = localStorage.getItem(DISABLED_EXTRA_DISCIPLINES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveDisabledExtraDisciplines(names) {
+  try {
+    if (names.length) localStorage.setItem(DISABLED_EXTRA_DISCIPLINES_KEY, JSON.stringify(names));
+    else localStorage.removeItem(DISABLED_EXTRA_DISCIPLINES_KEY);
+  } catch {
+    // приватный режим / переполнение хранилища — игнорируем
+  }
+}
+
 // Версия «что нового», которую пользователь уже подтвердил. Пишем её при нажатии «ОК»,
 // чтобы модалка не показывалась повторно на тот же релиз. Отдельный ключ, без envelope.
 const WHATS_NEW_KEY = 'sfedu.whatsNewVersion';

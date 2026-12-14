@@ -445,6 +445,12 @@ describe('выбор пары', () => {
     const b = [{ ...eng, isSelectable: false }];
     expect(diffSchedule(a, b).upper.пн[1].new.isSelectable).toBe(false);
   });
+
+  it('изменение флага isExtra учитывается в diff', () => {
+    const a = [{ ...eng, isExtra: false }];
+    const b = [{ ...eng, isExtra: true }];
+    expect(diffSchedule(a, b).upper.пн[1].new.isExtra).toBe(true);
+  });
 });
 
 describe('состояние слота', () => {
@@ -506,5 +512,63 @@ describe('состояние слота', () => {
     expect(s.rowMenu).toBe(true);
     expect(s.showGymItem).toBe(true);
     expect(s.gymItemLabel).toBe('Убрать физ-ру');
+  });
+});
+
+describe('состояние доборной пары', () => {
+  const prog = {
+    week: 'upper',
+    day: 'сб',
+    lectureNumber: 4,
+    discipline: 'Программирование',
+    isSelectable: false,
+    isExtra: true,
+  };
+  const preds = ({ inactive = false, gym = false, extraDisabled = false } = {}) => ({
+    isActive: () => !inactive,
+    isInactive: () => inactive,
+    isGym: () => gym,
+    isExtraDisabled: () => extraDisabled,
+  });
+
+  it('посещаемый добор: меню с общим действием по дисциплине', () => {
+    const s = getSlotState(prog, { week: 'upper', day: 'сб', lectureNumber: 4, ...preds() });
+    expect(s.extra).toBe(true);
+    expect(s.sel).toBe(false);
+    expect(s.active).toBe(true);
+    expect(s.dimmed).toBe(false);
+    expect(s.rowMenu).toBe(true);
+    expect(s.showExtraItem).toBe(true);
+    expect(s.extraItemLabel).toBe('Убрать дисциплину');
+  });
+
+  it('выключенный добор: затемнён, в меню — вернуть', () => {
+    const s = getSlotState(prog, {
+      week: 'upper',
+      day: 'сб',
+      lectureNumber: 4,
+      ...preds({ extraDisabled: true }),
+    });
+    expect(s.active).toBe(false);
+    expect(s.dimmed).toBe(true);
+    expect(s.rowMenu).toBe(true);
+    expect(s.showExtraItem).toBe(true);
+    expect(s.extraItemLabel).toBe('Поставить дисциплину');
+  });
+
+  it('добор с isSelectable не получает персональный пункт «не ходить»', () => {
+    const s = getSlotState(
+      { ...prog, isSelectable: true },
+      { week: 'upper', day: 'сб', lectureNumber: 4, ...preds() },
+    );
+    expect(s.sel).toBe(false);
+    expect(s.showExtraItem).toBe(true);
+  });
+
+  it('обычная пара не получает пункт добора', () => {
+    const math = { week: 'upper', day: 'вт', lectureNumber: 2, discipline: 'Матанализ', isExtra: false };
+    const s = getSlotState(math, { week: 'upper', day: 'вт', lectureNumber: 2, ...preds() });
+    expect(s.extra).toBe(false);
+    expect(s.showExtraItem).toBe(false);
   });
 });

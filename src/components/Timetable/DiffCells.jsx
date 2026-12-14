@@ -17,9 +17,19 @@ export function DiffPair({ oldVal, newVal, fmt }) {
   );
 }
 
+// Скобочная пометка формата: у доборной пары к формату добавляется «добор»
+// (({формат}/добор)), у обычной — просто ({формат}). Пустой формат и добор дают (добор).
+function formatLabel(record) {
+  if (!record) return '';
+  const parts = [record.format, record.isExtra ? 'добор' : ''].filter(Boolean);
+  return parts.length ? `(${parts.join('/')})` : '';
+}
+
 // Содержимое ячейки «Дисциплина» для изменившейся пары.
 export function ChangedDiscipline({ change }) {
   const { old: o, new: n } = change;
+  const oldFormat = formatLabel(o);
+  const newFormat = formatLabel(n);
 
   const field = (key, cls, fmt) => {
     const ov = o?.[key] ?? '';
@@ -37,7 +47,13 @@ export function ChangedDiscipline({ change }) {
   return (
     <>
       {field('discipline', 'subjectName')}
-      {field('format', 'formatText', (v) => `(${v})`)}
+      {oldFormat === newFormat ? (
+        newFormat && <div className="formatText">{newFormat}</div>
+      ) : (
+        <div className="formatText">
+          <DiffPair oldVal={oldFormat} newVal={newFormat} />
+        </div>
+      )}
       {field('subgroup', 'subgroupText')}
       {field('teacher', 'subjectTeacher', formatTeacher)}
     </>

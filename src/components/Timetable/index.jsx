@@ -16,6 +16,7 @@ import { useNow } from '@/hooks/useNow.js';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh.js';
 import { usePairSelection } from '@/hooks/usePairSelection.js';
 import { useGymPairs } from '@/hooks/useGymPairs.js';
+import { useExtraPairs } from '@/hooks/useExtraPairs.js';
 import { useScheduleSource } from './useScheduleSource.js';
 import { useDayCarousel } from './useDayCarousel.js';
 import { weekForOffset } from './utils.js';
@@ -43,6 +44,8 @@ export default function Timetable() {
   const pairSel = usePairSelection();
   // Пользовательская физ-ра, вставленная в слоты; показывается поверх расписания.
   const gymSel = useGymPairs();
+  // Выключенные доборные пары: флаг хранится по дисциплине, а не по слоту.
+  const extraSel = useExtraPairs();
 
   // Обновление свайпом вниз: нативный pull-to-refresh отключён из-за overscroll-behavior: none,
   // поэтому делаем свой. Свайп из любого места (но только сверху прокрутки). Вместо сдвига
@@ -139,8 +142,10 @@ export default function Timetable() {
     if (!entry?.discipline) return false;
     if (isCancelledOn(entry.cancelDate, dayDates[day])) return false;
     // Исключённые пары («не ходить») не показываем как текущую/следующую и не считаем
-    // «до начала»: активными считаются только те, на которые ходим.
-    if (pairSel.isInactive(entry)) return false;
+    // «до начала»: активными считаются только те, на которые ходим. Добор управляется
+    // отдельно — по дисциплине, поэтому персональный выбор слота к нему не применяем.
+    if (!entry.isExtra && pairSel.isInactive(entry)) return false;
+    if (extraSel.isExtraDisabled(entry)) return false;
     return true;
   };
   // Во время перемены это будет следующая пара со статусом 'upcoming'.
@@ -286,13 +291,13 @@ export default function Timetable() {
               }}
             >
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[0]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} />
+                <PaneRows pane={panes[0]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} />
               </div>
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[1]} changes={changes} now={now} highlight={lectureState} pairSel={pairSel} gymSel={gymSel} />
+                <PaneRows pane={panes[1]} changes={changes} now={now} highlight={lectureState} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} />
               </div>
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[2]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} />
+                <PaneRows pane={panes[2]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} />
               </div>
             </div>
           </div>
