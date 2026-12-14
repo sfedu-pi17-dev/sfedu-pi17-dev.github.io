@@ -52,11 +52,17 @@
 .homeworkList {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--mantine-spacing-sm);
 }
 
+/* Каждая задача — отдельная карточка на серой подложке экрана; у самого списка
+   видимой рамки/фона нет, он только раскладывает карточки. */
 .homeworkItem {
-  padding: 2px 0;
+  padding: var(--mantine-spacing-sm);
+  background-color: var(--mantine-color-body);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-xl);
+  box-shadow: var(--mantine-shadow-sm);
 }
 
 /* Фото задания: превью во всю ширину, клик открывает на весь экран */
@@ -262,6 +268,22 @@
 
 [data-mantine-color-scheme='dark'] .homeworkScreenHeader.homeworkScreenHeader {
   background-color: var(--mantine-color-dark-7);
+}
+
+/* Фон экрана как у главной: серая подложка, а карточками стали сами задачи.
+   Скроллит контент модалки (overflow-y: auto у Mantine), шапка залипает. */
+.homeworkScreenContent.homeworkScreenContent {
+  background-color: var(--mantine-color-gray-2);
+}
+
+[data-mantine-color-scheme='dark'] .homeworkScreenContent.homeworkScreenContent {
+  background-color: var(--mantine-color-dark-7);
+}
+
+/* Отступ как у AppShell.Main (padding="sm") на главной — двойной padding
+   шапки/тела модалки нам не нужен. */
+.homeworkScreenBody.homeworkScreenBody {
+  padding: var(--mantine-spacing-sm);
 }
 
 /* Длинный текст переносится, не распирая строку и не выталкивая корзину */

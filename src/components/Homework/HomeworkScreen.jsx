@@ -116,7 +116,11 @@ export default function HomeworkScreen({
           <Title order={3}>Домашнее задание</Title>
         </Group>
       }
-      classNames={{ header: 'homeworkScreenHeader' }}
+      classNames={{
+        content: 'homeworkScreenContent',
+        header: 'homeworkScreenHeader',
+        body: 'homeworkScreenBody',
+      }}
     >
       {discipline && (
         <>
@@ -178,7 +182,7 @@ export default function HomeworkScreen({
             </div>
           </form>
           <input ref={fileInputRef} type="file" multiple hidden onChange={handleFileInput} />
-          {/* Список не ограничиваем по высоте: скроллится весь экран, шапка залипает */}
+          {/* Список без внешнего контейнера: каждая задача — своя карточка, скроллится весь экран */}
           {items.length ? (
             <div className="homeworkList">
               {items.map((item) => (
