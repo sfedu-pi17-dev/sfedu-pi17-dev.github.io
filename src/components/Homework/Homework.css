@@ -130,6 +130,47 @@
   color: var(--mantine-color-dimmed);
 }
 
+/* В архивных карточках долгое нажатие включает выделение, поэтому нативное
+   выделение текста и меню долгого нажатия там только мешают */
+.homeworkItemSelectable {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Режим выделения в архиве: кружок на месте иконки архива и подсветка
+   выбранной карточки, как у выбранного дня в расписании */
+.homeworkSelectMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  border: 1.5px solid var(--mantine-color-default-border);
+  border-radius: 50%;
+  color: var(--mantine-color-white);
+}
+
+.homeworkSelectMarkOn {
+  border-color: var(--mantine-color-blue-filled);
+  background: var(--mantine-color-blue-filled);
+}
+
+.homeworkItemSelected {
+  border-color: var(--mantine-color-blue-filled);
+  background-color: var(--mantine-color-blue-light);
+}
+
+/* Кнопки «Удалить выделенные», «Удалить все», «Отмена» над списком архива */
+.homeworkSelectionActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  margin-bottom: var(--mantine-spacing-sm);
+}
+
 .homeworkArchivedDate {
   margin-top: 4px;
   margin-left: 28px;

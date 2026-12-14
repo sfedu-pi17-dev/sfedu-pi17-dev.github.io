@@ -4,6 +4,7 @@ import {
   IconArchive,
   IconArrowBackUp,
   IconCalendarEvent,
+  IconCheck,
   IconGripVertical,
   IconPaperclip,
   IconTrash,
@@ -15,6 +16,11 @@ import HomeworkImage from './HomeworkImage.jsx';
 // Выполнение переносим в архив не мгновенно: три секунды видна полоска, и решение
 // можно отменить — на случай случайного тапа по чекбоксу.
 const ARCHIVE_DELAY_MS = 3000;
+
+// Долгое нажатие включает режим выделения в архиве; сдвиг пальца дальше допуска
+// значит, что это скролл, и выделение не запускаем.
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_MOVE_PX = 8;
 
 const itemDateFormatter = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
@@ -40,6 +46,10 @@ export default function HomeworkNote({
   archived = false,
   dragging = false,
   dueOnNextPair = false,
+  selectionMode = false,
+  selected = false,
+  onLongPress,
+  onSelectToggle,
   onDragHandleDown,
   onDragHandleMove,
   onDragHandleUp,
@@ -56,6 +66,12 @@ export default function HomeworkNote({
   const [excerptOverflows, setExcerptOverflows] = useState(false);
   const textRef = useRef(null);
   const timerRef = useRef(null);
+  // Долгое нажатие: таймер, стартовая точка и флаг «после долгого нажатия
+  // браузер пришлёт click, его нужно проглотить, иначе выделение сразу снимется».
+  const pressTimerRef = useRef(null);
+  const pressStartRef = useRef(null);
+  const skipClickRef = useRef(false);
+  const skipClickTimerRef = useRef(null);
 
   const title = item.title || '';
   const text = item.text || '';
@@ -63,7 +79,14 @@ export default function HomeworkNote({
   const images = attachments.filter((attachment) => attachment.type.startsWith('image/'));
   const files = attachments.filter((attachment) => !attachment.type.startsWith('image/'));
 
-  useEffect(() => () => clearTimeout(timerRef.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timerRef.current);
+      clearTimeout(pressTimerRef.current);
+      clearTimeout(skipClickTimerRef.current);
+    },
+    [],
+  );
 
   // Замер только свёрнутого вида: в развёрнутом текст не обрезан, и проверка
   // «не помещается в превью» всегда давала бы false. После сворачивания пересчёт.
@@ -99,6 +122,51 @@ export default function HomeworkNote({
     setArchiving(false);
   };
 
+  const cancelPress = () => {
+    clearTimeout(pressTimerRef.current);
+    pressTimerRef.current = null;
+    pressStartRef.current = null;
+  };
+
+  const handleCardPointerDown = (event) => {
+    if (!onLongPress) return;
+    // Кнопки внутри карточки («Вернуть», «Развернуть», файлы) работают как обычно
+    // и не должны запускать выделение.
+    if (event.target.closest('button, a, input, textarea')) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    pressStartRef.current = { x: event.clientX, y: event.clientY };
+    clearTimeout(pressTimerRef.current);
+    pressTimerRef.current = setTimeout(() => {
+      pressTimerRef.current = null;
+      pressStartRef.current = null;
+      // Отпускание после долгого нажатия браузер обычно отмечает ещё и click —
+      // без этого флага он сразу снял бы только что поставленное выделение.
+      // Таймер на случай, если click так и не придёт (меню долгого нажатия).
+      skipClickRef.current = true;
+      clearTimeout(skipClickTimerRef.current);
+      skipClickTimerRef.current = setTimeout(() => {
+        skipClickRef.current = false;
+      }, 800);
+      onLongPress(item.id);
+    }, LONG_PRESS_MS);
+  };
+
+  const handleCardPointerMove = (event) => {
+    const start = pressStartRef.current;
+    if (!start) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > LONG_PRESS_MOVE_PX) {
+      cancelPress();
+    }
+  };
+
+  const handleCardClick = () => {
+    if (skipClickRef.current) {
+      skipClickRef.current = false;
+      return;
+    }
+    if (selectionMode) onSelectToggle?.(item.id);
+  };
+
   // Свёрнутая карточка показывает превью тела (одна строка под заголовком или две
   // строки без него), поэтому раскрывать есть что только когда превью обрезано.
   const expandable = excerptOverflows || attachments.length > 0;
@@ -108,12 +176,33 @@ export default function HomeworkNote({
   let itemClass = 'homeworkItem';
   if (archiving) itemClass += ' homeworkItemArchiving';
   if (dragging) itemClass += ' homeworkItemDragging';
+  if (selectionMode && selected) itemClass += ' homeworkItemSelected';
+  if (onLongPress) itemClass += ' homeworkItemSelectable';
 
   return (
-    <div className={itemClass} data-note-id={item.id}>
+    <div
+      className={itemClass}
+      data-note-id={item.id}
+      onPointerDown={handleCardPointerDown}
+      onPointerMove={handleCardPointerMove}
+      onPointerUp={cancelPress}
+      onPointerCancel={cancelPress}
+      onClick={handleCardClick}
+    >
       <Group wrap="nowrap" align="flex-start" gap="sm">
         {archived ? (
-          <IconArchive size={16} className="homeworkArchivedIcon" />
+          selectionMode ? (
+            <span
+              className={
+                selected ? 'homeworkSelectMark homeworkSelectMarkOn' : 'homeworkSelectMark'
+              }
+              aria-hidden="true"
+            >
+              {selected && <IconCheck size={12} />}
+            </span>
+          ) : (
+            <IconArchive size={16} className="homeworkArchivedIcon" />
+          )
         ) : (
           <Checkbox
             checked={archiving}
@@ -181,6 +270,19 @@ export default function HomeworkNote({
             </ActionIcon>
           </>
         )}
+        {/* Удаление из архива — сразу, без полоски ожидания и без подтверждения */}
+        {archived && !selectionMode && (
+          <ActionIcon
+            variant="subtle"
+            color="red"
+            size="sm"
+            onClick={() => onRemove?.(item.id)}
+            aria-label="Удалить задание"
+            mt={2}
+          >
+            <IconTrash size={16} />
+          </ActionIcon>
+        )}
       </Group>
       {item.deadline && (
         <span
@@ -203,7 +305,9 @@ export default function HomeworkNote({
           </Button>
         </div>
       )}
-      {(archived || expandable) && (
+      {/* В режиме выделения вся карточка — одна цель тапа, поэтому внутренние
+          действия и вложения прячем */}
+      {!selectionMode && (archived || expandable) && (
         <div className="homeworkNoteActions">
           {archived && (
             <Button
@@ -230,7 +334,7 @@ export default function HomeworkNote({
           )}
         </div>
       )}
-      {expanded && images.length > 0 && (
+      {!selectionMode && expanded && images.length > 0 && (
         <div className="homeworkImages">
           {images.map((image) => (
             <span key={image.id} className="homeworkImageWrap">
@@ -249,7 +353,7 @@ export default function HomeworkNote({
           ))}
         </div>
       )}
-      {expanded && files.length > 0 && (
+      {!selectionMode && expanded && files.length > 0 && (
         <div className="homeworkFiles">
           {files.map((attachment) => (
             <span key={attachment.id} className="homeworkFile">

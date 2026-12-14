@@ -18,6 +18,7 @@ import {
   restoreItem,
   pruneArchive,
   removeItem,
+  removeItems,
   attachmentsOf,
 } from '@/pkg/homework.js';
 
@@ -135,6 +136,16 @@ export function useHomework() {
       const item = itemsOf(map, discipline).find((entry) => entry.id === id);
       const removedFileIds = attachmentsOf(item).map((attachment) => attachment.id);
       commit(removeItem(map, discipline, id), [], removedFileIds);
+    },
+    // Пакетное удаление (выделенные в архиве, «удалить все»): файлы всех
+    // удалённых заданий убираем одним проходом, чтобы не осиротить blob'ы.
+    removeMany: (discipline, ids) => {
+      if (!ids?.length) return;
+      const drop = new Set(ids);
+      const removedFileIds = itemsOf(map, discipline)
+        .filter((entry) => drop.has(entry.id))
+        .flatMap((entry) => attachmentsOf(entry).map((attachment) => attachment.id));
+      commit(removeItems(map, discipline, ids), [], removedFileIds);
     },
   };
 }

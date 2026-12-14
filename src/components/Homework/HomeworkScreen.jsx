@@ -24,6 +24,7 @@ export default function HomeworkScreen({
   onArchive,
   onRestore,
   onRemove,
+  onRemoveMany,
   onAttach,
   onRemoveAttachment,
   onClose,
@@ -34,6 +35,10 @@ export default function HomeworkScreen({
   const [editorOpen, openEditor, closeEditor] = useBackScreen();
   const [archiveOpen, openArchive, closeArchive] = useBackScreen();
   const [viewedImage, openImage, closeImage] = useBackScreen();
+  // Режим выделения архива: включается долгим нажатием, пока открыт, тап по
+  // карточке переключает её выбор, а действия на карточках скрыты.
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
 
   const fileInputRef = useRef(null);
   // id заметки, к которой прикрепим выбранные файлы; значение нужно только
@@ -128,6 +133,43 @@ export default function HomeworkScreen({
     setDraggingId(null);
   };
 
+  const startSelection = (id) => {
+    setSelectionMode(true);
+    setSelectedIds([id]);
+  };
+
+  const toggleSelection = (id) => {
+    setSelectedIds((ids) =>
+      ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id],
+    );
+  };
+
+  const exitSelection = () => {
+    setSelectionMode(false);
+    setSelectedIds([]);
+  };
+
+  const deleteSelected = () => {
+    if (!selectedIds.length) return;
+    onRemoveMany(selectedIds);
+    exitSelection();
+  };
+
+  // «Удалить все» — весь архив дисциплины, не только выбранное. Действие
+  // немедленное, как и удаление одной карточки.
+  const deleteAllArchived = () => {
+    if (!archivedItems.length) return;
+    onRemoveMany(archivedItems.map((item) => item.id));
+    exitSelection();
+  };
+
+  // Системный «назад» и Esc закрывают архив через closeArchive, поэтому режим
+  // выделения сбрасываем здесь же, а не эффектом на смену archiveOpen.
+  const closeArchiveScreen = () => {
+    exitSelection();
+    closeArchive();
+  };
+
   const downloadAttachment = async (attachment) => {
     const record = await loadHomeworkFile(attachment.id);
     if (!record?.blob) return;
@@ -191,7 +233,10 @@ export default function HomeworkScreen({
                 color="gray"
                 size="compact-sm"
                 leftSection={<IconArchive size={16} />}
-                onClick={() => openArchive(true)}
+                onClick={() => {
+                  exitSelection();
+                  openArchive(true);
+                }}
                 mb="sm"
               >
                 Архив · {archivedItems.length}
@@ -237,7 +282,7 @@ export default function HomeworkScreen({
 
       <Modal
         opened={Boolean(archiveOpen)}
-        onClose={closeArchive}
+        onClose={closeArchiveScreen}
         fullScreen
         withCloseButton={false}
         transitionProps={{ transition: 'slide-left', duration: 250 }}
@@ -247,7 +292,7 @@ export default function HomeworkScreen({
               variant="subtle"
               color="gray"
               size={36}
-              onClick={closeArchive}
+              onClick={closeArchiveScreen}
               aria-label="Назад"
             >
               <IconArrowLeft size={22} />
@@ -263,6 +308,26 @@ export default function HomeworkScreen({
           body: 'homeworkScreenBody',
         }}
       >
+        {selectionMode && (
+          <div className="homeworkSelectionActions">
+            <Button
+              color="red"
+              fullWidth
+              disabled={!selectedIds.length}
+              onClick={deleteSelected}
+            >
+              Удалить выделенные{selectedIds.length ? ` · ${selectedIds.length}` : ''}
+            </Button>
+            <Group grow gap="xs">
+              <Button variant="light" color="red" onClick={deleteAllArchived}>
+                Удалить все
+              </Button>
+              <Button variant="subtle" color="gray" onClick={exitSelection}>
+                Отмена
+              </Button>
+            </Group>
+          </div>
+        )}
         {archivedItems.length ? (
           <div className="homeworkList">
             {archivedItems.map((item) => (
@@ -270,7 +335,12 @@ export default function HomeworkScreen({
                 key={item.id}
                 item={item}
                 archived
+                selectionMode={selectionMode}
+                selected={selectedIds.includes(item.id)}
+                onLongPress={startSelection}
+                onSelectToggle={toggleSelection}
                 onRestore={onRestore}
+                onRemove={onRemove}
                 onOpenImage={openImage}
                 onDownloadAttachment={downloadAttachment}
               />

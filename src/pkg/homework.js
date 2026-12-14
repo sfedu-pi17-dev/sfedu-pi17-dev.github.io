@@ -214,16 +214,24 @@ export function pruneArchive(map, retention = DEFAULT_ARCHIVE_RETENTION, now = D
   return changed ? next : map;
 }
 
-export function removeItem(map, discipline, id) {
+// Удаление нескольких заданий одной операцией: из архива можно удалить выделенные
+// или сразу все, и не хочется прогонять map через цепочку одиночных удалений.
+export function removeItems(map, discipline, ids) {
   const key = normalizeDiscipline(discipline);
   const items = map?.[key];
-  if (!Array.isArray(items) || !items.some((item) => item.id === id)) return map;
-  const rest = items.filter((item) => item.id !== id);
+  if (!Array.isArray(items) || !ids?.length) return map;
+  const drop = new Set(ids);
+  const rest = items.filter((item) => !drop.has(item.id));
+  if (rest.length === items.length) return map;
   if (rest.length) return { ...map, [key]: rest };
   // Опустевший список дисциплины в хранилище не держим: удаляем и ключ.
   const next = { ...map };
   delete next[key];
   return next;
+}
+
+export function removeItem(map, discipline, id) {
+  return removeItems(map, discipline, id ? [id] : []);
 }
 
 // Размер вложения для подписи рядом с именем файла.

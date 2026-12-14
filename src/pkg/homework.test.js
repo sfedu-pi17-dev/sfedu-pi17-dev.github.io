@@ -21,6 +21,7 @@ import {
   retentionMs,
   isArchiveRetention,
   removeItem,
+  removeItems,
   formatFileSize,
 } from './homework.js';
 
@@ -366,6 +367,34 @@ describe('removeItem', () => {
   it('неизвестный id -> тот же объект по ссылке', () => {
     expect(removeItem(map, 'Физика', 'nope')).toBe(map);
     expect(removeItem(map, 'Химия', '1')).toBe(map);
+  });
+});
+
+describe('removeItems', () => {
+  const map = {
+    Физика: [
+      { id: '1', text: 'a', archivedAt: 1 },
+      { id: '2', text: 'b', archivedAt: 2 },
+      { id: '3', text: 'c' },
+    ],
+    Химия: [{ id: '4', text: 'd', archivedAt: 3 }],
+  };
+
+  it('удаляет пачку и не трогает остальные', () => {
+    expect(removeItems(map, 'Физика', ['1', '3'])).toEqual({
+      Физика: [{ id: '2', text: 'b', archivedAt: 2 }],
+      Химия: map.Химия,
+    });
+  });
+
+  it('удаление всех заданий дисциплины убирает ключ', () => {
+    expect(removeItems(map, 'Химия', ['4'])).toEqual({ Физика: map.Физика });
+  });
+
+  it('неизвестные id или пустой список -> тот же объект', () => {
+    expect(removeItems(map, 'Физика', ['nope'])).toBe(map);
+    expect(removeItems(map, 'Физика', [])).toBe(map);
+    expect(removeItems(map, 'Химия', ['1'])).toBe(map);
   });
 });
 
