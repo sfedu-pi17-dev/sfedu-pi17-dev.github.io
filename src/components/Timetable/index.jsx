@@ -369,18 +369,15 @@ export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
           homeworkDiscipline ? homeworkSel.archivedFor(homeworkDiscipline) : []
         }
         nextPairKey={nextPairKey}
-        onAdd={(title, text, files, deadline) =>
-          homeworkSel.add(homeworkDiscipline, title, text, files, deadline)
+        onAdd={(note, files) => homeworkSel.add(homeworkDiscipline, note, files)}
+        onUpdate={(id, note, files, removedFileIds) =>
+          homeworkSel.update(homeworkDiscipline, id, note, files, removedFileIds)
         }
         onReorder={(id, toIndex) => homeworkSel.reorder(homeworkDiscipline, id, toIndex)}
         onArchive={(id) => homeworkSel.archive(homeworkDiscipline, id)}
         onRestore={(id) => homeworkSel.restore(homeworkDiscipline, id)}
         onRemove={(id) => homeworkSel.remove(homeworkDiscipline, id)}
         onRemoveMany={(ids) => homeworkSel.removeMany(homeworkDiscipline, ids)}
-        onAttach={(itemId, files) => homeworkSel.attach(homeworkDiscipline, itemId, files)}
-        onRemoveAttachment={(itemId, attachmentId) =>
-          homeworkSel.removeAttachment(homeworkDiscipline, itemId, attachmentId)
-        }
         onClose={closeHomework}
       />}
 

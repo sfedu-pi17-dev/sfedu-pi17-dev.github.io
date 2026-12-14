@@ -11,6 +11,8 @@ import {
   activeItems,
   archivedItems,
   addItem,
+  updateItem,
+  noteSegments,
   moveItem,
   isDateKey,
   attachFiles,
@@ -124,6 +126,143 @@ describe('addItem', () => {
   it('без вложений не добавляет пустой массив', () => {
     const next = addItem({}, 'Физика', { text: 'Лаба 3' }, id, undefined, now);
     expect(next.Физика[0]).toEqual({ id, text: 'Лаба 3', createdAt: now });
+  });
+});
+
+describe('updateItem', () => {
+  const createdAt = 1000;
+  const archivedAt = 2000;
+  const map = {
+    Физика: [
+      {
+        id: '1',
+        title: 'Старый заголовок',
+        text: 'Старый текст',
+        createdAt,
+        archivedAt,
+        deadline: '2026-12-18',
+        attachments: [{ id: 'f1', name: 'a.pdf', type: 'application/pdf', size: 1, offset: 0 }],
+      },
+    ],
+  };
+
+  it('меняет заголовок, текст, дедлайн и вложения, сохраняя историю', () => {
+    const attachment = { id: 'f1', name: 'a.pdf', type: 'application/pdf', size: 1, offset: 3 };
+    const next = updateItem(map, 'Физика', '1', {
+      title: ' Новый ',
+      text: ' abc old ',
+      deadline: '2026-12-20',
+      attachments: [attachment],
+    });
+    expect(next.Физика[0]).toEqual({
+      id: '1',
+      title: 'Новый',
+      text: 'abc old',
+      createdAt,
+      archivedAt,
+      deadline: '2026-12-20',
+      attachments: [attachment],
+    });
+    expect(map.Физика[0].title).toBe('Старый заголовок');
+  });
+
+  it('убирает пустые поля', () => {
+    const next = updateItem(map, 'Физика', '1', {
+      title: '  ',
+      text: 'Только текст',
+      deadline: '',
+      attachments: [],
+    });
+    expect(next.Физика[0]).toEqual({
+      id: '1',
+      text: 'Только текст',
+      createdAt,
+      archivedAt,
+    });
+  });
+
+  it('игнорирует невалидный дедлайн', () => {
+    const next = updateItem(map, 'Физика', '1', {
+      text: 'Текст',
+      deadline: '2026-02-31',
+    });
+    expect(next.Физика[0].deadline).toBeUndefined();
+  });
+
+  it('не сохраняет задание без заголовка и текста', () => {
+    expect(updateItem(map, 'Физика', '1', { title: '  ', text: '' })).toBe(map);
+  });
+
+  it('возвращает тот же map для неизвестного задания и без изменений', () => {
+    expect(updateItem(map, 'Физика', 'nope', { text: 'x' })).toBe(map);
+    expect(updateItem({}, 'Физика', '1', { text: 'x' })).toEqual({});
+    expect(
+      updateItem(map, 'Физика', '1', {
+        title: 'Старый заголовок',
+        text: 'Старый текст',
+        deadline: '2026-12-18',
+        attachments: map.Физика[0].attachments,
+      }),
+    ).toBe(map);
+  });
+});
+
+describe('noteSegments', () => {
+  const image = { id: 'img', name: 'a.png', type: 'image/png', size: 1, offset: 6 };
+  const file = { id: 'doc', name: 'b.pdf', type: 'application/pdf', size: 1, offset: 12 };
+
+  it('чередует текст и вложения по offset', () => {
+    const segments = noteSegments({ text: 'До фото после файла', attachments: [file, image] });
+    expect(segments.map((segment) => segment.type)).toEqual([
+      'text',
+      'attachment',
+      'text',
+      'attachment',
+      'text',
+    ]);
+    expect(segments[0].text).toBe('До фот');
+    expect(segments[1].attachment.id).toBe('img');
+    expect(segments[2].text).toBe('о посл');
+    expect(segments[3].attachment.id).toBe('doc');
+    expect(segments[4].text).toBe('е файла');
+  });
+
+  it('вложения без offset считаются дописанными в конец', () => {
+    const legacy = { id: 'old', name: 'old.txt', type: 'text/plain', size: 1 };
+    const segments = noteSegments({
+      text: 'Текст',
+      attachments: [{ ...image, offset: 3 }, legacy],
+    });
+    expect(segments.map((segment) => segment.type)).toEqual([
+      'text',
+      'attachment',
+      'text',
+      'attachment',
+    ]);
+    expect(segments[1].attachment.id).toBe('img');
+    expect(segments[2].text).toBe('ст');
+    expect(segments[3].attachment.id).toBe('old');
+  });
+
+  it('зажимает offset в границы текста', () => {
+    const segments = noteSegments({
+      text: 'abc',
+      attachments: [
+        { ...image, id: 'right', offset: 99 },
+        { ...image, id: 'left', offset: -5 },
+      ],
+    });
+    expect(segments[0].attachment.id).toBe('left');
+    expect(segments[1].text).toBe('abc');
+    expect(segments[2].attachment.id).toBe('right');
+  });
+
+  it('без текста отдаёт только вложения, без вложений — только текст', () => {
+    expect(noteSegments({ text: '', attachments: [image] })).toEqual([
+      { type: 'attachment', attachment: image },
+    ]);
+    expect(noteSegments({ text: 'abc' })).toEqual([{ type: 'text', text: 'abc' }]);
+    expect(noteSegments(null)).toEqual([]);
   });
 });
 

@@ -4,7 +4,7 @@ import { loadHomeworkFile } from '@/pkg/storage.js';
 // Превью фото в списке заданий: blob читается из IndexedDB, object URL отзывается
 // при удалении вложения или закрытии модалки. id в состоянии — чтобы при смене
 // вложения не показать на кадр картинку от предыдущего.
-export default function HomeworkImage({ attachment, onOpen }) {
+export default function HomeworkImage({ attachment, onOpen, inline = false }) {
   const [loaded, setLoaded] = useState({ id: null, url: null });
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function HomeworkImage({ attachment, onOpen }) {
   return (
     <button
       type="button"
-      className="homeworkImage"
+      className={inline ? 'homeworkImage homeworkImageInline' : 'homeworkImage'}
       onClick={() => onOpen(attachment)}
       aria-label={`Открыть фото ${attachment.name}`}
     >

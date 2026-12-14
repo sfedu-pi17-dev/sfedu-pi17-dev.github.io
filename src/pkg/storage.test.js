@@ -214,10 +214,10 @@ describe('домашние задания в IndexedDB', () => {
           text: '  Лаба 3 ',
           archivedAt: 12345,
           attachments: [
-            { id: ' f1 ', name: ' файл.pdf ', type: 'application/pdf', size: 12 },
+            { id: ' f1 ', name: ' файл.pdf ', type: 'application/pdf', size: 12, offset: 4 },
             { id: '', name: 'без id' },
             { id: 'f3', name: '   ' },
-            { id: 'f4', name: 'bad-size', size: -5 },
+            { id: 'f4', name: 'bad-size', size: -5, offset: -1 },
           ],
         },
         { id: '2', title: '  Только заголовок ' },
@@ -238,7 +238,7 @@ describe('домашние задания в IndexedDB', () => {
           text: 'Лаба 3',
           archivedAt: 12345,
           attachments: [
-            { id: 'f1', name: 'файл.pdf', type: 'application/pdf', size: 12 },
+            { id: 'f1', name: 'файл.pdf', type: 'application/pdf', size: 12, offset: 4 },
             { id: 'f4', name: 'bad-size', type: '', size: 0 },
           ],
         },

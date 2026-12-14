@@ -9,6 +9,7 @@
 
 export const EMPTY_ITEMS = Object.freeze([]);
 export const EMPTY_ATTACHMENTS = Object.freeze([]);
+const EMPTY_SEGMENTS = Object.freeze([]);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -131,6 +132,79 @@ export function moveItem(map, discipline, id, toIndex) {
     ...map,
     [key]: [...reordered, ...items.filter((item) => item.archivedAt)],
   };
+}
+
+// Полное обновление редактируемых полей задания. createdAt и archivedAt — это
+// история, а не содержимое, поэтому сохраняются как есть. Невалидное (пустое)
+// задание не сохраняем и возвращаем исходный map по ссылке.
+export function updateItem(map, discipline, id, note) {
+  const key = normalizeDiscipline(discipline);
+  const items = map?.[key];
+  const item = items?.find((entry) => entry.id === id);
+  if (!item) return map;
+  const title = typeof note?.title === 'string' ? note.title.trim() : '';
+  const text = typeof note?.text === 'string' ? note.text.trim() : '';
+  if (!title && !text) return map;
+  const attachments = Array.isArray(note?.attachments) ? note.attachments.filter(Boolean) : [];
+  const next = { ...item, text };
+  if (title) next.title = title;
+  else delete next.title;
+  if (isDateKey(note?.deadline)) next.deadline = note.deadline;
+  else delete next.deadline;
+  if (attachments.length) next.attachments = [...attachments];
+  else delete next.attachments;
+  const unchanged =
+    next.title === item.title &&
+    next.text === item.text &&
+    next.deadline === item.deadline &&
+    sameAttachments(attachmentsOf(item), attachments);
+  if (unchanged) return map;
+  return { ...map, [key]: items.map((entry) => (entry.id === id ? next : entry)) };
+}
+
+function sameAttachments(prev, next) {
+  if (prev.length !== next.length) return false;
+  return prev.every((attachment, index) => {
+    const other = next[index];
+    return (
+      attachment.id === other.id &&
+      attachment.name === other.name &&
+      attachment.type === other.type &&
+      attachment.size === other.size &&
+      attachment.offset === other.offset
+    );
+  });
+}
+
+// Тело задания — единый поток: текст и вложения идут в том порядке, в котором
+// пользователь их вставил. Позиция вложения — offset в символах текста; у старых
+// записей его нет, такие вложения считаются дописанными в конец. Функция общая
+// для карточки и редактора, поэтому порядок в них всегда совпадает.
+export function noteSegments(item) {
+  const text = typeof item?.text === 'string' ? item.text : '';
+  const attachments = attachmentsOf(item);
+  if (!attachments.length) return text ? [{ type: 'text', text }] : EMPTY_SEGMENTS;
+  const ordered = attachments
+    .map((attachment, index) => {
+      const rawOffset = Number.isFinite(attachment?.offset) ? Math.trunc(attachment.offset) : text.length;
+      return {
+        attachment,
+        index,
+        offset: Math.max(0, Math.min(text.length, rawOffset)),
+      };
+    })
+    .sort((a, b) => a.offset - b.offset || a.index - b.index);
+  const segments = [];
+  let cursor = 0;
+  for (const entry of ordered) {
+    if (entry.offset > cursor) {
+      segments.push({ type: 'text', text: text.slice(cursor, entry.offset) });
+      cursor = entry.offset;
+    }
+    segments.push({ type: 'attachment', attachment: entry.attachment });
+  }
+  if (cursor < text.length) segments.push({ type: 'text', text: text.slice(cursor) });
+  return segments;
 }
 
 // Прикрепить файлы к уже существующему заданию.

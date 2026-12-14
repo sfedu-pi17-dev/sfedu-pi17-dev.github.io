@@ -213,12 +213,15 @@ function sanitizeAttachment(raw) {
   const id = typeof raw.id === 'string' ? raw.id.trim() : '';
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (!id || !name) return null;
-  return {
+  const attachment = {
     id,
     name,
     type: typeof raw.type === 'string' ? raw.type : '',
     size: Number.isFinite(raw.size) && raw.size >= 0 ? raw.size : 0,
   };
+  // Позиция вложения в тексте (см. noteSegments); у старых записей её нет.
+  if (Number.isFinite(raw.offset) && raw.offset >= 0) attachment.offset = Math.trunc(raw.offset);
+  return attachment;
 }
 
 function sanitizeItem(raw) {

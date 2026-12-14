@@ -4,11 +4,11 @@ import {
   IconArchive,
   IconCalendarEvent,
   IconCheck,
+  IconChevronUp,
   IconPaperclip,
   IconTrash,
-  IconX,
 } from '@tabler/icons-react';
-import { attachmentsOf, formatFileSize } from '@/pkg/homework.js';
+import { attachmentsOf, noteSegments } from '@/pkg/homework.js';
 import HomeworkImage from './HomeworkImage.jsx';
 
 // Выполнение переносим в архив не мгновенно: три секунды видна полоска, и решение
@@ -20,6 +20,9 @@ const ARCHIVE_DELAY_MS = 3000;
 // запускаем.
 const LONG_PRESS_MS = 450;
 const LONG_PRESS_MOVE_PX = 8;
+
+// Тапы по этим элементам — это действия, а не открытие редактора.
+const INTERACTIVE_SELECTOR = 'button, a, input, textarea, label';
 
 const itemDateFormatter = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
@@ -38,8 +41,9 @@ function formatDeadline(value) {
 }
 
 // Карточка задания. В свёрнутом виде заголовок крупным шрифтом и одна строка-превью
-// тела (без заголовка тело занимает две строки); полное тело и вложения раскрываются
-// кнопкой. В архиве карточка та же, но без чекбокса и действий.
+// тела (без заголовка тело занимает две строки); полное тело с вложениями
+// раскрывается стрелкой. Тап по карточке открывает редактор; в архиве вместо
+// этого карточка либо ничего не делает, либо переключает выделение.
 export default function HomeworkNote({
   item,
   archived = false,
@@ -56,10 +60,9 @@ export default function HomeworkNote({
   onSelectToggle,
   onArchive,
   onRemove,
-  onAttach,
+  onEdit,
   onOpenImage,
   onDownloadAttachment,
-  onRemoveAttachment,
 }) {
   const [expanded, setExpanded] = useState(false);
   const [archiving, setArchiving] = useState(false);
@@ -80,8 +83,7 @@ export default function HomeworkNote({
   const title = item.title || '';
   const text = item.text || '';
   const attachments = attachmentsOf(item);
-  const images = attachments.filter((attachment) => attachment.type.startsWith('image/'));
-  const files = attachments.filter((attachment) => !attachment.type.startsWith('image/'));
+  const segments = expanded ? noteSegments(item) : [];
 
   useEffect(
     () => () => {
@@ -112,7 +114,7 @@ export default function HomeworkNote({
     const element = textRef.current;
     if (!element) return undefined;
     // clientHeight 0 бывает в момент, когда карточка скрыта или переезжает
-    // вместе с анимацией слоя; такое измерение не должно включать «Развернуть».
+    // вместе с анимацией слоя; такое измерение не должно включать стрелку.
     const check = () => {
       if (!element.clientHeight) return;
       setExcerptOverflows(element.scrollHeight > element.clientHeight + 1);
@@ -155,9 +157,9 @@ export default function HomeworkNote({
 
   const handleCardPointerDown = (event) => {
     if (!onLongPress && !onSortStart) return;
-    // Кнопки внутри карточки («Развернуть», файлы) работают как обычно и не
+    // Кнопки внутри карточки (стрелка, чекбокс, файлы) работают как обычно и не
     // должны запускать сортировку или выделение.
-    if (event.target.closest('button, a, input, textarea')) return;
+    if (event.target.closest(INTERACTIVE_SELECTOR)) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     pressStartRef.current = { x: event.clientX, y: event.clientY };
     holdRef.current = {
@@ -224,17 +226,23 @@ export default function HomeworkNote({
     );
   };
 
-  const handleCardClick = () => {
+  const handleCardClick = (event) => {
     if (skipClickRef.current) {
       skipClickRef.current = false;
       return;
     }
-    if (selectionMode) onSelectToggle?.(item.id);
+    if (selectionMode) {
+      onSelectToggle?.(item.id);
+      return;
+    }
+    if (!onEdit || archiving) return;
+    if (event.target.closest(INTERACTIVE_SELECTOR)) return;
+    onEdit(item.id);
   };
 
   // Свёрнутая карточка показывает превью тела (одна строка под заголовком или две
-  // строки без него). Активную карточку можно раскрыть всегда: вложения к ней
-  // добавляются и удаляются только в развёрнутом виде.
+  // строки без него). Активную карточку можно раскрыть всегда, архивную — когда
+  // есть что показать сверх превью.
   const expandable = excerptOverflows || attachments.length > 0 || !archived;
   let bodyClass = 'homeworkText';
   if (!expanded) bodyClass += title ? ' homeworkPreview' : ' homeworkExcerpt';
@@ -295,46 +303,45 @@ export default function HomeworkNote({
               {title}
             </Text>
           )}
-          {text && (
-            <Text
-              ref={textRef}
-              size="sm"
-              c={!expanded && title ? 'dimmed' : undefined}
-              className={bodyClass}
-            >
-              {text}
+          {expanded && segments.length > 0 ? (
+            <Text size="sm" className={bodyClass}>
+              {segments.map((segment, index) =>
+                segment.type === 'text' ? (
+                  <span key={`text-${index}`}>{segment.text}</span>
+                ) : segment.attachment.type.startsWith('image/') ? (
+                  <HomeworkImage
+                    key={segment.attachment.id}
+                    attachment={segment.attachment}
+                    onOpen={onOpenImage}
+                    inline
+                  />
+                ) : (
+                  <button
+                    key={segment.attachment.id}
+                    type="button"
+                    className="homeworkInlineFile"
+                    title={segment.attachment.name}
+                    onClick={() => onDownloadAttachment?.(segment.attachment)}
+                  >
+                    <IconPaperclip size={12} />
+                    <span className="homeworkFileName">{segment.attachment.name}</span>
+                  </button>
+                ),
+              )}
             </Text>
+          ) : (
+            text && (
+              <Text
+                ref={textRef}
+                size="sm"
+                c={!expanded && title ? 'dimmed' : undefined}
+                className={bodyClass}
+              >
+                {text}
+              </Text>
+            )
           )}
         </div>
-        {!archived && (
-          <>
-            {/* Вложения добавляются и удаляются только в развёрнутой карточке */}
-            {expanded && (
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size="sm"
-                onClick={() => onAttach?.(item.id)}
-                disabled={archiving}
-                aria-label="Прикрепить файл"
-                mt={2}
-              >
-                <IconPaperclip size={16} />
-              </ActionIcon>
-            )}
-            <ActionIcon
-              variant="subtle"
-              color="red"
-              size="sm"
-              onClick={() => onRemove?.(item.id)}
-              disabled={archiving}
-              aria-label="Удалить задание"
-              mt={2}
-            >
-              <IconTrash size={16} />
-            </ActionIcon>
-          </>
-        )}
         {/* Удаление из архива — сразу, без полоски ожидания и без подтверждения.
             Иконка нейтральная: корзина и так однозначна, красный тут перегружал. */}
         {archived && !selectionMode && (
@@ -347,6 +354,37 @@ export default function HomeworkNote({
             mt={2}
           >
             <IconTrash size={16} />
+          </ActionIcon>
+        )}
+        {!archived && expanded && (
+          <ActionIcon
+            variant="subtle"
+            color="red"
+            size="sm"
+            onClick={() => onRemove?.(item.id)}
+            disabled={archiving}
+            aria-label="Удалить задание"
+            mt={2}
+          >
+            <IconTrash size={16} />
+          </ActionIcon>
+        )}
+        {/* Стрелка раскрытия всегда крайняя справа, корзина — перед ней */}
+        {!selectionMode && expandable && (
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="sm"
+            className="homeworkChevron"
+            onClick={() => setExpanded((value) => !value)}
+            disabled={archiving}
+            aria-label={expanded ? 'Свернуть' : 'Развернуть'}
+            mt={2}
+          >
+            <IconChevronUp
+              size={18}
+              style={expanded ? undefined : { transform: 'rotate(180deg)' }}
+            />
           </ActionIcon>
         )}
       </Group>
@@ -369,71 +407,6 @@ export default function HomeworkNote({
           <Button variant="subtle" color="gray" size="compact-xs" onClick={cancelArchive}>
             Отменить
           </Button>
-        </div>
-      )}
-      {/* В режиме выделения вся карточка — одна цель тапа, поэтому внутренние
-          действия и вложения прячем */}
-      {!selectionMode && expandable && (
-        <div className="homeworkNoteActions">
-          <Button
-            variant="subtle"
-            color="gray"
-            size="compact-xs"
-            className="homeworkExpand"
-            disabled={archiving}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            {expanded ? 'Свернуть' : 'Развернуть'}
-          </Button>
-        </div>
-      )}
-      {!selectionMode && expanded && images.length > 0 && (
-        <div className="homeworkImages">
-          {images.map((image) => (
-            <span key={image.id} className="homeworkImageWrap">
-              <HomeworkImage attachment={image} onOpen={onOpenImage} />
-              {!archived && (
-                <button
-                  type="button"
-                  className="homeworkImageRemove"
-                  aria-label="Удалить фото"
-                  onClick={() => onRemoveAttachment?.(image.id)}
-                >
-                  <IconX size={14} />
-                </button>
-              )}
-            </span>
-          ))}
-        </div>
-      )}
-      {!selectionMode && expanded && files.length > 0 && (
-        <div className="homeworkFiles">
-          {files.map((attachment) => (
-            <span key={attachment.id} className="homeworkFile">
-              <button
-                type="button"
-                className="homeworkFileLink"
-                title={attachment.name}
-                onClick={() => onDownloadAttachment?.(attachment)}
-              >
-                <IconPaperclip size={12} />
-                <span className="homeworkFileName">{attachment.name}</span>
-                {attachment.size > 0 && (
-                  <span className="homeworkFileSize">{formatFileSize(attachment.size)}</span>
-                )}
-              </button>
-              {!archived && (
-                <button
-                  type="button"
-                  className="homeworkFileRemove"
-                  aria-label="Удалить файл"
-                  onClick={() => onRemoveAttachment?.(attachment.id)}
-                >
-                  <IconX size={12} />
-                </button>
-              )}
-            </span>
-          ))}
         </div>
       )}
       {expanded && item.createdAt > 0 && (

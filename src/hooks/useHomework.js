@@ -11,9 +11,8 @@ import {
   unfinishedCount,
   archivedItems,
   addItem,
+  updateItem,
   moveItem,
-  attachFiles,
-  removeAttachment as removeAttachmentFromMap,
   archiveItem,
   restoreItem,
   pruneArchive,
@@ -25,21 +24,6 @@ import {
 function makeId() {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-function makeAttachments(files) {
-  return files.map((file) => ({
-    id: makeId(),
-    name: file.name,
-    type: file.type || '',
-    size: file.size || 0,
-  }));
-}
-
-// Метаданные вложения и сам blob пишем вместе: id один и тот же, поэтому файл
-// всегда доступен по ссылке из задания.
-function makeFileRecords(files, attachments) {
-  return files.map((file, index) => ({ ...attachments[index], blob: file }));
 }
 
 function attachmentIds(map) {
@@ -121,20 +105,18 @@ export function useHomework() {
     itemsFor: (discipline) => itemsOf(map, discipline),
     archivedFor: (discipline) => archivedItems(itemsOf(map, discipline)),
     unfinishedFor: (discipline) => unfinishedCount(itemsOf(map, discipline)),
-    add: (discipline, title, text, files = [], deadline = '') => {
-      const attachments = makeAttachments(files);
-      const next = addItem(mapRef.current, discipline, { title, text, deadline }, makeId(), attachments);
-      commit(next, makeFileRecords(files, attachments));
+    // note уже содержит метаданные всех вложений (с позициями в тексте), а
+    // fileRecords — только новые файлы, которые надо положить в IndexedDB.
+    add: (discipline, note, fileRecords = []) => {
+      const attachments = Array.isArray(note?.attachments) ? note.attachments : [];
+      const next = addItem(mapRef.current, discipline, note, makeId(), attachments);
+      commit(next, fileRecords);
+    },
+    update: (discipline, id, note, fileRecords = [], removedFileIds = []) => {
+      const next = updateItem(mapRef.current, discipline, id, note);
+      commit(next, fileRecords, removedFileIds);
     },
     reorder: (discipline, id, toIndex) => commit(moveItem(mapRef.current, discipline, id, toIndex)),
-    attach: (discipline, itemId, files = []) => {
-      const attachments = makeAttachments(files);
-      const next = attachFiles(mapRef.current, discipline, itemId, attachments);
-      commit(next, makeFileRecords(files, attachments));
-    },
-    removeAttachment: (discipline, itemId, attachmentId) => {
-      commit(removeAttachmentFromMap(mapRef.current, discipline, itemId, attachmentId), [], [attachmentId]);
-    },
     archive: (discipline, id) => {
       const current = mapRef.current;
       const archived = archiveItem(current, discipline, id);

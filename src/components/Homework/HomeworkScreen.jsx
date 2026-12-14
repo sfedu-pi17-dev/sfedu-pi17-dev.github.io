@@ -9,9 +9,6 @@ import HomeworkNoteEditor from './HomeworkNoteEditor.jsx';
 import HomeworkImageViewer from './HomeworkImageViewer.jsx';
 import './Homework.css';
 
-const EMPTY_FILES = [];
-const EMPTY_DRAFT = { title: '', text: '', deadline: '', files: EMPTY_FILES };
-
 // Индекс вставки — число чужих карточек, чья видимая середина выше пальца;
 // так он сразу совпадает с позицией в массиве активных заданий (0..n-1).
 function findSortTarget(list, id, y) {
@@ -32,18 +29,18 @@ export default function HomeworkScreen({
   archivedItems,
   nextPairKey,
   onAdd,
+  onUpdate,
   onReorder,
   onArchive,
   onRestore,
   onRemove,
   onRemoveMany,
-  onAttach,
-  onRemoveAttachment,
   onClose,
 }) {
-  // Черновик новой заметки. Редактор, архив и просмотр фото — отдельные слои,
-  // поэтому системный «назад» закрывает верхний, не уходя с экрана.
-  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  // id редактируемого задания; null — редактор создаёт новое. Редактор, архив и
+  // просмотр фото — отдельные слои, поэтому системный «назад» закрывает верхний,
+  // не уходя с экрана.
+  const [editingId, setEditingId] = useState(null);
   const [editorOpen, openEditor, closeEditor] = useBackScreen();
   const [archiveOpen, openArchive, closeArchive] = useBackScreen();
   const [viewedImage, openImage, closeImage] = useBackScreen();
@@ -51,11 +48,6 @@ export default function HomeworkScreen({
   // карточке переключает её выбор, а действия на карточках скрыты.
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
-
-  const fileInputRef = useRef(null);
-  // id заметки, к которой прикрепим выбранные файлы; значение нужно только
-  // в обработчике выбора, поэтому держим его в ref.
-  const attachTargetRef = useRef(null);
 
   // Режим сортировки: долгое нажатие на карточке включает его, карточка едет за
   // пальцем, соседние разъезжаются, отпускание фиксирует порядок. sortRef нужен
@@ -99,36 +91,25 @@ export default function HomeworkScreen({
   }, []);
 
   const openNewNote = () => {
-    setDraft(EMPTY_DRAFT);
+    setEditingId(null);
     openEditor(true);
   };
 
-  const updateDraft = (patch) => setDraft((prev) => ({ ...prev, ...patch }));
+  const startEdit = (id) => {
+    setEditingId(id);
+    openEditor(true);
+  };
 
-  const saveNote = () => {
-    const title = draft.title.trim();
-    const text = draft.text.trim();
-    if (!title && !text) return;
-    onAdd(title, text, draft.files, draft.deadline);
-    setDraft(EMPTY_DRAFT);
+  const closeNoteEditor = () => {
+    setEditingId(null);
     closeEditor();
   };
 
-  const openFilePicker = (itemId) => {
-    attachTargetRef.current = itemId;
-    const input = fileInputRef.current;
-    if (!input) return;
-    input.value = '';
-    input.click();
-  };
-
-  const handleFileInput = (event) => {
-    const picked = Array.from(event.currentTarget.files || []);
-    const target = attachTargetRef.current;
-    attachTargetRef.current = null;
-    event.currentTarget.value = '';
-    if (!picked.length || !target) return;
-    onAttach(target, picked);
+  const saveNote = (note, files, removedFileIds) => {
+    if (editingId) onUpdate(editingId, note, files, removedFileIds);
+    else onAdd(note, files);
+    setEditingId(null);
+    closeEditor();
   };
 
   const startSort = (id, pointer) => {
@@ -248,6 +229,7 @@ export default function HomeworkScreen({
   };
 
   const active = activeItems(items);
+  const editingItem = editingId ? items.find((item) => item.id === editingId) || null : null;
 
   // На сколько освободить место каждой карточке: при движении вниз карточки
   // между старым и новым местом уезжают вверх, при движении вверх — вниз.
@@ -328,12 +310,9 @@ export default function HomeworkScreen({
                         onSortEnd={(pointer) => endSort(item.id, pointer)}
                         onArchive={onArchive}
                         onRemove={onRemove}
-                        onAttach={openFilePicker}
+                        onEdit={startEdit}
                         onOpenImage={openImage}
                         onDownloadAttachment={downloadAttachment}
-                        onRemoveAttachment={(attachmentId) =>
-                          onRemoveAttachment(item.id, attachmentId)
-                        }
                       />
                     ))}
                   </div>
@@ -342,7 +321,6 @@ export default function HomeworkScreen({
                     Пока заданий нет
                   </Text>
                 )}
-                <input ref={fileInputRef} type="file" multiple hidden onChange={handleFileInput} />
               </div>
               <Button
                 variant="default"
@@ -356,10 +334,9 @@ export default function HomeworkScreen({
             </div>
             <HomeworkNoteEditor
               opened={Boolean(editorOpen)}
-              draft={draft}
-              onChange={updateDraft}
+              item={editingItem}
               onSave={saveNote}
-              onClose={closeEditor}
+              onClose={closeNoteEditor}
             />
           </>
         )}
