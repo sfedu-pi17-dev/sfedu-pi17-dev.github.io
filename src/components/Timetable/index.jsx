@@ -369,6 +369,8 @@ export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
           homeworkDiscipline ? homeworkSel.archivedFor(homeworkDiscipline) : []
         }
         nextPairKey={nextPairKey}
+        archiveRetention={homeworkSel.retention}
+        onChangeArchiveRetention={homeworkSel.setRetention}
         onAdd={(note, files) => homeworkSel.add(homeworkDiscipline, note, files)}
         onUpdate={(id, note, files, removedFileIds) =>
           homeworkSel.update(homeworkDiscipline, id, note, files, removedFileIds)

@@ -9,6 +9,7 @@ import {
   isArchiveRetention,
   itemsOf,
   unfinishedCount,
+  hasUnfinishedDeadlineOn,
   archivedItems,
   addItem,
   updateItem,
@@ -105,6 +106,8 @@ export function useHomework() {
     itemsFor: (discipline) => itemsOf(map, discipline),
     archivedFor: (discipline) => archivedItems(itemsOf(map, discipline)),
     unfinishedFor: (discipline) => unfinishedCount(itemsOf(map, discipline)),
+    // Пара с дедлайном подсвечивается синим, счётчик заданий — всегда.
+    dueOn: (discipline, date) => hasUnfinishedDeadlineOn(itemsOf(map, discipline), date),
     // note уже содержит метаданные всех вложений (с позициями в тексте), а
     // fileRecords — только новые файлы, которые надо положить в IndexedDB.
     add: (discipline, note, fileRecords = []) => {

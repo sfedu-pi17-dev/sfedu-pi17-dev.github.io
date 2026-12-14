@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Button } from '@mantine/core';
-import { IconCalendarEvent, IconPaperclip, IconPhoto } from '@tabler/icons-react';
+import { ActionIcon, Group, Modal } from '@mantine/core';
+import {
+  IconArrowLeft,
+  IconCalendarEvent,
+  IconCheck,
+  IconPaperclip,
+  IconPhoto,
+} from '@tabler/icons-react';
 import { loadHomeworkFile } from '@/pkg/storage.js';
 import { attachmentsOf, noteSegments } from '@/pkg/homework.js';
 
@@ -271,9 +277,8 @@ function rangeLine(range, body) {
   return { rect: { top: bodyRect.top, bottom: bodyRect.top, height: 20 }, side: 'before' };
 }
 
-// Редактор задания — один блок, а не набор полей с подписями: заголовок,
-// необязательный дедлайн и тело, в которое в любом месте вставляются фото и
-// файлы. Для существующего задания блок открывается уже заполненным.
+// Редактор задания — страница как в заметках: крупный заголовок, мета-строка
+// дедлайна и тело прямо на фоне, без карточки и подписей-полей.
 export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -693,72 +698,115 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
     <Modal
       opened={opened}
       onClose={onClose}
-      centered
-      title={item ? 'Редактирование' : 'Новое задание'}
+      fullScreen
+      withCloseButton={false}
+      // Отдельная страница с нативной навигацией: тот же въезд справа, что у
+      // экрана ДЗ и архива.
+      transitionProps={{ transition: 'slide-left', duration: 250 }}
+      title={
+        <Group justify="space-between" wrap="nowrap" w="100%">
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size={36}
+            onClick={onClose}
+            aria-label="Назад"
+          >
+            <IconArrowLeft size={22} />
+          </ActionIcon>
+          {/* Сохранение — галочкой в шапке, как в заметках: большой кнопке внизу
+              не хватает места, когда открыта клавиатура. */}
+          <ActionIcon
+            variant="subtle"
+            color="blue"
+            size={36}
+            onClick={handleSave}
+            disabled={!canSave}
+            aria-label="Сохранить"
+          >
+            <IconCheck size={24} />
+          </ActionIcon>
+        </Group>
+      }
+      classNames={{
+        content: 'homeworkScreenContent homeworkPinnedContent homeworkEditorScreenContent',
+        header: 'homeworkScreenHeader',
+        body: 'homeworkScreenBody homeworkPinnedBody',
+      }}
     >
-      <div className="homeworkEditor">
-        <input
-          className="homeworkEditorTitle"
-          placeholder="Заголовок"
-          value={title}
-          onChange={(event) => setTitle(event.currentTarget.value)}
-          aria-label="Заголовок"
-        />
-        <div
-          className={
-            deadline || deadlineFocused
-              ? 'homeworkEditorDeadlineWrap homeworkEditorDeadlineActive'
-              : 'homeworkEditorDeadlineWrap'
-          }
-        >
-          {/* Место под иконку зарезервировано всегда: при появлении календаря
-              строка не дёргается и не смещается. */}
-          <span className="homeworkEditorDeadline">
-            <span>
-              {deadline ? `Дедлайн: ${formatDeadlineShort(deadline)}` : 'Дедлайн: дд.мм.гг'}
-            </span>
-            <span className="homeworkEditorDeadlineIcon" aria-hidden="true">
-              <IconCalendarEvent size={14} />
-            </span>
-          </span>
-          {/* Прозрачный нативный date-инпут поверх строки: на телефоне сам
-              открывает системный календарь, своего пикера не держим. */}
-          <input
-            type="date"
-            className="homeworkEditorDateInput"
-            value={deadline}
-            onChange={(event) => setDeadline(event.currentTarget.value)}
-            onFocus={() => setDeadlineFocused(true)}
-            onBlur={() => setDeadlineFocused(false)}
-            aria-label="Дедлайн"
-          />
+      <div className="homeworkPinnedLayout">
+        {/* Mantine фокусит первый элемент модалки. Якорь с tabIndex=-1 принимает
+            этот автофокус вместо поля: клавиатура не всплывает сама, а «Enter»
+            не срабатывает на кнопке «Назад». */}
+        <div className="homeworkEditorFocusAnchor" data-autofocus tabIndex={-1} />
+        <div className="homeworkPinnedScroll">
+          <div className="homeworkEditor">
+            <input
+              className="homeworkEditorTitle"
+              placeholder="Заголовок"
+              value={title}
+              onChange={(event) => setTitle(event.currentTarget.value)}
+              aria-label="Заголовок"
+            />
+            <div
+              className={
+                deadline || deadlineFocused
+                  ? 'homeworkEditorDeadlineWrap homeworkEditorDeadlineActive'
+                  : 'homeworkEditorDeadlineWrap'
+              }
+            >
+              {/* Место под иконку зарезервировано всегда: при появлении календаря
+                  строка не дёргается и не смещается. */}
+              <span className="homeworkEditorDeadline">
+                <span>
+                  {deadline ? `Дедлайн: ${formatDeadlineShort(deadline)}` : 'Дедлайн: дд.мм.гг'}
+                </span>
+                <span className="homeworkEditorDeadlineIcon" aria-hidden="true">
+                  <IconCalendarEvent size={14} />
+                </span>
+              </span>
+              {/* Прозрачный нативный date-инпут поверх строки: на телефоне сам
+                  открывает системный календарь, своего пикера не держим. */}
+              <input
+                type="date"
+                className="homeworkEditorDateInput"
+                value={deadline}
+                onChange={(event) => setDeadline(event.currentTarget.value)}
+                onFocus={() => setDeadlineFocused(true)}
+                onBlur={() => setDeadlineFocused(false)}
+                aria-label="Дедлайн"
+              />
+            </div>
+            <div
+              ref={attachBody}
+              className="homeworkEditorBody"
+              contentEditable
+              suppressContentEditableWarning
+              role="textbox"
+              aria-multiline="true"
+              aria-label="Текст задания"
+              data-placeholder="Текст задания…"
+              onInput={handleBodyInput}
+              onKeyDown={handleBodyKeyDown}
+              onPaste={handleBodyPaste}
+              onPointerDown={handleBodyPointerDown}
+              onPointerMove={handleBodyPointerMove}
+              onPointerUp={handleBodyPointerUp}
+              onPointerCancel={handleBodyPointerCancel}
+              onClick={handleBodyClick}
+              onContextMenu={handleBodyContextMenu}
+            />
+          </div>
         </div>
-        <div
-          ref={attachBody}
-          className="homeworkEditorBody"
-          contentEditable
-          suppressContentEditableWarning
-          role="textbox"
-          aria-multiline="true"
-          aria-label="Текст задания"
-          data-placeholder="Текст задания…"
-          onInput={handleBodyInput}
-          onKeyDown={handleBodyKeyDown}
-          onPaste={handleBodyPaste}
-          onPointerDown={handleBodyPointerDown}
-          onPointerMove={handleBodyPointerMove}
-          onPointerUp={handleBodyPointerUp}
-          onPointerCancel={handleBodyPointerCancel}
-          onClick={handleBodyClick}
-          onContextMenu={handleBodyContextMenu}
-        />
-        <div className="homeworkEditorTools">
+        {/* Панель вложений плавает над клавиатурой: страница привязана к
+            visualViewport, поэтому панель остаётся видимой при вводе. */}
+        <div className="homeworkEditorToolbar">
           <button
             type="button"
             className="homeworkEditorTool"
             onClick={() => pickFiles(photoInputRef.current)}
           >
-            <IconPhoto size={15} />
+            <IconPhoto size={20} />
             Фото
           </button>
           <button
@@ -766,7 +814,7 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
             className="homeworkEditorTool"
             onClick={() => pickFiles(fileInputRef.current)}
           >
-            <IconPaperclip size={15} />
+            <IconPaperclip size={20} />
             Файл
           </button>
         </div>
@@ -780,9 +828,6 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
         />
         <input ref={fileInputRef} type="file" multiple hidden onChange={handleFilesPicked} />
       </div>
-      <Button fullWidth mt="sm" onClick={handleSave} disabled={!canSave}>
-        Сохранить
-      </Button>
     </Modal>
   );
 }

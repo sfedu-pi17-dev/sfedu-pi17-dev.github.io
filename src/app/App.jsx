@@ -8,12 +8,16 @@ import WhatsNewModal from '@/components/WhatsNewModal.jsx';
 import ConnectingText from '@/components/ConnectingText/index.jsx';
 import { useIsOnline } from '@/hooks/useIsOnline.js';
 import { useScheduleStatus } from '@/hooks/useScheduleStatus.js';
+import { useVisualViewport } from '@/hooks/useVisualViewport.js';
 import '@mantine/core/styles.css';
 import './App.css';
 
 export default function App() {
   const isOnline = useIsOnline();
   const { isRefreshing } = useScheduleStatus();
+  // Высота видимой области с учётом клавиатуры: по ней растягивается страница
+  // редактирования задания, чтобы клавиатура не перекрывала поля и кнопку.
+  useVisualViewport();
   // Функционал ДЗ включается из меню настроек; состояние нужно и шапке (переключатель),
   // и расписанию (значки у пар), поэтому живёт на уровне App и сохраняется в localStorage.
   const [homeworkEnabled, setHomeworkEnabled] = useState(loadHomeworkEnabled);

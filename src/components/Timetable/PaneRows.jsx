@@ -1,6 +1,12 @@
 import { Text, Menu } from '@mantine/core';
 import { IconDotsVertical } from '@tabler/icons-react';
-import { isSummerBreak, isCancelledOn, formatTeacher, getSlotState } from '@/pkg/domain.js';
+import {
+  dateKey,
+  formatTeacher,
+  getSlotState,
+  isCancelledOn,
+  isSummerBreak,
+} from '@/pkg/domain.js';
 import TimeRange from './TimeRange.jsx';
 import { ChangedDiscipline, ChangedAudience } from './DiffCells.jsx';
 import HomeworkButton from '@/components/Homework/HomeworkButton.jsx';
@@ -29,7 +35,7 @@ export default function PaneRows({
   const { toggle, isActive, isInactive } = pairSel || { toggle: () => {}, isActive: () => true, isInactive: () => false };
   const { addGym, removeGym, isGym } = gymSel || { addGym: () => {}, removeGym: () => {}, isGym: () => false };
   const { toggleExtra, isExtraDisabled } = extraSel || { toggleExtra: () => {}, isExtraDisabled: () => false };
-  const { unfinishedFor } = homeworkSel || { unfinishedFor: () => 0 };
+  const { unfinishedFor, dueOn } = homeworkSel || { unfinishedFor: () => 0, dueOn: () => false };
   const openHomework = onOpenHomework || (() => {});
   const weekChanges = changes[week] || {};
   const pairChange = (day, num) => weekChanges[day]?.[num] || null;
@@ -53,6 +59,11 @@ export default function PaneRows({
     // относить список, поэтому там значка нет. Функционал можно выключить в настройках.
     const homeworkDiscipline =
       homeworkEnabled && !gym && !change && entry?.discipline ? entry.discipline : null;
+    // Синяя подсветка кнопки ДЗ — только когда дедлайн незавершённого задания
+    // приходится на дату именно этой пары; счётчик заданий от дат не зависит.
+    const homeworkDue = homeworkDiscipline
+      ? dueOn(homeworkDiscipline, dateKey(dayDates[day]))
+      : false;
     // «Поставить {дисциплину}» отменяет физ-ру: пара снова посещается, слой физ-ры убираем.
     const toggleAttendance = () => {
       toggle(slot);
@@ -150,6 +161,7 @@ export default function PaneRows({
               <HomeworkButton
                 count={unfinishedFor(homeworkDiscipline)}
                 dimmed={dimmed}
+                due={homeworkDue}
                 onClick={() => openHomework(homeworkDiscipline)}
               />
             )}

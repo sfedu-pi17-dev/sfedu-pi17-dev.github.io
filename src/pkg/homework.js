@@ -78,6 +78,14 @@ export function unfinishedCount(items) {
   return items.reduce((count, item) => (item.archivedAt ? count : count + 1), 0);
 }
 
+// Дедлайн незавершённого задания приходится на конкретный день. По этому признаку
+// в расписании синим подсвечивается только пара с дедлайном, а счётчик заданий
+// показывается всегда, независимо от дат.
+export function hasUnfinishedDeadlineOn(items, date) {
+  if (typeof date !== 'string' || !date) return false;
+  return items.some((item) => !item.archivedAt && item.deadline === date);
+}
+
 export function activeItems(items) {
   return items.some((item) => item.archivedAt)
     ? items.filter((item) => !item.archivedAt)

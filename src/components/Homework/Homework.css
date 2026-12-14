@@ -218,6 +218,15 @@
   min-height: 0;
 }
 
+/* Точка начального фокуса модалки: нулевая и абсолютная, чтобы не занимать
+   место в раскладке и не открывать клавиатуру. */
+.homeworkEditorFocusAnchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  outline: none;
+}
+
 .homeworkPinnedScroll {
   flex: 1;
   min-height: 0;
@@ -424,17 +433,15 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Редактор задания — один блок, повторяющий карточку: заголовок, дедлайн и
-   текст с вложениями живут внутри одной поверхности без подписей-полей. */
+/* Редактор — страница заметки: текст живёт прямо на фоне, а не в карточке,
+   поэтому тело заполняет весь экран и тап по пустому месту ставит курсор. */
 .homeworkEditor {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: var(--mantine-spacing-sm);
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
-  background-color: var(--mantine-color-default);
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-xl);
-  box-shadow: var(--mantine-shadow-sm);
+  gap: var(--mantine-spacing-xs);
+  min-height: 100%;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-sm) 0;
 }
 
 .homeworkEditorTitle {
@@ -444,9 +451,9 @@
   background: transparent;
   color: var(--mantine-color-text);
   font: inherit;
-  font-size: 17px;
+  font-size: 24px;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 .homeworkEditorTitle::placeholder {
@@ -469,8 +476,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--mantine-color-dimmed);
   white-space: nowrap;
 }
@@ -501,9 +508,11 @@
 }
 
 .homeworkEditorBody {
+  flex: 1 1 auto;
   min-height: 72px;
-  font-size: var(--mantine-font-size-sm);
-  line-height: 1.5;
+  padding-top: var(--mantine-spacing-sm);
+  font-size: var(--mantine-font-size-md);
+  line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   word-break: break-word;
@@ -516,30 +525,35 @@
   pointer-events: none;
 }
 
-.homeworkEditorTools {
+.homeworkEditorToolbar {
   display: flex;
-  gap: var(--mantine-spacing-xs);
-  padding-top: var(--mantine-spacing-xs);
-  border-top: 1px solid var(--mantine-color-default-border);
+  gap: var(--mantine-spacing-sm);
+  padding: 4px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 999px;
+  background-color: var(--mantine-color-default);
+  box-shadow: var(--mantine-shadow-sm);
 }
 
 .homeworkEditorTool {
   display: inline-flex;
+  flex: 1;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
   border: none;
-  border-radius: var(--mantine-radius-sm);
+  border-radius: 999px;
   background: transparent;
-  color: var(--mantine-color-dimmed);
-  font-size: 11px;
+  color: var(--mantine-color-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
 .homeworkEditorTool:hover {
   background: var(--mantine-color-default-hover);
-  color: var(--mantine-color-text);
 }
 
 /* Чипы вложений внутри contentEditable: фото 100×100 и файл с иконкой и именем.
@@ -697,6 +711,18 @@
    шапки/тела модалки нам не нужен. */
 .homeworkScreenBody.homeworkScreenBody {
   padding: var(--mantine-spacing-sm);
+}
+
+/* Страница редактирования привязана к видимой области: когда открывается
+   клавиатура, visualViewport уменьшается, и окно сжимается вместе с ним —
+   поля и кнопка «Сохранить» не прячутся под клавиатурой. */
+.homeworkEditorScreenContent.homeworkEditorScreenContent {
+  position: fixed;
+  top: var(--sfedu-vv-top, 0);
+  left: 0;
+  right: 0;
+  height: var(--sfedu-vv-height, 100dvh);
+  max-height: none;
 }
 
 /* Заголовок карточки — визуально главный элемент: крупнее тела, жирный,

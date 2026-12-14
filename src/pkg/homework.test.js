@@ -8,6 +8,7 @@ import {
   itemsOf,
   attachmentsOf,
   unfinishedCount,
+  hasUnfinishedDeadlineOn,
   activeItems,
   archivedItems,
   addItem,
@@ -550,6 +551,29 @@ describe('unfinishedCount', () => {
 
   it('пустой список -> 0', () => {
     expect(unfinishedCount(EMPTY_ITEMS)).toBe(0);
+  });
+});
+
+describe('hasUnfinishedDeadlineOn', () => {
+  const items = [
+    { id: '1', text: 'a', deadline: '2026-12-15' },
+    { id: '2', text: 'b', deadline: '2026-12-16' },
+    { id: '3', text: 'c', deadline: '2026-12-15', archivedAt: 1 },
+  ];
+
+  it('находит незавершённое задание с дедлайном на день', () => {
+    expect(hasUnfinishedDeadlineOn(items, '2026-12-15')).toBe(true);
+    expect(hasUnfinishedDeadlineOn(items, '2026-12-16')).toBe(true);
+    expect(hasUnfinishedDeadlineOn(items, '2026-12-17')).toBe(false);
+  });
+
+  it('архивные задания не считаются', () => {
+    expect(hasUnfinishedDeadlineOn([{ id: '1', text: 'a', deadline: '2026-12-15', archivedAt: 1 }], '2026-12-15')).toBe(false);
+  });
+
+  it('пустая дата и пустой список -> false', () => {
+    expect(hasUnfinishedDeadlineOn(items, '')).toBe(false);
+    expect(hasUnfinishedDeadlineOn(EMPTY_ITEMS, '2026-12-15')).toBe(false);
   });
 });
 

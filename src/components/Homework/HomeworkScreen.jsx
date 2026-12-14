@@ -7,6 +7,7 @@ import { useBackScreen } from '@/hooks/useBackScreen.js';
 import HomeworkNote from './HomeworkNote.jsx';
 import HomeworkNoteEditor from './HomeworkNoteEditor.jsx';
 import HomeworkImageViewer from './HomeworkImageViewer.jsx';
+import ArchiveRetentionMenu from './ArchiveRetentionMenu.jsx';
 import './Homework.css';
 
 // Индекс вставки — число чужих карточек, чья видимая середина выше пальца;
@@ -28,6 +29,8 @@ export default function HomeworkScreen({
   items,
   archivedItems,
   nextPairKey,
+  archiveRetention,
+  onChangeArchiveRetention,
   onAdd,
   onUpdate,
   onReorder,
@@ -371,6 +374,10 @@ export default function HomeworkScreen({
                 <IconArrowLeft size={22} />
               </ActionIcon>
             )}
+            <Title order={3} className="homeworkScreenTitle">
+              Архив
+            </Title>
+            {/* Пока идёт выбор, настройки не нужны: на их месте — «отметить все» */}
             {selectionMode ? (
               <ActionIcon
                 variant="subtle"
@@ -378,14 +385,14 @@ export default function HomeworkScreen({
                 size={36}
                 onClick={toggleSelectAll}
                 aria-label={allSelected ? 'Снять выделение' : 'Отметить все'}
-                style={{ marginLeft: 'auto' }}
               >
                 <IconListCheck size={22} />
               </ActionIcon>
             ) : (
-              <Title order={3} className="homeworkScreenTitle">
-                Архив
-              </Title>
+              <ArchiveRetentionMenu
+                retention={archiveRetention}
+                onChangeRetention={onChangeArchiveRetention}
+              />
             )}
           </Group>
         }
