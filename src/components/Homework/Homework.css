@@ -590,6 +590,14 @@
   background: var(--mantine-color-default-hover);
 }
 
+/* Кнопка показывает формат текущего выделения: вернувшись к уже жирному
+   тексту, пользователь видит, что оно жирное, а не нажимает вслепую. */
+.homeworkEditorToolOn,
+.homeworkEditorToolOn:hover {
+  background-color: var(--mantine-color-blue-light);
+  color: var(--mantine-color-blue-light-color);
+}
+
 /* Заголовок и чеклист внутри тела — инлайн-элементы: так строка остаётся
    строкой в потоке, а разметка переживает сохранение в html. */
 .homeworkEditorHeading {

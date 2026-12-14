@@ -364,6 +364,36 @@ function closestInBody(node, selector, body) {
   return found && body.contains(found) ? found : null;
 }
 
+const EMPTY_FORMATS = { bold: false, italic: false, heading: false, check: false };
+
+function sameFormats(a, b) {
+  return a.bold === b.bold && a.italic === b.italic && a.heading === b.heading && a.check === b.check;
+}
+
+// Состояние панели форматирования определяем по разметке вокруг начала
+// выделения: queryCommandState на границе форматированных блоков врёт и
+// подсвечивал жирный там, где его нет.
+function formatsAt(body, range) {
+  const bold = Boolean(closestInBody(range.startContainer, 'b, strong', body));
+  const italic = Boolean(closestInBody(range.startContainer, 'i, em', body));
+  const heading = Boolean(closestInBody(range.startContainer, `.${HEADING_CLASS}`, body));
+  let check = false;
+  const line = lineNodes(body, range.startContainer);
+  if (line) {
+    let node = line.first;
+    while (node) {
+      // Строка может быть обёрнута заголовком, и чекбокс тогда лежит внутри.
+      if (node.classList?.contains(CHECK_CLASS) || node.querySelector?.(`.${CHECK_CLASS}`)) {
+        check = true;
+        break;
+      }
+      if (node === line.last) break;
+      node = node.nextSibling;
+    }
+  }
+  return { bold, italic, heading, check };
+}
+
 function loadAttachmentImages(body, store, urls) {
   for (const [id, record] of store) {
     if (!isImageAttachment(record.metadata)) continue;
@@ -543,6 +573,7 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
   const [bodyReady, setBodyReady] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  const [formats, setFormats] = useState(EMPTY_FORMATS);
 
   const bodyRef = useRef(null);
   const titleInputRef = useRef(null);
@@ -578,6 +609,7 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
     savedRef.current = false;
     setCanUndo(false);
     setCanRedo(false);
+    setFormats(EMPTY_FORMATS);
   }, []);
 
   useEffect(() => {
@@ -930,19 +962,32 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
     // html снимается после каждой правки: снимок истории должен уметь вернуть
     // и разметку, а не только плоский текст.
     currentRef.current = { title, deadline, text, attachments, html: serializeBody(body) };
+    const range = currentRange();
+    const next = range ? formatsAt(body, range) : EMPTY_FORMATS;
+    setFormats((prev) => (sameFormats(prev, next) ? prev : next));
   };
 
   // Живое выделение внутри тела запоминаем, чтобы кнопка форматирования в
-  // панели работала и после того, как тап по ней увёл фокус.
+  // панели работала и после того, как тап по ней увёл фокус. Заодно обновляем
+  // подсветку кнопок: пользователь должен видеть, что выделенное уже жирное.
   useEffect(() => {
     if (!bodyReady) return undefined;
     const body = bodyRef.current;
     if (!body) return undefined;
     const track = () => {
       const selection = window.getSelection();
-      if (!selection?.rangeCount) return;
+      if (!selection?.rangeCount) {
+        setFormats(EMPTY_FORMATS);
+        return;
+      }
       const range = selection.getRangeAt(0);
-      if (body.contains(range.startContainer)) savedRangeRef.current = range.cloneRange();
+      if (!body.contains(range.startContainer)) {
+        setFormats(EMPTY_FORMATS);
+        return;
+      }
+      savedRangeRef.current = range.cloneRange();
+      const next = formatsAt(body, range);
+      setFormats((prev) => (sameFormats(prev, next) ? prev : next));
     };
     document.addEventListener('selectionchange', track);
     return () => document.removeEventListener('selectionchange', track);
@@ -1041,6 +1086,12 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
         if (node.nodeType === Node.ELEMENT_NODE) {
           if (node.classList?.contains(CHECK_CLASS)) {
             existing = node;
+            break;
+          }
+          // Строка-заголовок прячет чекбокс внутри своей обёртки.
+          const nested = node.querySelector?.(`.${CHECK_CLASS}`);
+          if (nested) {
+            existing = nested;
             break;
           }
           if (node.nodeName !== 'BR') break;
@@ -1571,7 +1622,12 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
         <div className="homeworkEditorToolbar">
           <button
             type="button"
-            className="homeworkEditorTool homeworkEditorToolIcon"
+            className={
+              formats.bold
+                ? 'homeworkEditorTool homeworkEditorToolIcon homeworkEditorToolOn'
+                : 'homeworkEditorTool homeworkEditorToolIcon'
+            }
+            aria-pressed={formats.bold}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => applyInlineFormat('bold')}
             aria-label="Жирный"
@@ -1581,7 +1637,12 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
           </button>
           <button
             type="button"
-            className="homeworkEditorTool homeworkEditorToolIcon"
+            className={
+              formats.italic
+                ? 'homeworkEditorTool homeworkEditorToolIcon homeworkEditorToolOn'
+                : 'homeworkEditorTool homeworkEditorToolIcon'
+            }
+            aria-pressed={formats.italic}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => applyInlineFormat('italic')}
             aria-label="Курсив"
@@ -1591,7 +1652,12 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
           </button>
           <button
             type="button"
-            className="homeworkEditorTool homeworkEditorToolIcon"
+            className={
+              formats.heading
+                ? 'homeworkEditorTool homeworkEditorToolIcon homeworkEditorToolOn'
+                : 'homeworkEditorTool homeworkEditorToolIcon'
+            }
+            aria-pressed={formats.heading}
             onMouseDown={(event) => event.preventDefault()}
             onClick={toggleHeading}
             aria-label="Заголовок"
@@ -1601,7 +1667,12 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
           </button>
           <button
             type="button"
-            className="homeworkEditorTool homeworkEditorToolIcon"
+            className={
+              formats.check
+                ? 'homeworkEditorTool homeworkEditorToolIcon homeworkEditorToolOn'
+                : 'homeworkEditorTool homeworkEditorToolIcon'
+            }
+            aria-pressed={formats.check}
             onMouseDown={(event) => event.preventDefault()}
             onClick={toggleChecklist}
             aria-label="Чеклист"

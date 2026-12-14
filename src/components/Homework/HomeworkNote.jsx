@@ -352,20 +352,6 @@ export default function HomeworkNote({
             )
           )}
         </div>
-        {/* Удаление из архива — сразу, без полоски ожидания и без подтверждения.
-            Иконка нейтральная: корзина и так однозначна, красный тут перегружал. */}
-        {archived && !selectionMode && (
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            onClick={() => onRemove?.(item.id)}
-            aria-label="Удалить задание"
-            mt={2}
-          >
-            <IconTrash size={16} />
-          </ActionIcon>
-        )}
         {!archived && expanded && (
           <ActionIcon
             variant="subtle"
