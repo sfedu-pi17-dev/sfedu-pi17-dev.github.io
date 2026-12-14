@@ -60,6 +60,7 @@
    Поверхность та же, что у строк пар в расписании (--mantine-color-default),
    поэтому в тёмной теме карточки не темнее карточки расписания. */
 .homeworkItem {
+  position: relative;
   display: flex;
   flex-direction: column;
   padding: var(--mantine-spacing-sm);
@@ -79,22 +80,49 @@
   opacity: 0.5;
 }
 
-/* Ручка перетаскивания: жест не должен прокручивать список под пальцем */
-.homeworkDragHandle {
-  cursor: grab;
-  touch-action: none;
+/* Режим сортировки: карточки слегка покачиваются, как в iOS, а соседние
+   освобождают место плавным сдвигом (top, без влияния на раскладку списка).
+   Кнопки и чекбоксы на время режима не реагируют на тапы. */
+.homeworkListSorting .homeworkItem {
+  transition: top 0.18s ease;
+  animation: homeworkWiggle 0.28s ease-in-out infinite alternate;
+  cursor: grabbing;
 }
 
-.homeworkDragHandle:active {
+.homeworkListSorting .homeworkItem:nth-child(even) {
+  animation-delay: 0.14s;
+}
+
+.homeworkListSorting .homeworkItem button,
+.homeworkListSorting .homeworkItem input,
+.homeworkListSorting .homeworkItem label {
+  pointer-events: none;
+}
+
+/* Перетаскиваемая карточка едет за пальцем ровно, без покачивания и перехода:
+   соседние карточки анимируются, сама она должна следовать за курсором. */
+.homeworkListSorting .homeworkItemDragging {
+  transition: none;
+  animation: none;
   cursor: grabbing;
+}
+
+@keyframes homeworkWiggle {
+  from {
+    transform: rotate(-0.4deg);
+  }
+
+  to {
+    transform: rotate(0.4deg);
+  }
 }
 
 /* Перетаскиваемая карточка приподнята над соседними и не сливается с ними */
 .homeworkItemDragging {
-  position: relative;
-  z-index: 1;
-  box-shadow: var(--mantine-shadow-md);
+  z-index: 3;
+  box-shadow: var(--mantine-shadow-lg);
   border-color: var(--mantine-color-blue-4);
+  will-change: transform;
 }
 
 /* Дедлайн под телом задания; год в нём выводится только для других лет */

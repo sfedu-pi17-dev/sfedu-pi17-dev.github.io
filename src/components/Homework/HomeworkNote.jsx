@@ -5,7 +5,6 @@ import {
   IconArrowBackUp,
   IconCalendarEvent,
   IconCheck,
-  IconGripVertical,
   IconPaperclip,
   IconTrash,
   IconX,
@@ -17,8 +16,9 @@ import HomeworkImage from './HomeworkImage.jsx';
 // можно отменить — на случай случайного тапа по чекбоксу.
 const ARCHIVE_DELAY_MS = 3000;
 
-// Долгое нажатие включает режим выделения в архиве; сдвиг пальца дальше допуска
-// значит, что это скролл, и выделение не запускаем.
+// Долгое нажатие включает сортировку активных карточек и режим выделения в
+// архиве; сдвиг пальца дальше допуска значит, что это скролл, и режим не
+// запускаем.
 const LONG_PRESS_MS = 450;
 const LONG_PRESS_MOVE_PX = 8;
 
@@ -45,14 +45,16 @@ export default function HomeworkNote({
   item,
   archived = false,
   dragging = false,
+  sortOffset = null,
+  sortShift = 0,
   dueOnNextPair = false,
   selectionMode = false,
   selected = false,
   onLongPress,
+  onSortStart,
+  onSortMove,
+  onSortEnd,
   onSelectToggle,
-  onDragHandleDown,
-  onDragHandleMove,
-  onDragHandleUp,
   onArchive,
   onRestore,
   onRemove,
@@ -68,8 +70,12 @@ export default function HomeworkNote({
   const timerRef = useRef(null);
   // Долгое нажатие: таймер, стартовая точка и флаг «после долгого нажатия
   // браузер пришлёт click, его нужно проглотить, иначе выделение сразу снимется».
+  // holdRef живёт от нажатия до отпускания: у активной карточки после срабатывания
+  // таймера он переводит жест в режим сортировки.
+  const cardRef = useRef(null);
   const pressTimerRef = useRef(null);
   const pressStartRef = useRef(null);
+  const holdRef = useRef(null);
   const skipClickRef = useRef(false);
   const skipClickTimerRef = useRef(null);
 
@@ -87,6 +93,19 @@ export default function HomeworkNote({
     },
     [],
   );
+
+  // React навешивает touchmove пассивно, поэтому preventDefault там не сработает.
+  // Свой непассивный слушатель гасит прокрутку списка только после того, как
+  // долгое нажатие превратило жест в сортировку; до этого список скроллится.
+  useEffect(() => {
+    const element = cardRef.current;
+    if (!element) return undefined;
+    const handleTouchMove = (event) => {
+      if (holdRef.current?.active) event.preventDefault();
+    };
+    element.addEventListener('touchmove', handleTouchMove, { passive: false });
+    return () => element.removeEventListener('touchmove', handleTouchMove);
+  }, []);
 
   // Замер только свёрнутого вида: в развёрнутом текст не обрезан, и проверка
   // «не помещается в превью» всегда давала бы false. После сворачивания пересчёт.
@@ -128,13 +147,27 @@ export default function HomeworkNote({
     pressStartRef.current = null;
   };
 
+  const skipNextClick = () => {
+    skipClickRef.current = true;
+    clearTimeout(skipClickTimerRef.current);
+    skipClickTimerRef.current = setTimeout(() => {
+      skipClickRef.current = false;
+    }, 800);
+  };
+
   const handleCardPointerDown = (event) => {
-    if (!onLongPress) return;
+    if (!onLongPress && !onSortStart) return;
     // Кнопки внутри карточки («Вернуть», «Развернуть», файлы) работают как обычно
-    // и не должны запускать выделение.
+    // и не должны запускать сортировку или выделение.
     if (event.target.closest('button, a, input, textarea')) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     pressStartRef.current = { x: event.clientX, y: event.clientY };
+    holdRef.current = {
+      pointerId: event.pointerId,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      active: false,
+    };
     clearTimeout(pressTimerRef.current);
     pressTimerRef.current = setTimeout(() => {
       pressTimerRef.current = null;
@@ -142,21 +175,51 @@ export default function HomeworkNote({
       // Отпускание после долгого нажатия браузер обычно отмечает ещё и click —
       // без этого флага он сразу снял бы только что поставленное выделение.
       // Таймер на случай, если click так и не придёт (меню долгого нажатия).
-      skipClickRef.current = true;
-      clearTimeout(skipClickTimerRef.current);
-      skipClickTimerRef.current = setTimeout(() => {
-        skipClickRef.current = false;
-      }, 800);
+      skipNextClick();
+      const hold = holdRef.current;
+      if (!hold) return;
+      if (onSortStart) {
+        hold.active = true;
+        // Захват держит pointermove на карточке, даже когда палец уходит за её
+        // пределы; без него жест обрывался бы на границе карточки.
+        try {
+          cardRef.current?.setPointerCapture(hold.pointerId);
+        } catch {
+          // Без захвата сортировка просто закончится, когда палец покинет карточку.
+        }
+        onSortStart({ x: hold.lastX, y: hold.lastY });
+        return;
+      }
       onLongPress(item.id);
     }, LONG_PRESS_MS);
   };
 
   const handleCardPointerMove = (event) => {
+    const hold = holdRef.current;
+    if (hold?.active) {
+      hold.lastX = event.clientX;
+      hold.lastY = event.clientY;
+      onSortMove?.(event.clientX, event.clientY);
+      return;
+    }
     const start = pressStartRef.current;
     if (!start) return;
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > LONG_PRESS_MOVE_PX) {
       cancelPress();
     }
+  };
+
+  const handleCardPointerUp = (event) => {
+    const hold = holdRef.current;
+    if (!hold) return;
+    if (event.pointerId !== hold.pointerId) return;
+    holdRef.current = null;
+    if (!hold.active) {
+      cancelPress();
+      return;
+    }
+    skipNextClick();
+    onSortEnd?.();
   };
 
   const handleCardClick = () => {
@@ -177,16 +240,26 @@ export default function HomeworkNote({
   if (archiving) itemClass += ' homeworkItemArchiving';
   if (dragging) itemClass += ' homeworkItemDragging';
   if (selectionMode && selected) itemClass += ' homeworkItemSelected';
-  if (onLongPress) itemClass += ' homeworkItemSelectable';
+  if (onLongPress || onSortStart) itemClass += ' homeworkItemSelectable';
+
+  // Свободные карточки разъезжаются относительным top: он анимируется отдельно
+  // от анимации покачивания, которая живёт в transform.
+  const cardStyle = {};
+  if (sortShift) cardStyle.top = sortShift;
+  if (dragging && sortOffset) {
+    cardStyle.transform = `translate(${sortOffset.dx}px, ${sortOffset.dy}px) scale(1.02)`;
+  }
 
   return (
     <div
+      ref={cardRef}
       className={itemClass}
+      style={cardStyle}
       data-note-id={item.id}
       onPointerDown={handleCardPointerDown}
       onPointerMove={handleCardPointerMove}
-      onPointerUp={cancelPress}
-      onPointerCancel={cancelPress}
+      onPointerUp={handleCardPointerUp}
+      onPointerCancel={handleCardPointerUp}
       onClick={handleCardClick}
     >
       <Group wrap="nowrap" align="flex-start" gap="sm">
@@ -232,20 +305,6 @@ export default function HomeworkNote({
         </div>
         {!archived && (
           <>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="sm"
-              mt={2}
-              className="homeworkDragHandle"
-              aria-label="Перетащить задание"
-              onPointerDown={onDragHandleDown}
-              onPointerMove={onDragHandleMove}
-              onPointerUp={onDragHandleUp}
-              onPointerCancel={onDragHandleUp}
-            >
-              <IconGripVertical size={16} />
-            </ActionIcon>
             <ActionIcon
               variant="subtle"
               color="gray"

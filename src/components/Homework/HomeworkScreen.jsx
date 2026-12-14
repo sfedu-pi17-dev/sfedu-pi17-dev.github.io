@@ -45,12 +45,17 @@ export default function HomeworkScreen({
   // в обработчике выбора, поэтому держим его в ref.
   const attachTargetRef = useRef(null);
 
-  // Перетаскивание заданий за ручку. dragRef — текущий жест и последний
-  // применённый индекс: сравнение с ним отсекает лишние сохранения, пока палец
-  // ходит внутри одного слота.
+  // Режим сортировки: долгое нажатие на карточке включает его, карточка едет за
+  // пальцем, соседние разъезжаются, отпускание фиксирует порядок. sortRef нужен
+  // обработчикам, которые работают вне рендера (move/up), state — для отрисовки.
   const listRef = useRef(null);
-  const dragRef = useRef(null);
-  const [draggingId, setDraggingId] = useState(null);
+  const sortRef = useRef(null);
+  const [sort, setSort] = useState(null);
+
+  const applySort = (next) => {
+    sortRef.current = next;
+    setSort(next);
+  };
 
   const openNewNote = () => {
     setDraft(EMPTY_DRAFT);
@@ -85,52 +90,52 @@ export default function HomeworkScreen({
     onAttach(target, picked);
   };
 
-  const startDrag = (id) => (event) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    // touch-action: none у ручки уже не даёт скроллить, а preventDefault
-    // останавливает выделение текста и нативное «перетаскивание» ссылок.
-    event.preventDefault();
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Без захвата жест просто закончится, если палец уйдёт с ручки.
-    }
-    dragRef.current = {
-      id,
-      pointerId: event.pointerId,
-      index: active.findIndex((item) => item.id === id),
-    };
-    setDraggingId(id);
-  };
-
-  const moveDrag = (event) => {
-    const drag = dragRef.current;
-    if (!drag || event.pointerId !== drag.pointerId) return;
+  const startSort = (id, pointer) => {
+    if (sortRef.current) return;
     const list = listRef.current;
-    if (!list) return;
-    // Индекс вставки считаем по карточкам без перетаскиваемой: так он сразу
-    // совпадает с позицией в массиве активных заданий (0..n-1).
-    const cards = [...list.querySelectorAll('[data-note-id]')].filter(
-      (element) => element.dataset.noteId !== drag.id,
+    const fromIndex = active.findIndex((item) => item.id === id);
+    if (!list || fromIndex === -1) return;
+    const card = [...list.querySelectorAll('[data-note-id]')].find(
+      (element) => element.dataset.noteId === id,
     );
-    let index = cards.length;
-    for (let i = 0; i < cards.length; i += 1) {
-      const rect = cards[i].getBoundingClientRect();
-      if (event.clientY < rect.top + rect.height / 2) {
-        index = i;
-        break;
-      }
-    }
-    if (index === drag.index) return;
-    drag.index = index;
-    onReorder(drag.id, index);
+    // Соседние карточки сдвигаются ровно на высоту освободившегося слота:
+    // высота перетаскиваемой карточки плюс промежуток между карточками.
+    const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+    applySort({
+      id,
+      fromIndex,
+      targetIndex: fromIndex,
+      pressX: pointer.x,
+      pressY: pointer.y,
+      dx: 0,
+      dy: 0,
+      step: (card?.offsetHeight || 0) + gap,
+    });
   };
 
-  const endDrag = (event) => {
-    const drag = dragRef.current;
-    if (!drag || (event && event.pointerId !== drag.pointerId)) return;
-    dragRef.current = null;
-    setDraggingId(null);
+  const moveSort = (id, x, y) => {
+    const current = sortRef.current;
+    const list = listRef.current;
+    if (!current || current.id !== id || !list) return;
+    // Индекс вставки — число чужих карточек, чья видимая середина выше пальца;
+    // так он сразу совпадает с позицией в массиве активных заданий (0..n-1).
+    let targetIndex = 0;
+    for (const element of list.querySelectorAll('[data-note-id]')) {
+      if (element.dataset.noteId === id) continue;
+      const rect = element.getBoundingClientRect();
+      if (y > rect.top + rect.height / 2) targetIndex += 1;
+    }
+    const dx = x - current.pressX;
+    const dy = y - current.pressY;
+    if (targetIndex === current.targetIndex && dx === current.dx && dy === current.dy) return;
+    applySort({ ...current, targetIndex, dx, dy });
+  };
+
+  const endSort = (id) => {
+    const current = sortRef.current;
+    if (!current || (id && current.id !== id)) return;
+    applySort(null);
+    if (current.targetIndex !== current.fromIndex) onReorder(current.id, current.targetIndex);
   };
 
   const startSelection = (id) => {
@@ -183,6 +188,16 @@ export default function HomeworkScreen({
   };
 
   const active = activeItems(items);
+
+  // На сколько освободить место каждой карточке: при движении вниз карточки
+  // между старым и новым местом уезжают вверх, при движении вверх — вниз.
+  const sortShiftFor = (index) => {
+    if (!sort || sort.targetIndex === sort.fromIndex) return 0;
+    if (sort.targetIndex > sort.fromIndex) {
+      return index > sort.fromIndex && index <= sort.targetIndex ? -sort.step : 0;
+    }
+    return index >= sort.targetIndex && index < sort.fromIndex ? sort.step : 0;
+  };
 
   return (
     <>
@@ -244,16 +259,21 @@ export default function HomeworkScreen({
             )}
             {/* Список без внешнего контейнера: каждая заметка — своя карточка */}
             {active.length ? (
-              <div className="homeworkList" ref={listRef}>
-                {active.map((item) => (
+              <div
+                className={sort ? 'homeworkList homeworkListSorting' : 'homeworkList'}
+                ref={listRef}
+              >
+                {active.map((item, index) => (
                   <HomeworkNote
                     key={item.id}
                     item={item}
-                    dragging={draggingId === item.id}
+                    dragging={sort?.id === item.id}
+                    sortOffset={sort?.id === item.id ? { dx: sort.dx, dy: sort.dy } : null}
+                    sortShift={sortShiftFor(index)}
                     dueOnNextPair={Boolean(item.deadline && item.deadline === nextPairKey)}
-                    onDragHandleDown={startDrag(item.id)}
-                    onDragHandleMove={moveDrag}
-                    onDragHandleUp={endDrag}
+                    onSortStart={(pointer) => startSort(item.id, pointer)}
+                    onSortMove={(x, y) => moveSort(item.id, x, y)}
+                    onSortEnd={() => endSort(item.id)}
                     onArchive={onArchive}
                     onRemove={onRemove}
                     onAttach={openFilePicker}
