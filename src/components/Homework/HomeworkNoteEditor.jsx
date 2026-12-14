@@ -4,7 +4,11 @@ import {
   IconArrowBackUp,
   IconArrowForwardUp,
   IconArrowLeft,
+  IconBold,
   IconCalendarEvent,
+  IconChecklist,
+  IconH1,
+  IconItalic,
   IconPaperclip,
   IconPhoto,
 } from '@tabler/icons-react';
@@ -14,6 +18,10 @@ import { attachmentsOf, noteSegments } from '@/pkg/homework.js';
 // Невидимый символ после чипа: без него в конце пустого блока некуда поставить
 // курсор, чтобы продолжить печатать после вложения. При сохранении он вырезается.
 const CARET_PAD = '\u200B';
+
+// Классы разметки, которую понимает и редактор, и карточка (HomeworkRichText).
+const HEADING_CLASS = 'homeworkEditorHeading';
+const CHECK_CLASS = 'homeworkEditorCheck';
 
 // На телефоне движение пальца по чипу — это прокрутка, поэтому перенос
 // начинается с удержания; на десктопе достаточно сдвинуть мышь.
@@ -182,11 +190,113 @@ function syncBodyState(body) {
   if (!body) return false;
   const hasText = Boolean(body.textContent.replaceAll(CARET_PAD, '').trim());
   const hasAttachments = Boolean(body.querySelector('[data-attachment-id]'));
-  body.classList.toggle('homeworkEditorBodyEmpty', !hasText && !hasAttachments);
+  const hasChecks = Boolean(body.querySelector(`.${CHECK_CLASS}`));
+  body.classList.toggle('homeworkEditorBodyEmpty', !hasText && !hasAttachments && !hasChecks);
   return hasText;
 }
 
+// Форматирование хранится в разметке тела (html), а не в плоском text: text
+// остаётся для превью и поиска, html — для редактора и карточки. Вложения в
+// html лежат пустыми заглушками с id, настоящие чипы (с картинкой и крестиком)
+// собираются при открытии — blob-URL в хранилище всё равно не переживут.
+const ALLOWED_BODY_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'BR', 'SPAN']);
+
+function serializeBody(body) {
+  if (!body) return '';
+  const clone = body.cloneNode(true);
+  for (const chip of clone.querySelectorAll('[data-attachment-id]')) {
+    const placeholder = document.createElement('span');
+    placeholder.dataset.attachmentId = chip.dataset.attachmentId;
+    chip.replaceWith(placeholder);
+  }
+  return clone.innerHTML;
+}
+
+// Хранится только наша разметка, но лишнее (например, случайно попавший при
+// вставке элемент) вырезаем: неизвестные теги разворачиваем, атрибуты чистим.
+function sanitizeStoredBody(body) {
+  for (const element of [...body.querySelectorAll('*')]) {
+    if (!element.isConnected) continue;
+    if (!ALLOWED_BODY_TAGS.has(element.tagName)) {
+      element.replaceWith(...element.childNodes);
+      continue;
+    }
+    for (const attribute of [...element.attributes]) {
+      if (
+        attribute.name === 'class' ||
+        attribute.name === 'contenteditable' ||
+        attribute.name === 'data-checked' ||
+        attribute.name === 'data-attachment-id'
+      ) {
+        continue;
+      }
+      element.removeAttribute(attribute.name);
+    }
+  }
+}
+
+// Переносы строк в плоском тексте — символы '\n', а строка-заголовок и чеклист
+// определяются границами строк. Разбиваем текстовые узлы на <br>, чтобы каждая
+// строка стала цепочкой соседних узлов между переносами.
+function normalizeLineBreaks(body) {
+  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  const texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const node of texts) {
+    if (!node.nodeValue.includes('\n')) continue;
+    const fragment = document.createDocumentFragment();
+    node.nodeValue.split('\n').forEach((line, index) => {
+      if (index > 0) fragment.appendChild(document.createElement('br'));
+      if (line) fragment.appendChild(document.createTextNode(line));
+    });
+    node.replaceWith(fragment);
+  }
+}
+
+function checkElement(checked) {
+  const element = document.createElement('span');
+  element.className = CHECK_CLASS;
+  element.contentEditable = 'false';
+  element.dataset.checked = checked ? 'true' : 'false';
+  element.setAttribute('role', 'checkbox');
+  element.setAttribute('aria-checked', checked ? 'true' : 'false');
+  return element;
+}
+
+function applyStoredBody(body, html, attachments, store) {
+  body.innerHTML = html;
+  sanitizeStoredBody(body);
+  const byId = new Map((attachments || []).map((attachment) => [attachment.id, attachment]));
+  for (const placeholder of [...body.querySelectorAll('[data-attachment-id]')]) {
+    const id = placeholder.dataset.attachmentId;
+    const attachment = byId.get(id) || store.get(id)?.metadata;
+    if (!attachment) {
+      placeholder.remove();
+      continue;
+    }
+    const record = store.get(id) || {
+      metadata: attachment,
+      url: null,
+      blob: null,
+      isNew: false,
+    };
+    record.metadata = attachment;
+    store.set(id, record);
+    placeholder.replaceWith(createAttachmentElement(record));
+  }
+  for (const check of body.querySelectorAll(`.${CHECK_CLASS}`)) {
+    check.contentEditable = 'false';
+    check.setAttribute('role', 'checkbox');
+    check.setAttribute('aria-checked', check.dataset.checked === 'true' ? 'true' : 'false');
+  }
+  normalizeLineBreaks(body);
+}
+
 function fillBody(body, item, store) {
+  if (typeof item?.html === 'string' && item.html) {
+    applyStoredBody(body, item.html, attachmentsOf(item), store);
+    return;
+  }
   body.innerHTML = '';
   for (const segment of noteSegments(item)) {
     if (segment.type === 'text') {
@@ -199,12 +309,17 @@ function fillBody(body, item, store) {
     body.appendChild(createAttachmentElement(record));
     body.appendChild(document.createTextNode(CARET_PAD));
   }
+  normalizeLineBreaks(body);
 }
 
 // Перерисовка тела из снимка истории. В отличие от fillBody не пересоздаёт
 // записи в store: у только что добавленного файла там лежит blob, и без него
 // отменённое добавление нельзя было бы ни показать, ни сохранить повторно.
 function renderBody(body, snapshot, store) {
+  if (typeof snapshot?.html === 'string' && snapshot.html) {
+    applyStoredBody(body, snapshot.html, snapshot.attachments, store);
+    return;
+  }
   body.innerHTML = '';
   for (const segment of noteSegments(snapshot)) {
     if (segment.type === 'text') {
@@ -223,6 +338,30 @@ function renderBody(body, snapshot, store) {
     body.appendChild(createAttachmentElement(record));
     body.appendChild(document.createTextNode(CARET_PAD));
   }
+  normalizeLineBreaks(body);
+}
+
+// Границы строки вокруг узла: соседние узлы между двумя <br>. Возвращает null,
+// если строка пустая (курсор стоит прямо между переносами).
+function lineNodes(body, node) {
+  let top = node;
+  while (top && top.parentNode && top.parentNode !== body) top = top.parentNode;
+  if (!top || top.parentNode !== body) return null;
+  let first = top;
+  let last = top;
+  while (first.previousSibling && first.previousSibling.nodeName !== 'BR') {
+    first = first.previousSibling;
+  }
+  while (last.nextSibling && last.nextSibling.nodeName !== 'BR') {
+    last = last.nextSibling;
+  }
+  return { first, last };
+}
+
+function closestInBody(node, selector, body) {
+  const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+  const found = element?.closest(selector);
+  return found && body.contains(found) ? found : null;
 }
 
 function loadAttachmentImages(body, store, urls) {
@@ -262,6 +401,13 @@ function readBody(body, store) {
     if (attachmentId) {
       const record = store.get(attachmentId);
       if (record) found.push({ ...record.metadata, offset: text.length });
+      return;
+    }
+    // Чекбокс чеклиста — элемент без текста, но в плоском превью ему нужно
+    // место: «☐ » / «☑ » сохраняются в text, а из html при открытии
+    // разворачивается обратно в элемент.
+    if (node.classList?.contains(CHECK_CLASS)) {
+      text += node.dataset.checked === 'true' ? '☑ ' : '☐ ';
       return;
     }
     if (node.tagName === 'BR') {
@@ -463,6 +609,7 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
       title: item?.title || '',
       deadline: item?.deadline || '',
       ...readBody(body, storeRef.current),
+      html: serializeBody(body),
     };
     undoRef.current = [];
     redoRef.current = [];
@@ -478,8 +625,12 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
     if (!base) return;
     const now = performance.now();
     const last = lastActionRef.current;
+    // Форматирование и вложения — отдельные шаги: два нажатия «жирного» подряд
+    // должны отменяться по одному.
     const coalesce =
-      kind !== 'attachment' && last.kind === kind && now - last.at < HISTORY_COALESCE_MS;
+      (kind === 'body' || kind === 'title' || kind === 'deadline') &&
+      last.kind === kind &&
+      now - last.at < HISTORY_COALESCE_MS;
     lastActionRef.current = { kind, at: now };
     if (coalesce) return;
     const undo = undoRef.current;
@@ -505,6 +656,7 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
       deadline: snapshot.deadline,
       text: snapshot.text,
       attachments: snapshot.attachments.map((attachment) => ({ ...attachment })),
+      html: serializeBody(body),
     };
   };
 
@@ -637,6 +789,7 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
     if (!body) return;
     savedRef.current = true;
     const { text, attachments } = readBody(body, storeRef.current);
+    const html = serializeBody(body);
     const trimmedTitle = title.trim();
     if (!trimmedTitle && !text) return;
     const kept = new Set(attachments.map((attachment) => attachment.id));
@@ -649,7 +802,7 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
         return record?.isNew && record.blob ? { ...attachment, blob: record.blob } : null;
       })
       .filter(Boolean);
-    onSave({ title: trimmedTitle, text, deadline, attachments }, newFiles, removedFileIds);
+    onSave({ title: trimmedTitle, text, deadline, attachments, html }, newFiles, removedFileIds);
   }, [deadline, item, onSave, title]);
 
   // Закрытие: страница гаснет, затем оставшийся от неё заголовок летит к карточке
@@ -774,7 +927,154 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
     if (!body) return;
     syncBodyState(body);
     const { text, attachments } = readBody(body, storeRef.current);
-    currentRef.current = { title, deadline, text, attachments };
+    // html снимается после каждой правки: снимок истории должен уметь вернуть
+    // и разметку, а не только плоский текст.
+    currentRef.current = { title, deadline, text, attachments, html: serializeBody(body) };
+  };
+
+  // Живое выделение внутри тела запоминаем, чтобы кнопка форматирования в
+  // панели работала и после того, как тап по ней увёл фокус.
+  useEffect(() => {
+    if (!bodyReady) return undefined;
+    const body = bodyRef.current;
+    if (!body) return undefined;
+    const track = () => {
+      const selection = window.getSelection();
+      if (!selection?.rangeCount) return;
+      const range = selection.getRangeAt(0);
+      if (body.contains(range.startContainer)) savedRangeRef.current = range.cloneRange();
+    };
+    document.addEventListener('selectionchange', track);
+    return () => document.removeEventListener('selectionchange', track);
+  }, [bodyReady]);
+
+  const currentRange = () => {
+    const body = bodyRef.current;
+    if (!body) return null;
+    const saved = savedRangeRef.current;
+    const savedOk = saved && body.contains(saved.startContainer);
+    const selection = window.getSelection();
+    if (selection?.rangeCount) {
+      const live = selection.getRangeAt(0);
+      if (body.contains(live.startContainer)) {
+        // Тап по панели на телефоне может свернуть выделение внутри тела ещё до
+        // клика. В таком случае для форматирования берём последнее выделение.
+        if (live.collapsed && savedOk && !saved.collapsed) return saved;
+        return live;
+      }
+    }
+    return savedOk ? saved : null;
+  };
+
+  const selectRange = (range) => {
+    const selection = window.getSelection();
+    if (!selection) return;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+
+  const applyInlineFormat = (command) => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const range = currentRange();
+    if (!range) return;
+    body.focus({ preventScroll: true });
+    selectRange(range);
+    // onInput от execCommand сам положит снимок в историю.
+    document.execCommand(command);
+    refreshBody();
+  };
+
+  // Заголовок — строка целиком: первая кнопка нажатия оборачивает её в span,
+  // повторная — снимает обёртку. Строку определяем по <br>, на которые
+  // разбиваются переносы при загрузке.
+  const toggleHeading = () => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const range = currentRange();
+    if (!range) return;
+    beginAction('format');
+    const heading = closestInBody(range.startContainer, `.${HEADING_CLASS}`, body);
+    if (heading) {
+      heading.replaceWith(...heading.childNodes);
+      refreshBody();
+      return;
+    }
+    const line = lineNodes(body, range.startContainer);
+    const span = document.createElement('span');
+    span.className = HEADING_CLASS;
+    if (!line) {
+      span.appendChild(document.createTextNode(CARET_PAD));
+      range.insertNode(span);
+    } else {
+      const lineRange = document.createRange();
+      lineRange.setStartBefore(line.first);
+      lineRange.setEndAfter(line.last);
+      span.appendChild(lineRange.extractContents());
+      if (!span.textContent && !span.querySelector('[data-attachment-id]')) {
+        span.appendChild(document.createTextNode(CARET_PAD));
+      }
+      lineRange.insertNode(span);
+    }
+    const caret = document.createRange();
+    caret.selectNodeContents(span);
+    caret.collapse(false);
+    selectRange(caret);
+    savedRangeRef.current = caret.cloneRange();
+    body.focus({ preventScroll: true });
+    refreshBody();
+  };
+
+  // Чеклист — чекбокс в начале текущей строки. Повторное нажатие убирает его;
+  // отметка ставится тапом по самому чекбоксу.
+  const toggleChecklist = () => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const range = currentRange();
+    if (!range) return;
+    beginAction('format');
+    const line = lineNodes(body, range.startContainer);
+    let existing = null;
+    if (line) {
+      let node = line.first;
+      while (node && node !== line.last.nextSibling) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          if (node.classList?.contains(CHECK_CLASS)) {
+            existing = node;
+            break;
+          }
+          if (node.nodeName !== 'BR') break;
+        } else if (node.nodeType === Node.TEXT_NODE && node.nodeValue.trim()) {
+          break;
+        }
+        node = node.nextSibling;
+      }
+    }
+    if (existing) {
+      const after = existing.nextSibling;
+      existing.remove();
+      if (after?.nodeType === Node.TEXT_NODE && after.nodeValue.startsWith(' ')) {
+        if (after.nodeValue.length > 1) after.nodeValue = after.nodeValue.slice(1);
+        else after.remove();
+      }
+      refreshBody();
+      return;
+    }
+    const check = checkElement(false);
+    const space = document.createTextNode(' ');
+    const at = document.createRange();
+    if (line) at.setStartBefore(line.first);
+    else at.setStart(range.startContainer, range.startOffset);
+    at.collapse(true);
+    at.insertNode(space);
+    at.insertNode(check);
+    const caret = document.createRange();
+    caret.setStart(space, 1);
+    caret.collapse(true);
+    selectRange(caret);
+    savedRangeRef.current = caret.cloneRange();
+    body.focus({ preventScroll: true });
+    refreshBody();
   };
 
   const stopDrag = () => {
@@ -1094,6 +1394,16 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
     if (event.key !== 'Enter') return;
     event.preventDefault();
     beginAction('body');
+    // Enter внутри заголовка даёт обычную строку: перенос ставим за пределами
+    // span, иначе следующая строка тоже окажется крупной.
+    const body = bodyRef.current;
+    const heading = body && closestInBody(currentRange()?.startContainer, `.${HEADING_CLASS}`, body);
+    if (heading) {
+      const after = document.createRange();
+      after.setStartAfter(heading);
+      after.collapse(true);
+      selectRange(after);
+    }
     // Невидимый символ после <br> — точка опоры для курсора на новой строке.
     insertNodes([document.createElement('br'), document.createTextNode(CARET_PAD)]);
   };
@@ -1114,6 +1424,17 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
   };
 
   const handleBodyClick = (event) => {
+    const check = event.target.closest?.(`.${CHECK_CLASS}`);
+    if (check && bodyRef.current?.contains(check)) {
+      event.preventDefault();
+      event.stopPropagation();
+      beginAction('format');
+      const next = check.dataset.checked !== 'true';
+      check.dataset.checked = next ? 'true' : 'false';
+      check.setAttribute('aria-checked', String(next));
+      refreshBody();
+      return;
+    }
     const removeButton = event.target.closest?.('[data-attachment-remove]');
     if (!removeButton) return;
     event.preventDefault();
@@ -1243,9 +1564,52 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
             />
           </div>
         </div>
-        {/* Панель вложений плавает над клавиатурой: страница привязана к
-            visualViewport, поэтому панель остаётся видимой при вводе. */}
+        {/* Панель плавает над клавиатурой: страница привязана к visualViewport,
+            поэтому панель остаётся видимой при вводе. Форматирование — иконками
+            без подписей: с подписями шесть кнопок не помещаются по ширине.
+            preventDefault на mousedown не даёт кнопке отобрать выделение у тела. */}
         <div className="homeworkEditorToolbar">
+          <button
+            type="button"
+            className="homeworkEditorTool homeworkEditorToolIcon"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => applyInlineFormat('bold')}
+            aria-label="Жирный"
+            title="Жирный"
+          >
+            <IconBold size={20} />
+          </button>
+          <button
+            type="button"
+            className="homeworkEditorTool homeworkEditorToolIcon"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => applyInlineFormat('italic')}
+            aria-label="Курсив"
+            title="Курсив"
+          >
+            <IconItalic size={20} />
+          </button>
+          <button
+            type="button"
+            className="homeworkEditorTool homeworkEditorToolIcon"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={toggleHeading}
+            aria-label="Заголовок"
+            title="Заголовок"
+          >
+            <IconH1 size={20} />
+          </button>
+          <button
+            type="button"
+            className="homeworkEditorTool homeworkEditorToolIcon"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={toggleChecklist}
+            aria-label="Чеклист"
+            title="Чеклист"
+          >
+            <IconChecklist size={20} />
+          </button>
+          <span className="homeworkEditorToolbarDivider" aria-hidden="true" />
           <button
             type="button"
             className="homeworkEditorTool"

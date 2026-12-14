@@ -232,6 +232,7 @@ function sanitizeItem(raw) {
   if (!id || (!title && !text)) return null;
   const item = { id, text };
   if (title) item.title = title;
+  if (typeof raw.html === 'string' && raw.html.trim()) item.html = raw.html.trim();
   if (Number.isFinite(raw.createdAt) && raw.createdAt > 0) item.createdAt = raw.createdAt;
   if (isDateKey(raw.deadline)) item.deadline = raw.deadline;
   if (Number.isFinite(raw.archivedAt) && raw.archivedAt > 0) item.archivedAt = raw.archivedAt;

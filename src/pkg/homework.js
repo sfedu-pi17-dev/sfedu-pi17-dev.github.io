@@ -98,9 +98,11 @@ export function archivedItems(items) {
     .sort((a, b) => b.archivedAt - a.archivedAt);
 }
 
-// note = { title?, text, deadline? }. Достаточно заполнить заголовок или тело —
-// заметка с одним заголовком тоже валидна. createdAt пишем всегда: по нему в
-// развёрнутой карточке показывается дата создания.
+// note = { title?, text, deadline?, html? }. Достаточно заполнить заголовок или
+// тело — заметка с одним заголовком тоже валидна. html — размеченное тело из
+// редактора (жирный, курсив, заголовки, чеклисты); text остаётся плоским для
+// превью и поиска. createdAt пишем всегда: по нему в развёрнутой карточке
+// показывается дата создания.
 export function addItem(
   map,
   discipline,
@@ -116,6 +118,7 @@ export function addItem(
   const item = { id, text, createdAt: now };
   if (title) item.title = title;
   if (isDateKey(note?.deadline)) item.deadline = note.deadline;
+  if (typeof note?.html === 'string' && note.html.trim()) item.html = note.html.trim();
   // Пустой список вложений не храним, чтобы данные оставались компактными.
   if (attachments.length) item.attachments = [...attachments];
   return { ...map, [key]: [...itemsOf(map, key), item] };
@@ -159,12 +162,16 @@ export function updateItem(map, discipline, id, note) {
   else delete next.title;
   if (isDateKey(note?.deadline)) next.deadline = note.deadline;
   else delete next.deadline;
+  const html = typeof note?.html === 'string' ? note.html.trim() : '';
+  if (html) next.html = html;
+  else delete next.html;
   if (attachments.length) next.attachments = [...attachments];
   else delete next.attachments;
   const unchanged =
     next.title === item.title &&
     next.text === item.text &&
     next.deadline === item.deadline &&
+    next.html === item.html &&
     sameAttachments(attachmentsOf(item), attachments);
   if (unchanged) return map;
   return { ...map, [key]: items.map((entry) => (entry.id === id ? next : entry)) };

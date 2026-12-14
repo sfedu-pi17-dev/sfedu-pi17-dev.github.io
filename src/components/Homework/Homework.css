@@ -541,12 +541,15 @@
   border-radius: var(--mantine-radius-xl);
 }
 
+/* Скругление панели и её кнопок — как у «Нового задания»: мягкий прямоугольник,
+   а не пилюля. Разделитель отделяет форматирование от вложений. */
 .homeworkEditorToolbar {
   display: flex;
-  gap: var(--mantine-spacing-sm);
+  align-items: center;
+  gap: 2px;
   padding: 4px;
   border: 1px solid var(--mantine-color-default-border);
-  border-radius: 999px;
+  border-radius: var(--mantine-radius-xl);
   background-color: var(--mantine-color-default);
   box-shadow: var(--mantine-shadow-sm);
 }
@@ -557,19 +560,69 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 10px 8px;
+  min-width: 0;
+  padding: 9px 6px;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--mantine-radius-xl);
   background: transparent;
   color: var(--mantine-color-text);
   font: inherit;
   font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
+.homeworkEditorToolIcon {
+  flex: 0 0 40px;
+  padding: 9px 0;
+}
+
+.homeworkEditorToolbarDivider {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 24px;
+  margin: 0 2px;
+  background-color: var(--mantine-color-default-border);
+}
+
 .homeworkEditorTool:hover {
   background: var(--mantine-color-default-hover);
+}
+
+/* Заголовок и чеклист внутри тела — инлайн-элементы: так строка остаётся
+   строкой в потоке, а разметка переживает сохранение в html. */
+.homeworkEditorHeading {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.homeworkEditorCheck {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  border: 1.5px solid var(--mantine-color-gray-5);
+  border-radius: 4px;
+  vertical-align: -2px;
+  cursor: pointer;
+}
+
+.homeworkEditorCheck[data-checked='true'] {
+  border-color: var(--mantine-color-blue-6);
+  background-color: var(--mantine-color-blue-6);
+}
+
+.homeworkEditorCheck[data-checked='true']::after {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 8px;
+  margin: 1px auto 0;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 /* Чипы вложений внутри contentEditable: фото 100×100 и файл с иконкой и именем.
@@ -781,4 +834,38 @@
   word-break: break-word;
   /* Перенос строки, добавленный в редакторе, должен сохраняться в списке */
   white-space: pre-wrap;
+}
+
+/* Форматирование из редактора в развёрнутой карточке: строка-заголовок и
+   чекбокс чеклиста. Разметку разбирает HomeworkRichText. */
+.homeworkCardHeading {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.homeworkCardCheck {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border: 1.5px solid var(--mantine-color-gray-5);
+  border-radius: 4px;
+  vertical-align: -2px;
+}
+
+.homeworkCardCheckOn {
+  border-color: var(--mantine-color-blue-6);
+  background-color: var(--mantine-color-blue-6);
+}
+
+.homeworkCardCheckOn::after {
+  content: '';
+  display: block;
+  width: 3px;
+  height: 7px;
+  margin: 1px auto 0;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }

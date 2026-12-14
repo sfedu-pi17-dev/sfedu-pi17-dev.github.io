@@ -212,6 +212,7 @@ describe('домашние задания в IndexedDB', () => {
           id: ' 1 ',
           title: '  Конспект ',
           text: '  Лаба 3 ',
+          html: '  <b>Лаба 3</b>  ',
           archivedAt: 12345,
           attachments: [
             { id: ' f1 ', name: ' файл.pdf ', type: 'application/pdf', size: 12, offset: 4 },
@@ -221,6 +222,7 @@ describe('домашние задания в IndexedDB', () => {
           ],
         },
         { id: '2', title: '  Только заголовок ' },
+        { id: '2b', text: 'Пустая разметка', html: '   ' },
         { id: '', text: 'без id' },
         { id: '3', text: '   ' },
         'not an object',
@@ -236,6 +238,7 @@ describe('домашние задания в IndexedDB', () => {
           id: '1',
           title: 'Конспект',
           text: 'Лаба 3',
+          html: '<b>Лаба 3</b>',
           archivedAt: 12345,
           attachments: [
             { id: 'f1', name: 'файл.pdf', type: 'application/pdf', size: 12, offset: 4 },
@@ -243,6 +246,7 @@ describe('домашние задания в IndexedDB', () => {
           ],
         },
         { id: '2', title: 'Только заголовок', text: '' },
+        { id: '2b', text: 'Пустая разметка' },
       ],
     });
   });

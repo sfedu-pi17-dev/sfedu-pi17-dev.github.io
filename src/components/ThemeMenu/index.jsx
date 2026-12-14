@@ -71,7 +71,7 @@ export default function ThemeMenu({
           color={homeworkEnabled ? 'blue' : undefined}
           onClick={onToggleHomework}
         >
-          Домашние задания
+          ДЗ (тестируется)
         </Menu.Item>
         {homeworkEnabled && (
           <Menu.Sub>

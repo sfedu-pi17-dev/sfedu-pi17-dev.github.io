@@ -128,6 +128,14 @@ describe('addItem', () => {
     const next = addItem({}, 'Физика', { text: 'Лаба 3' }, id, undefined, now);
     expect(next.Физика[0]).toEqual({ id, text: 'Лаба 3', createdAt: now });
   });
+
+  it('сохраняет разметку тела, если она передана', () => {
+    const html = 'Строка<br><b>жирный</b>';
+    const next = addItem({}, 'Физика', { text: 'Строка\nжирный', html }, id, undefined, now);
+    expect(next.Физика[0].html).toBe(html);
+    expect(addItem({}, 'Физика', { text: 'Лаба', html: '   ' }, id, undefined, now).Физика[0].html)
+      .toBeUndefined();
+  });
 });
 
 describe('updateItem', () => {
@@ -192,6 +200,16 @@ describe('updateItem', () => {
 
   it('не сохраняет задание без заголовка и текста', () => {
     expect(updateItem(map, 'Физика', '1', { title: '  ', text: '' })).toBe(map);
+  });
+
+  it('обновляет и убирает разметку тела', () => {
+    const withHtml = updateItem(map, 'Физика', '1', {
+      text: 'Старый текст',
+      html: '<b>Старый текст</b>',
+    });
+    expect(withHtml.Физика[0].html).toBe('<b>Старый текст</b>');
+    const withoutHtml = updateItem(withHtml, 'Физика', '1', { text: 'Старый текст', html: '' });
+    expect(withoutHtml.Физика[0].html).toBeUndefined();
   });
 
   it('возвращает тот же map для неизвестного задания и без изменений', () => {

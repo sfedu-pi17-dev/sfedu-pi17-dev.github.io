@@ -10,6 +10,7 @@ import {
 } from '@tabler/icons-react';
 import { attachmentsOf, noteSegments } from '@/pkg/homework.js';
 import HomeworkImage from './HomeworkImage.jsx';
+import HomeworkRichText from './HomeworkRichText.jsx';
 
 // Выполнение переносим в архив не мгновенно: три секунды видна полоска, и решение
 // можно отменить — на случай случайного тапа по чекбоксу.
@@ -303,7 +304,16 @@ export default function HomeworkNote({
               {title}
             </Text>
           )}
-          {expanded && segments.length > 0 ? (
+          {expanded && item.html ? (
+            <Text size="sm" className={bodyClass}>
+              <HomeworkRichText
+                html={item.html}
+                attachments={attachments}
+                onOpenImage={onOpenImage}
+                onDownloadAttachment={onDownloadAttachment}
+              />
+            </Text>
+          ) : expanded && segments.length > 0 ? (
             <Text size="sm" className={bodyClass}>
               {segments.map((segment, index) =>
                 segment.type === 'text' ? (
