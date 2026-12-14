@@ -5,7 +5,7 @@
 // и работаем как будто его нет. Версия схемы не меняется от деплоя,
 // поэтому обновление фронта не стирает расписание у офлайн-пользователя.
 
-import { DEFAULT_ARCHIVE_RETENTION, isArchiveRetention } from './homework.js';
+import { DEFAULT_ARCHIVE_RETENTION, isArchiveRetention, isDateKey } from './homework.js';
 
 const STORAGE_KEY = 'sfedu.schedule';
 // Версия ФОРМАТА кэша (схема данных), а не сборки. Растёт только при изменении структуры
@@ -229,6 +229,8 @@ function sanitizeItem(raw) {
   if (!id || (!title && !text)) return null;
   const item = { id, text };
   if (title) item.title = title;
+  if (Number.isFinite(raw.createdAt) && raw.createdAt > 0) item.createdAt = raw.createdAt;
+  if (isDateKey(raw.deadline)) item.deadline = raw.deadline;
   if (Number.isFinite(raw.archivedAt) && raw.archivedAt > 0) item.archivedAt = raw.archivedAt;
   if (Array.isArray(raw.attachments)) {
     const attachments = raw.attachments.map(sanitizeAttachment).filter(Boolean);

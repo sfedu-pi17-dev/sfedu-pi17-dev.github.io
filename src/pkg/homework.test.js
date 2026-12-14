@@ -11,6 +11,8 @@ import {
   activeItems,
   archivedItems,
   addItem,
+  moveItem,
+  isDateKey,
   attachFiles,
   removeAttachment,
   archiveItem,
@@ -49,27 +51,53 @@ describe('itemsOf', () => {
 
 describe('addItem', () => {
   const id = 'id-1';
+  const now = 1000;
 
-  it('обрезает текст', () => {
-    const next = addItem({}, 'Физика', { text: '  Лаба 3 ' }, id);
-    expect(next).toEqual({ Физика: [{ id, text: 'Лаба 3' }] });
+  it('обрезает текст и пишет время создания', () => {
+    const next = addItem({}, 'Физика', { text: '  Лаба 3 ' }, id, undefined, now);
+    expect(next).toEqual({ Физика: [{ id, text: 'Лаба 3', createdAt: now }] });
   });
 
-  it('сохраняет заголовок и тело', () => {
-    const next = addItem({}, 'Физика', { title: '  Конспект ', text: ' Глава 3 ' }, id);
-    expect(next.Физика[0]).toEqual({ id, title: 'Конспект', text: 'Глава 3' });
+  it('сохраняет заголовок, тело и дедлайн', () => {
+    const next = addItem(
+      {},
+      'Физика',
+      { title: '  Конспект ', text: ' Глава 3 ', deadline: '2026-12-18' },
+      id,
+      undefined,
+      now,
+    );
+    expect(next.Физика[0]).toEqual({
+      id,
+      title: 'Конспект',
+      text: 'Глава 3',
+      createdAt: now,
+      deadline: '2026-12-18',
+    });
+  });
+
+  it('невалидный дедлайн не сохраняется', () => {
+    const next = addItem(
+      {},
+      'Физика',
+      { text: 'Лаба', deadline: '2026-02-31' },
+      id,
+      undefined,
+      now,
+    );
+    expect(next.Физика[0].deadline).toBeUndefined();
   });
 
   it('заметка только с заголовком валидна', () => {
-    const next = addItem({}, 'Физика', { title: 'Конспект' }, id);
-    expect(next.Физика[0]).toEqual({ id, title: 'Конспект', text: '' });
+    const next = addItem({}, 'Физика', { title: 'Конспект' }, id, undefined, now);
+    expect(next.Физика[0]).toEqual({ id, title: 'Конспект', text: '', createdAt: now });
   });
 
   it('дописывает в существующий список дисциплины', () => {
     const map = { Физика: [{ id: 'old', text: 'Лаба 2', archivedAt: 1 }] };
-    const next = addItem(map, 'Физика', { text: 'Лаба 3' }, id);
+    const next = addItem(map, 'Физика', { text: 'Лаба 3' }, id, undefined, now);
     expect(next.Физика).toHaveLength(2);
-    expect(next.Физика[1]).toEqual({ id, text: 'Лаба 3' });
+    expect(next.Физика[1]).toEqual({ id, text: 'Лаба 3', createdAt: now });
   });
 
   it('игнорирует пустые заголовок и тело, а также пустую дисциплину', () => {
@@ -88,13 +116,72 @@ describe('addItem', () => {
 
   it('сохраняет переданные вложения', () => {
     const attachment = { id: 'file-1', name: 'лаб.pdf', type: 'application/pdf', size: 100 };
-    const next = addItem({}, 'Физика', { text: 'Лаба 3' }, id, [attachment]);
+    const next = addItem({}, 'Физика', { text: 'Лаба 3' }, id, [attachment], now);
     expect(next.Физика[0].attachments).toEqual([attachment]);
   });
 
   it('без вложений не добавляет пустой массив', () => {
-    const next = addItem({}, 'Физика', { text: 'Лаба 3' }, id);
-    expect(next.Физика[0]).toEqual({ id, text: 'Лаба 3' });
+    const next = addItem({}, 'Физика', { text: 'Лаба 3' }, id, undefined, now);
+    expect(next.Физика[0]).toEqual({ id, text: 'Лаба 3', createdAt: now });
+  });
+});
+
+describe('isDateKey', () => {
+  it('принимает существующие даты', () => {
+    expect(isDateKey('2026-12-18')).toBe(true);
+    expect(isDateKey('2028-02-29')).toBe(true);
+  });
+
+  it('отбрасывает несуществующие даты и мусор', () => {
+    expect(isDateKey('2026-02-31')).toBe(false);
+    expect(isDateKey('2027-02-29')).toBe(false);
+    expect(isDateKey('18.12.2026')).toBe(false);
+    expect(isDateKey('')).toBe(false);
+    expect(isDateKey(null)).toBe(false);
+  });
+});
+
+describe('moveItem', () => {
+  const map = {
+    Физика: [
+      { id: '1', text: 'a' },
+      { id: '2', text: 'b' },
+      { id: '3', text: 'c' },
+    ],
+    Химия: [{ id: '4', text: 'd' }],
+  };
+
+  it('переставляет активное задание на новое место', () => {
+    expect(moveItem(map, 'Физика', '1', 2).Физика.map((item) => item.id)).toEqual(['2', '3', '1']);
+    expect(moveItem(map, 'Физика', '3', 0).Физика.map((item) => item.id)).toEqual(['3', '1', '2']);
+    expect(map.Химия).toEqual([{ id: '4', text: 'd' }]);
+  });
+
+  it('архивные остаются хвостом списка', () => {
+    const withArchive = {
+      Физика: [
+        { id: '1', text: 'a' },
+        { id: '2', text: 'b', archivedAt: 5 },
+        { id: '3', text: 'c' },
+      ],
+    };
+    expect(moveItem(withArchive, 'Физика', '1', 1).Физика.map((item) => item.id)).toEqual([
+      '3',
+      '1',
+      '2',
+    ]);
+  });
+
+  it('то же место, неизвестный id или архивное -> тот же объект', () => {
+    const archived = { Физика: [{ id: '1', text: 'a', archivedAt: 1 }] };
+    expect(moveItem(map, 'Физика', '1', 0)).toBe(map);
+    expect(moveItem(map, 'Физика', 'nope', 1)).toBe(map);
+    expect(moveItem(archived, 'Физика', '1', 0)).toBe(archived);
+  });
+
+  it('индекс вне диапазона прижимается к краям', () => {
+    expect(moveItem(map, 'Физика', '2', 99).Физика.map((item) => item.id)).toEqual(['1', '3', '2']);
+    expect(moveItem(map, 'Физика', '2', -5).Физика.map((item) => item.id)).toEqual(['2', '1', '3']);
   });
 });
 

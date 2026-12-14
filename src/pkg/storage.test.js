@@ -247,6 +247,21 @@ describe('домашние задания в IndexedDB', () => {
     });
   });
 
+  it('сохраняет createdAt и валидный дедлайн, отбрасывает невалидный', async () => {
+    await persistHomework({
+      Физика: [
+        { id: '1', text: 'Лаба', createdAt: 12345, deadline: '2026-12-18' },
+        { id: '2', text: 'Лаба 2', createdAt: -5, deadline: '2026-02-31' },
+      ],
+    });
+    expect(await loadHomework()).toEqual({
+      Физика: [
+        { id: '1', text: 'Лаба', createdAt: 12345, deadline: '2026-12-18' },
+        { id: '2', text: 'Лаба 2' },
+      ],
+    });
+  });
+
   it('сохраняет и отдаёт содержимое файла', async () => {
     const blob = new Blob(['hello'], { type: 'text/plain' });
     await persistHomework(

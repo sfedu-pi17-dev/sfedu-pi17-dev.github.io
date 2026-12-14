@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Modal, TextInput, Textarea, Button } from '@mantine/core';
+import { Modal, TextInput, Textarea, Button, ActionIcon } from '@mantine/core';
 import { IconPaperclip, IconX } from '@tabler/icons-react';
 import { formatFileSize } from '@/pkg/homework.js';
 
@@ -44,7 +44,30 @@ export default function HomeworkNoteEditor({ opened, draft, onChange, onSave, on
         autosize
         minRows={3}
         maxRows={10}
-        mb="xs"
+        mb="sm"
+      />
+      {/* Нативный date-инпут: на телефоне открывает системный календарь,
+          отдельная библиотека дат ради одного поля не нужна. */}
+      <TextInput
+        type="date"
+        label="Дедлайн"
+        description="Необязательно"
+        value={draft.deadline}
+        onChange={(event) => onChange({ deadline: event.currentTarget.value })}
+        mb="sm"
+        rightSection={
+          draft.deadline ? (
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="sm"
+              aria-label="Убрать дедлайн"
+              onClick={() => onChange({ deadline: '' })}
+            >
+              <IconX size={14} />
+            </ActionIcon>
+          ) : null
+        }
       />
       <div className="homeworkPending">
         <button type="button" className="homeworkAttachBtn" onClick={pickFiles}>

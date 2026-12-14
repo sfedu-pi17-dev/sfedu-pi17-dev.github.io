@@ -3,6 +3,8 @@ import { Group, Checkbox, Text, ActionIcon, Button } from '@mantine/core';
 import {
   IconArchive,
   IconArrowBackUp,
+  IconCalendarEvent,
+  IconGripVertical,
   IconPaperclip,
   IconTrash,
   IconX,
@@ -14,11 +16,21 @@ import HomeworkImage from './HomeworkImage.jsx';
 // можно отменить — на случай случайного тапа по чекбоксу.
 const ARCHIVE_DELAY_MS = 3000;
 
-const archivedDateFormatter = new Intl.DateTimeFormat('ru-RU', {
+const itemDateFormatter = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
   month: 'long',
   year: 'numeric',
 });
+
+// Дедлайн хранится как «yyyy-mm-dd» (без времени и часового пояса). Год
+// показываем только если он не текущий — иначе дата раздувается без пользы.
+function formatDeadline(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return '';
+  const options = { day: 'numeric', month: 'long' };
+  if (year !== new Date().getFullYear()) options.year = 'numeric';
+  return new Intl.DateTimeFormat('ru-RU', options).format(new Date(year, month - 1, day));
+}
 
 // Карточка задания. В свёрнутом виде заголовок крупным шрифтом и одна строка-превью
 // тела (без заголовка тело занимает две строки); полное тело и вложения раскрываются
@@ -26,6 +38,11 @@ const archivedDateFormatter = new Intl.DateTimeFormat('ru-RU', {
 export default function HomeworkNote({
   item,
   archived = false,
+  dragging = false,
+  dueOnNextPair = false,
+  onDragHandleDown,
+  onDragHandleMove,
+  onDragHandleUp,
   onArchive,
   onRestore,
   onRemove,
@@ -54,7 +71,12 @@ export default function HomeworkNote({
     if (expanded) return undefined;
     const element = textRef.current;
     if (!element) return undefined;
-    const check = () => setExcerptOverflows(element.scrollHeight > element.clientHeight + 1);
+    // clientHeight 0 бывает в момент, когда карточка скрыта или переезжает
+    // вместе с анимацией слоя; такое измерение не должно включать «Развернуть».
+    const check = () => {
+      if (!element.clientHeight) return;
+      setExcerptOverflows(element.scrollHeight > element.clientHeight + 1);
+    };
     check();
     const observer = new ResizeObserver(check);
     observer.observe(element);
@@ -83,8 +105,12 @@ export default function HomeworkNote({
   let bodyClass = 'homeworkText';
   if (!expanded) bodyClass += title ? ' homeworkPreview' : ' homeworkExcerpt';
 
+  let itemClass = 'homeworkItem';
+  if (archiving) itemClass += ' homeworkItemArchiving';
+  if (dragging) itemClass += ' homeworkItemDragging';
+
   return (
-    <div className={`homeworkItem${archiving ? ' homeworkItemArchiving' : ''}`}>
+    <div className={itemClass} data-note-id={item.id}>
       <Group wrap="nowrap" align="flex-start" gap="sm">
         {archived ? (
           <IconArchive size={16} className="homeworkArchivedIcon" />
@@ -121,6 +147,20 @@ export default function HomeworkNote({
               variant="subtle"
               color="gray"
               size="sm"
+              mt={2}
+              className="homeworkDragHandle"
+              aria-label="Перетащить задание"
+              onPointerDown={onDragHandleDown}
+              onPointerMove={onDragHandleMove}
+              onPointerUp={onDragHandleUp}
+              onPointerCancel={onDragHandleUp}
+            >
+              <IconGripVertical size={16} />
+            </ActionIcon>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="sm"
               onClick={() => onAttach?.(item.id)}
               disabled={archiving}
               aria-label="Прикрепить файл"
@@ -142,6 +182,19 @@ export default function HomeworkNote({
           </>
         )}
       </Group>
+      {item.deadline && (
+        <span
+          className={
+            dueOnNextPair
+              ? 'homeworkDeadline homeworkDeadlineUrgent'
+              : 'homeworkDeadline'
+          }
+        >
+          <IconCalendarEvent size={13} />
+          Дедлайн: {formatDeadline(item.deadline)}
+          {dueOnNextPair ? ' · следующая пара' : ''}
+        </span>
+      )}
       {archiving && (
         <div className="homeworkArchiveRow">
           <span className="homeworkArchiveBar" />
@@ -226,9 +279,14 @@ export default function HomeworkNote({
           ))}
         </div>
       )}
+      {expanded && item.createdAt > 0 && (
+        <Text size="xs" c="dimmed" className="homeworkCreatedDate">
+          Создано {itemDateFormatter.format(new Date(item.createdAt))}
+        </Text>
+      )}
       {archived && item.archivedAt > 0 && (
         <Text size="xs" c="dimmed" className="homeworkArchivedDate">
-          Выполнено {archivedDateFormatter.format(new Date(item.archivedAt))}
+          Выполнено {itemDateFormatter.format(new Date(item.archivedAt))}
         </Text>
       )}
     </div>

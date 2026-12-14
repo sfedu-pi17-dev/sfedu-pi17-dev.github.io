@@ -10,6 +10,8 @@ import {
   groupByWeekDay,
   buildReviewSteps,
   getDayDates,
+  getNextDisciplinePairDate,
+  dateKey,
   isCancelledOn,
 } from '@/pkg/domain.js';
 import { useNow } from '@/hooks/useNow.js';
@@ -214,6 +216,15 @@ export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
   // Есть ли ещё изменённые дни после текущего (для блокировки «Далее»).
   const hasNextChangedDay = currentStepIndex !== -1 && currentStepIndex < reviewSteps.length - 1;
 
+  // День следующей пары открытой дисциплины: дедлайны, попадающие на него,
+  // подсвечиваются в списке ДЗ. now в зависимостях — к следующему дню список
+  // должен пересчитаться сам.
+  const nextPairKey = useMemo(() => {
+    if (!homeworkDiscipline) return null;
+    const nextPair = getNextDisciplinePairDate(schedule, homeworkDiscipline, now);
+    return nextPair ? dateKey(nextPair) : null;
+  }, [schedule, homeworkDiscipline, now]);
+
   // Нет ни кэша, ни свежих данных и произошла ошибка — показываем сообщение о сбое.
   if (!schedule.length && error) {
     return <ScheduleError />;
@@ -357,7 +368,11 @@ export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
         archivedItems={
           homeworkDiscipline ? homeworkSel.archivedFor(homeworkDiscipline) : []
         }
-        onAdd={(title, text, files) => homeworkSel.add(homeworkDiscipline, title, text, files)}
+        nextPairKey={nextPairKey}
+        onAdd={(title, text, files, deadline) =>
+          homeworkSel.add(homeworkDiscipline, title, text, files, deadline)
+        }
+        onReorder={(id, toIndex) => homeworkSel.reorder(homeworkDiscipline, id, toIndex)}
         onArchive={(id) => homeworkSel.archive(homeworkDiscipline, id)}
         onRestore={(id) => homeworkSel.restore(homeworkDiscipline, id)}
         onRemove={(id) => homeworkSel.remove(homeworkDiscipline, id)}

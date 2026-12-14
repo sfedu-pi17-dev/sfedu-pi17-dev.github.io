@@ -79,6 +79,51 @@
   opacity: 0.5;
 }
 
+/* Ручка перетаскивания: жест не должен прокручивать список под пальцем */
+.homeworkDragHandle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.homeworkDragHandle:active {
+  cursor: grabbing;
+}
+
+/* Перетаскиваемая карточка приподнята над соседними и не сливается с ними */
+.homeworkItemDragging {
+  position: relative;
+  z-index: 1;
+  box-shadow: var(--mantine-shadow-md);
+  border-color: var(--mantine-color-blue-4);
+}
+
+/* Дедлайн под телом задания; год в нём выводится только для других лет */
+.homeworkDeadline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin: 4px 0 0 28px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--mantine-color-dimmed);
+}
+
+/* Дедлайн приходится на день следующей пары — пропустить его нельзя,
+   поэтому акцентный (синий) фон, как у выбранного дня в расписании */
+.homeworkDeadlineUrgent {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--mantine-color-blue-filled);
+  color: var(--mantine-color-white);
+  font-weight: 600;
+}
+
+.homeworkCreatedDate {
+  margin-top: 4px;
+  margin-left: 28px;
+}
+
 .homeworkArchivedIcon {
   flex-shrink: 0;
   margin-top: 3px;

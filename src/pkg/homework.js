@@ -1,10 +1,11 @@
 // Личные задания по дисциплинам: чистые операции над map вида
-// { [discipline]: [{ id, title?, text, archivedAt?, attachments? }] }. title необязателен,
-// text — тело заметки, archivedAt — момент выполнения (такие задания уходят в архив).
-// Файлы хранятся отдельно (IndexedDB), здесь — только метаданные вложений.
-// Без React и браузерных API — логику можно покрыть тестами и переиспользовать.
-// Невалидная операция возвращает исходный map по ссылке, чтобы хук не сохранял
-// и не перерендеривал зря.
+// { [discipline]: [{ id, title?, text, createdAt, deadline?, archivedAt?, attachments? }] }.
+// title необязателен, text — тело заметки, createdAt — момент создания, deadline —
+// календарная дата «yyyy-mm-dd» (необязательно), archivedAt — момент выполнения
+// (такие задания уходят в архив). Файлы хранятся отдельно (IndexedDB), здесь —
+// только метаданные вложений. Без React и браузерных API — логику можно покрыть
+// тестами и переиспользовать. Невалидная операция возвращает исходный map по
+// ссылке, чтобы хук не сохранял и не перерендеривал зря.
 
 export const EMPTY_ITEMS = Object.freeze([]);
 export const EMPTY_ATTACHMENTS = Object.freeze([]);
@@ -49,6 +50,14 @@ export function normalizeDiscipline(discipline) {
   return typeof discipline === 'string' ? discipline.trim() : '';
 }
 
+// Календарная дата «yyyy-mm-dd», существующая на самом деле (31.02 не пройдёт).
+export function isDateKey(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
 // Для отсутствующей дисциплины — одна и та же ссылка на пустой массив,
 // чтобы потребитель не перерисовывался при каждом вызове.
 export function itemsOf(map, discipline) {
@@ -80,18 +89,48 @@ export function archivedItems(items) {
     .sort((a, b) => b.archivedAt - a.archivedAt);
 }
 
-// note = { title?, text }. Достаточно заполнить заголовок или тело — заметка
-// с одним заголовком тоже валидна.
-export function addItem(map, discipline, note, id, attachments = EMPTY_ATTACHMENTS) {
+// note = { title?, text, deadline? }. Достаточно заполнить заголовок или тело —
+// заметка с одним заголовком тоже валидна. createdAt пишем всегда: по нему в
+// развёрнутой карточке показывается дата создания.
+export function addItem(
+  map,
+  discipline,
+  note,
+  id,
+  attachments = EMPTY_ATTACHMENTS,
+  now = Date.now(),
+) {
   const key = normalizeDiscipline(discipline);
   const title = typeof note?.title === 'string' ? note.title.trim() : '';
   const text = typeof note?.text === 'string' ? note.text.trim() : '';
   if (!key || !id || (!title && !text)) return map;
-  const item = { id, text };
+  const item = { id, text, createdAt: now };
   if (title) item.title = title;
+  if (isDateKey(note?.deadline)) item.deadline = note.deadline;
   // Пустой список вложений не храним, чтобы данные оставались компактными.
   if (attachments.length) item.attachments = [...attachments];
   return { ...map, [key]: [...itemsOf(map, key), item] };
+}
+
+// Перестановка активных заданий перетаскиванием: toIndex — место среди активных
+// (0..n-1), архивные всегда остаются хвостом списка. Отдельная функция нужна,
+// потому что в массиве лежат и активные, и архивные записи.
+export function moveItem(map, discipline, id, toIndex) {
+  const key = normalizeDiscipline(discipline);
+  const items = map?.[key];
+  if (!Array.isArray(items)) return map;
+  const active = items.filter((item) => !item.archivedAt);
+  const fromIndex = active.findIndex((item) => item.id === id);
+  if (fromIndex === -1) return map;
+  const target = Math.max(0, Math.min(active.length - 1, Number(toIndex) || 0));
+  if (fromIndex === target) return map;
+  const reordered = [...active];
+  const [moved] = reordered.splice(fromIndex, 1);
+  reordered.splice(target, 0, moved);
+  return {
+    ...map,
+    [key]: [...reordered, ...items.filter((item) => item.archivedAt)],
+  };
 }
 
 // Прикрепить файлы к уже существующему заданию.

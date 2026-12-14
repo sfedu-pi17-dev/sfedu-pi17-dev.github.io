@@ -5,6 +5,8 @@ import {
   getCurrentWeekType,
   getTodayDayCode,
   getDayDates,
+  dateKey,
+  getNextDisciplinePairDate,
   getCurrentLectureNumber,
   getLectureTimeState,
   getMinutesRemaining,
@@ -570,5 +572,63 @@ describe('состояние доборной пары', () => {
     const s = getSlotState(math, { week: 'upper', day: 'вт', lectureNumber: 2, ...preds() });
     expect(s.extra).toBe(false);
     expect(s.showExtraItem).toBe(false);
+  });
+});
+describe('dateKey', () => {
+  it('форматирует локальную дату как yyyy-mm-dd', () => {
+    expect(dateKey(new Date(2026, 11, 5))).toBe('2026-12-05');
+  });
+
+  it('невалидная дата -> пустая строка', () => {
+    expect(dateKey(new Date('nope'))).toBe('');
+    expect(dateKey(null)).toBe('');
+  });
+});
+
+describe('getNextDisciplinePairDate', () => {
+  const monday = new Date(2026, 11, 14); // понедельник
+  const week = getCurrentWeekType(monday);
+  const pair = (day, overrides = {}) => ({
+    week,
+    day,
+    lectureNumber: 1,
+    discipline: 'Физика',
+    ...overrides,
+  });
+
+  it('находит пару сегодня и возвращает начало суток', () => {
+    expect(getNextDisciplinePairDate([pair('пн')], 'Физика', new Date(2026, 11, 14, 23, 30))).toEqual(
+      new Date(2026, 11, 14),
+    );
+  });
+
+  it('переносит на следующий день недели, если сегодня пары нет', () => {
+    expect(getNextDisciplinePairDate([pair('вт')], 'Физика', monday)).toEqual(
+      new Date(2026, 11, 15),
+    );
+  });
+
+  it('учитывает чередование недель: пара на другой неделе — следующая, не эта', () => {
+    const other = week === 'upper' ? 'lower' : 'upper';
+    const nextWeekDay = new Date(2026, 11, 21);
+    expect(
+      getNextDisciplinePairDate(
+        [pair('пн', { week: other })],
+        'Физика',
+        monday,
+      ),
+    ).toEqual(new Date(nextWeekDay.getFullYear(), nextWeekDay.getMonth(), nextWeekDay.getDate()));
+  });
+
+  it('пропускает отменённую по дате пару', () => {
+    // Отмена привязана к дате, а пара этого типа недели повторится через две недели.
+    expect(
+      getNextDisciplinePairDate([pair('пн', { cancelDate: '14.12.2026' })], 'Физика', monday),
+    ).toEqual(new Date(2026, 11, 28));
+  });
+
+  it('другая дисциплина или пустое расписание -> null', () => {
+    expect(getNextDisciplinePairDate([pair('пн')], 'Химия', monday)).toBeNull();
+    expect(getNextDisciplinePairDate([], 'Физика', monday)).toBeNull();
   });
 });

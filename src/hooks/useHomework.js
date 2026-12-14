@@ -11,6 +11,7 @@ import {
   unfinishedCount,
   archivedItems,
   addItem,
+  moveItem,
   attachFiles,
   removeAttachment as removeAttachmentFromMap,
   archiveItem,
@@ -110,11 +111,12 @@ export function useHomework() {
     itemsFor: (discipline) => itemsOf(map, discipline),
     archivedFor: (discipline) => archivedItems(itemsOf(map, discipline)),
     unfinishedFor: (discipline) => unfinishedCount(itemsOf(map, discipline)),
-    add: (discipline, title, text, files = []) => {
+    add: (discipline, title, text, files = [], deadline = '') => {
       const attachments = makeAttachments(files);
-      const next = addItem(map, discipline, { title, text }, makeId(), attachments);
+      const next = addItem(map, discipline, { title, text, deadline }, makeId(), attachments);
       commit(next, makeFileRecords(files, attachments));
     },
+    reorder: (discipline, id, toIndex) => commit(moveItem(map, discipline, id, toIndex)),
     attach: (discipline, itemId, files = []) => {
       const attachments = makeAttachments(files);
       const next = attachFiles(map, discipline, itemId, attachments);

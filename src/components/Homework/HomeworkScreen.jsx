@@ -10,7 +10,7 @@ import HomeworkImageViewer from './HomeworkImageViewer.jsx';
 import './Homework.css';
 
 const EMPTY_FILES = [];
-const EMPTY_DRAFT = { title: '', text: '', files: EMPTY_FILES };
+const EMPTY_DRAFT = { title: '', text: '', deadline: '', files: EMPTY_FILES };
 
 // Один экран на всё приложение: открыт, пока выбрана дисциплина.
 // Автофокус не ставим — на мобилке это каждый раз вытягивает клавиатуру.
@@ -18,7 +18,9 @@ export default function HomeworkScreen({
   discipline,
   items,
   archivedItems,
+  nextPairKey,
   onAdd,
+  onReorder,
   onArchive,
   onRestore,
   onRemove,
@@ -38,6 +40,13 @@ export default function HomeworkScreen({
   // в обработчике выбора, поэтому держим его в ref.
   const attachTargetRef = useRef(null);
 
+  // Перетаскивание заданий за ручку. dragRef — текущий жест и последний
+  // применённый индекс: сравнение с ним отсекает лишние сохранения, пока палец
+  // ходит внутри одного слота.
+  const listRef = useRef(null);
+  const dragRef = useRef(null);
+  const [draggingId, setDraggingId] = useState(null);
+
   const openNewNote = () => {
     setDraft(EMPTY_DRAFT);
     openEditor(true);
@@ -49,7 +58,7 @@ export default function HomeworkScreen({
     const title = draft.title.trim();
     const text = draft.text.trim();
     if (!title && !text) return;
-    onAdd(title, text, draft.files);
+    onAdd(title, text, draft.files, draft.deadline);
     setDraft(EMPTY_DRAFT);
     closeEditor();
   };
@@ -69,6 +78,54 @@ export default function HomeworkScreen({
     event.currentTarget.value = '';
     if (!picked.length || !target) return;
     onAttach(target, picked);
+  };
+
+  const startDrag = (id) => (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // touch-action: none у ручки уже не даёт скроллить, а preventDefault
+    // останавливает выделение текста и нативное «перетаскивание» ссылок.
+    event.preventDefault();
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Без захвата жест просто закончится, если палец уйдёт с ручки.
+    }
+    dragRef.current = {
+      id,
+      pointerId: event.pointerId,
+      index: active.findIndex((item) => item.id === id),
+    };
+    setDraggingId(id);
+  };
+
+  const moveDrag = (event) => {
+    const drag = dragRef.current;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const list = listRef.current;
+    if (!list) return;
+    // Индекс вставки считаем по карточкам без перетаскиваемой: так он сразу
+    // совпадает с позицией в массиве активных заданий (0..n-1).
+    const cards = [...list.querySelectorAll('[data-note-id]')].filter(
+      (element) => element.dataset.noteId !== drag.id,
+    );
+    let index = cards.length;
+    for (let i = 0; i < cards.length; i += 1) {
+      const rect = cards[i].getBoundingClientRect();
+      if (event.clientY < rect.top + rect.height / 2) {
+        index = i;
+        break;
+      }
+    }
+    if (index === drag.index) return;
+    drag.index = index;
+    onReorder(drag.id, index);
+  };
+
+  const endDrag = (event) => {
+    const drag = dragRef.current;
+    if (!drag || (event && event.pointerId !== drag.pointerId)) return;
+    dragRef.current = null;
+    setDraggingId(null);
   };
 
   const downloadAttachment = async (attachment) => {
@@ -142,11 +199,16 @@ export default function HomeworkScreen({
             )}
             {/* Список без внешнего контейнера: каждая заметка — своя карточка */}
             {active.length ? (
-              <div className="homeworkList">
+              <div className="homeworkList" ref={listRef}>
                 {active.map((item) => (
                   <HomeworkNote
                     key={item.id}
                     item={item}
+                    dragging={draggingId === item.id}
+                    dueOnNextPair={Boolean(item.deadline && item.deadline === nextPairKey)}
+                    onDragHandleDown={startDrag(item.id)}
+                    onDragHandleMove={moveDrag}
+                    onDragHandleUp={endDrag}
                     onArchive={onArchive}
                     onRemove={onRemove}
                     onAttach={openFilePicker}

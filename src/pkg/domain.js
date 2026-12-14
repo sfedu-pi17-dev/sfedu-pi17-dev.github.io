@@ -185,6 +185,47 @@ export function getDayDates(offset, date = new Date()) {
   );
 }
 
+// Ключ календарной даты «yyyy-mm-dd» по локальному времени: с ним сравниваются
+// дедлайны заданий, чтобы не зависеть от часового пояса и времени суток.
+export function dateKey(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+// Сколько дней вперёд ищем пару дисциплины: двух недель хватает на чередование
+// верхней/нижней недели, остальное — страховка на каникулы и пустые недели.
+const NEXT_PAIR_LOOKAHEAD_DAYS = 120;
+
+// Дата ближайшей пары дисциплины начиная с сегодняшних суток (полночь локального
+// времени) или null, если пар не нашлось. Используется ДЗ: дедлайн, который
+// приходится на день следующей пары, показываем акцентным цветом. Отсчёт от начала
+// суток, а не от текущего момента: сегодняшняя пара уже могла закончиться, но
+// дедлайн на ней всё ещё «сегодняшний». Отменённые по дате пары пропускаем.
+export function getNextDisciplinePairDate(schedule, discipline, now = new Date()) {
+  const name = typeof discipline === 'string' ? discipline.trim() : '';
+  if (!name || !Array.isArray(schedule) || !schedule.length) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (let offset = 0; offset < NEXT_PAIR_LOOKAHEAD_DAYS; offset += 1) {
+    const date = new Date(today);
+    date.setDate(today.getDate() + offset);
+    // Воскресенья в расписании нет; getTodayDayCode вернул бы для него «пн».
+    if (date.getDay() === 0 || isSummerBreak(date)) continue;
+    const day = getTodayDayCode(date);
+    const week = getCurrentWeekType(date);
+    const hasPair = schedule.some(
+      (entry) =>
+        entry?.discipline === name &&
+        entry?.week === week &&
+        entry?.day === day &&
+        !isCancelledOn(entry.cancelDate, date),
+    );
+    if (hasPair) return date;
+  }
+  return null;
+}
+
 // Соседний день расписания: delta +1 — следующий, −1 — предыдущий.
 // На краях недели (сб ↔ пн) сдвигает и weekOffset: сб -> пн следующей недели,
 // пн -> сб предыдущей. Неизвестный день возвращаем как есть.
