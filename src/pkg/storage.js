@@ -115,6 +115,27 @@ export function saveDisabledExtraDisciplines(names) {
   }
 }
 
+// Включён ли функционал ДЗ. По умолчанию выключен; включается из меню настроек.
+// Отдельный ключ, без envelope — предпочтение пользователя.
+const HOMEWORK_ENABLED_KEY = 'sfedu.homeworkEnabled';
+
+export function loadHomeworkEnabled() {
+  try {
+    return localStorage.getItem(HOMEWORK_ENABLED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveHomeworkEnabled(enabled) {
+  try {
+    if (enabled) localStorage.setItem(HOMEWORK_ENABLED_KEY, 'true');
+    else localStorage.removeItem(HOMEWORK_ENABLED_KEY);
+  } catch {
+    // приватный режим / переполнение хранилища — игнорируем
+  }
+}
+
 // Личные домашние задания по дисциплинам и прикреплённые к ним файлы — в IndexedDB:
 // blob'ы не помещаются в localStorage (лимит ~5 МБ и только строки). Это пользовательские
 // данные, а не кэш расписания, поэтому своя БД и без envelope: SCHEMA_VERSION их не затрагивает.
@@ -176,9 +197,11 @@ function sanitizeAttachment(raw) {
 function sanitizeItem(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
   const text = typeof raw.text === 'string' ? raw.text.trim() : '';
-  if (!id || !text) return null;
+  if (!id || (!title && !text)) return null;
   const item = { id, text, done: !!raw.done };
+  if (title) item.title = title;
   if (Array.isArray(raw.attachments)) {
     const attachments = raw.attachments.map(sanitizeAttachment).filter(Boolean);
     if (attachments.length) item.attachments = attachments;

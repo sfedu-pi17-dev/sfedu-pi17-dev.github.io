@@ -9,6 +9,8 @@ import {
   saveGymPairs,
   loadDisabledExtraDisciplines,
   saveDisabledExtraDisciplines,
+  loadHomeworkEnabled,
+  saveHomeworkEnabled,
   loadHomework,
   persistHomework,
   loadHomeworkFile,
@@ -139,6 +141,25 @@ describe('выключенные доборные пары', () => {
   });
 });
 
+describe('настройка «Домашние задания»', () => {
+  it('по умолчанию выключена', () => {
+    expect(loadHomeworkEnabled()).toBe(false);
+  });
+
+  it('включение переживает перезапуск', () => {
+    saveHomeworkEnabled(true);
+    expect(loadHomeworkEnabled()).toBe(true);
+    expect(localStorage.getItem('sfedu.homeworkEnabled')).toBe('true');
+  });
+
+  it('выключение убирает ключ', () => {
+    saveHomeworkEnabled(true);
+    saveHomeworkEnabled(false);
+    expect(loadHomeworkEnabled()).toBe(false);
+    expect(localStorage.getItem('sfedu.homeworkEnabled')).toBeNull();
+  });
+});
+
 describe('домашние задания в IndexedDB', () => {
   it('по умолчанию пустой объект', async () => {
     expect(await loadHomework()).toEqual({});
@@ -168,6 +189,7 @@ describe('домашние задания в IndexedDB', () => {
       '  Физика  ': [
         {
           id: ' 1 ',
+          title: '  Конспект ',
           text: '  Лаба 3 ',
           done: 1,
           attachments: [
@@ -177,8 +199,9 @@ describe('домашние задания в IndexedDB', () => {
             { id: 'f4', name: 'bad-size', size: -5 },
           ],
         },
+        { id: '2', title: '  Только заголовок ', done: false },
         { id: '', text: 'без id', done: false },
-        { id: '2', text: '   ', done: false },
+        { id: '3', text: '   ', done: false },
         'not an object',
         null,
       ],
@@ -190,6 +213,7 @@ describe('домашние задания в IndexedDB', () => {
       Физика: [
         {
           id: '1',
+          title: 'Конспект',
           text: 'Лаба 3',
           done: true,
           attachments: [
@@ -197,6 +221,7 @@ describe('домашние задания в IndexedDB', () => {
             { id: 'f4', name: 'bad-size', type: '', size: 0 },
           ],
         },
+        { id: '2', title: 'Только заголовок', text: '', done: false },
       ],
     });
   });

@@ -43,38 +43,49 @@ describe('addItem', () => {
   const id = 'id-1';
 
   it('обрезает текст и ставит done: false', () => {
-    const next = addItem({}, 'Физика', '  Лаба 3 ', id);
+    const next = addItem({}, 'Физика', { text: '  Лаба 3 ' }, id);
     expect(next).toEqual({ Физика: [{ id, text: 'Лаба 3', done: false }] });
+  });
+
+  it('сохраняет заголовок и тело', () => {
+    const next = addItem({}, 'Физика', { title: '  Конспект ', text: ' Глава 3 ' }, id);
+    expect(next.Физика[0]).toEqual({ id, title: 'Конспект', text: 'Глава 3', done: false });
+  });
+
+  it('заметка только с заголовком валидна', () => {
+    const next = addItem({}, 'Физика', { title: 'Конспект' }, id);
+    expect(next.Физика[0]).toEqual({ id, title: 'Конспект', text: '', done: false });
   });
 
   it('дописывает в существующий список дисциплины', () => {
     const map = { Физика: [{ id: 'old', text: 'Лаба 2', done: true }] };
-    const next = addItem(map, 'Физика', 'Лаба 3', id);
+    const next = addItem(map, 'Физика', { text: 'Лаба 3' }, id);
     expect(next.Физика).toHaveLength(2);
     expect(next.Физика[1]).toEqual({ id, text: 'Лаба 3', done: false });
   });
 
-  it('игнорирует пустой текст и пустую дисциплину', () => {
+  it('игнорирует пустые заголовок и тело, а также пустую дисциплину', () => {
     const map = {};
-    expect(addItem(map, 'Физика', '   ', id)).toBe(map);
-    expect(addItem(map, '  ', 'Лаба', id)).toBe(map);
+    expect(addItem(map, 'Физика', { title: '  ', text: '   ' }, id)).toBe(map);
+    expect(addItem(map, 'Физика', {}, id)).toBe(map);
+    expect(addItem(map, '  ', { text: 'Лаба' }, id)).toBe(map);
   });
 
   it('не мутирует исходный map', () => {
     const map = { Физика: [{ id: 'old', text: 'Лаба 2', done: false }] };
     const copy = structuredClone(map);
-    addItem(map, 'Физика', 'Лаба 3', id);
+    addItem(map, 'Физика', { text: 'Лаба 3' }, id);
     expect(map).toEqual(copy);
   });
 
   it('сохраняет переданные вложения', () => {
     const attachment = { id: 'file-1', name: 'лаб.pdf', type: 'application/pdf', size: 100 };
-    const next = addItem({}, 'Физика', 'Лаба 3', id, [attachment]);
+    const next = addItem({}, 'Физика', { text: 'Лаба 3' }, id, [attachment]);
     expect(next.Физика[0].attachments).toEqual([attachment]);
   });
 
   it('без вложений не добавляет пустой массив', () => {
-    const next = addItem({}, 'Физика', 'Лаба 3', id);
+    const next = addItem({}, 'Физика', { text: 'Лаба 3' }, id);
     expect(next.Физика[0]).toEqual({ id, text: 'Лаба 3', done: false });
   });
 });

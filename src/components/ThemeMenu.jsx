@@ -4,12 +4,13 @@ import {
   IconMoon,
   IconDeviceLaptop,
   IconCheck,
+  IconChecklist,
   IconSettings,
   IconDownload,
 } from '@tabler/icons-react';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt.js';
 
-export default function ThemeMenu() {
+export default function ThemeMenu({ homeworkEnabled, onToggleHomework }) {
   // Mantine — единственный источник правды. defaultColorScheme="auto" в MantineProvider
   // заставляет приложение следовать системной теме, выбор в меню переключает явно.
   const { colorScheme, setColorScheme } = useMantineColorScheme();
@@ -53,6 +54,16 @@ export default function ThemeMenu() {
           onClick={() => setColorScheme('dark')}
         >
           Темная
+        </Menu.Item>
+        <Menu.Divider />
+        {/* Галочка — как у выбранной темы: пункт работает как переключатель */}
+        <Menu.Item
+          leftSection={<IconChecklist size={14} />}
+          rightSection={homeworkEnabled ? <IconCheck size={14} /> : null}
+          color={homeworkEnabled ? 'blue' : undefined}
+          onClick={onToggleHomework}
+        >
+          Домашние задания
         </Menu.Item>
         {canInstall && (
           <>

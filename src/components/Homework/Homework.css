@@ -55,14 +55,40 @@
   gap: var(--mantine-spacing-sm);
 }
 
-/* Каждая задача — отдельная карточка на серой подложке экрана; у самого списка
+/* Каждая заметка — отдельная карточка на серой подложке экрана; у самого списка
    видимой рамки/фона нет, он только раскладывает карточки. */
 .homeworkItem {
+  display: flex;
+  flex-direction: column;
   padding: var(--mantine-spacing-sm);
   background-color: var(--mantine-color-body);
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-xl);
   box-shadow: var(--mantine-shadow-sm);
+}
+
+/* Заголовок и тело занимают всю ширину между чекбоксом и кнопками */
+.homeworkNoteContent {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Свёрнутый текст без заголовка — две строки с многоточием */
+.homeworkExcerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.homeworkExpand {
+  align-self: flex-start;
+  margin-top: 4px;
+  margin-left: 28px;
 }
 
 /* Фото задания: превью во всю ширину, клик открывает на весь экран */
@@ -286,12 +312,16 @@
   padding: var(--mantine-spacing-sm);
 }
 
+.homeworkTitle {
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
 /* Длинный текст переносится, не распирая строку и не выталкивая корзину */
 .homeworkText {
-  flex: 1;
   min-width: 0;
   overflow-wrap: break-word;
   word-break: break-word;
-  /* Перенос строки, добавленный Shift+Enter, должен сохраняться в списке */
+  /* Перенос строки, добавленный в редакторе, должен сохраняться в списке */
   white-space: pre-wrap;
 }

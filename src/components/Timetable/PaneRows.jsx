@@ -22,6 +22,7 @@ export default function PaneRows({
   gymSel,
   extraSel,
   homeworkSel,
+  homeworkEnabled,
   onOpenHomework,
 }) {
   const { day, week, weekDayMap, dayDates, times } = pane;
@@ -49,8 +50,9 @@ export default function PaneRows({
       { week, day, lectureNumber: number, isActive, isInactive, isGym, isExtraDisabled },
     );
     // ДЗ привязываем к дисциплине; у физ-ры и в режиме diff непонятно, к какому предмету
-    // относить список, поэтому там значка нет.
-    const homeworkDiscipline = !gym && !change && entry?.discipline ? entry.discipline : null;
+    // относить список, поэтому там значка нет. Функционал можно выключить в настройках.
+    const homeworkDiscipline =
+      homeworkEnabled && !gym && !change && entry?.discipline ? entry.discipline : null;
     // «Поставить {дисциплину}» отменяет физ-ру: пара снова посещается, слой физ-ры убираем.
     const toggleAttendance = () => {
       toggle(slot);

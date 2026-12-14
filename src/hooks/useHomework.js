@@ -57,9 +57,9 @@ export function useHomework() {
   return {
     itemsFor: (discipline) => itemsOf(map, discipline),
     unfinishedFor: (discipline) => unfinishedCount(itemsOf(map, discipline)),
-    add: (discipline, text, files = []) => {
+    add: (discipline, title, text, files = []) => {
       const attachments = makeAttachments(files);
-      const next = addItem(map, discipline, text, makeId(), attachments);
+      const next = addItem(map, discipline, { title, text }, makeId(), attachments);
       commit(next, makeFileRecords(files, attachments));
     },
     attach: (discipline, itemId, files = []) => {

@@ -1,8 +1,9 @@
-// Личные домашние задания по дисциплинам: чистые операции над map вида
-// { [discipline]: [{ id, text, done, attachments? }] }. Файлы хранятся отдельно
-// (IndexedDB), здесь — только метаданные вложений. Без React и браузерных API —
-// логику можно покрыть тестами и переиспользовать. Невалидная операция возвращает
-// исходный map по ссылке, чтобы хук не сохранял и не перерендеривал зря.
+// Личные заметки-ДЗ по дисциплинам: чистые операции над map вида
+// { [discipline]: [{ id, title?, text, done, attachments? }] }. title необязателен,
+// text — тело заметки. Файлы хранятся отдельно (IndexedDB), здесь — только метаданные
+// вложений. Без React и браузерных API — логику можно покрыть тестами и переиспользовать.
+// Невалидная операция возвращает исходный map по ссылке, чтобы хук не сохранял
+// и не перерендеривал зря.
 
 export const EMPTY_ITEMS = Object.freeze([]);
 export const EMPTY_ATTACHMENTS = Object.freeze([]);
@@ -30,11 +31,15 @@ export function unfinishedCount(items) {
   return items.reduce((count, item) => (item.done ? count : count + 1), 0);
 }
 
-export function addItem(map, discipline, text, id, attachments = EMPTY_ATTACHMENTS) {
+// note = { title?, text }. Достаточно заполнить заголовок или тело — заметка
+// с одним заголовком тоже валидна.
+export function addItem(map, discipline, note, id, attachments = EMPTY_ATTACHMENTS) {
   const key = normalizeDiscipline(discipline);
-  const value = typeof text === 'string' ? text.trim() : '';
-  if (!key || !value || !id) return map;
-  const item = { id, text: value, done: false };
+  const title = typeof note?.title === 'string' ? note.title.trim() : '';
+  const text = typeof note?.text === 'string' ? note.text.trim() : '';
+  if (!key || !id || (!title && !text)) return map;
+  const item = { id, text, done: false };
+  if (title) item.title = title;
   // Пустой список вложений не храним, чтобы данные оставались компактными.
   if (attachments.length) item.attachments = [...attachments];
   return { ...map, [key]: [...itemsOf(map, key), item] };

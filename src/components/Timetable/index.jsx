@@ -30,7 +30,7 @@ import PaneRows from './PaneRows.jsx';
 import ScheduleError from './ScheduleError.jsx';
 import './Timetable.css';
 
-export default function Timetable() {
+export default function Timetable({ homeworkEnabled = false }) {
   // Данные (кэш + фоновая догрузка CSV + diff) и индикаторы загрузки/ошибки — в хуке.
   const {
     schedule,
@@ -299,13 +299,13 @@ export default function Timetable() {
               }}
             >
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[0]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={openHomework} />
+                <PaneRows pane={panes[0]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} homeworkEnabled={homeworkEnabled} onOpenHomework={openHomework} />
               </div>
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[1]} changes={changes} now={now} highlight={lectureState} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={openHomework} />
+                <PaneRows pane={panes[1]} changes={changes} now={now} highlight={lectureState} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} homeworkEnabled={homeworkEnabled} onOpenHomework={openHomework} />
               </div>
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[2]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={openHomework} />
+                <PaneRows pane={panes[2]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} homeworkEnabled={homeworkEnabled} onOpenHomework={openHomework} />
               </div>
             </div>
           </div>
@@ -353,10 +353,10 @@ export default function Timetable() {
         </div>
       </div>
 
-      <HomeworkScreen
+      {homeworkEnabled && <HomeworkScreen
         discipline={homeworkDiscipline}
         items={homeworkDiscipline ? homeworkSel.itemsFor(homeworkDiscipline) : []}
-        onAdd={(text, files) => homeworkSel.add(homeworkDiscipline, text, files)}
+        onAdd={(title, text, files) => homeworkSel.add(homeworkDiscipline, title, text, files)}
         onToggle={(id) => homeworkSel.toggle(homeworkDiscipline, id)}
         onRemove={(id) => homeworkSel.remove(homeworkDiscipline, id)}
         onAttach={(itemId, files) => homeworkSel.attach(homeworkDiscipline, itemId, files)}
@@ -364,7 +364,7 @@ export default function Timetable() {
           homeworkSel.removeAttachment(homeworkDiscipline, itemId, attachmentId)
         }
         onClose={closeHomework}
-      />
+      />}
 
       {/* Всплывающее уведомление об ошибке обновления — скрывается через 10 секунд */}
       {toastVisible && (
