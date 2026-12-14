@@ -18,7 +18,8 @@ import { usePairSelection } from '@/hooks/usePairSelection.js';
 import { useGymPairs } from '@/hooks/useGymPairs.js';
 import { useExtraPairs } from '@/hooks/useExtraPairs.js';
 import { useHomework } from '@/hooks/useHomework.js';
-import HomeworkModal from '@/components/Homework/HomeworkModal.jsx';
+import { useBackScreen } from '@/hooks/useBackScreen.js';
+import HomeworkScreen from '@/components/Homework/HomeworkScreen.jsx';
 import { useScheduleSource } from './useScheduleSource.js';
 import { useDayCarousel } from './useDayCarousel.js';
 import { weekForOffset } from './utils.js';
@@ -48,9 +49,11 @@ export default function Timetable() {
   const gymSel = useGymPairs();
   // Выключенные доборные пары: флаг хранится по дисциплине, а не по слоту.
   const extraSel = useExtraPairs();
-  // Личные ДЗ по дисциплинам; открытая в модалке дисциплина — состояние экрана.
+  // Личные ДЗ по дисциплинам; открытая дисциплина — состояние полноэкранного экрана.
+  // useBackScreen добавляет запись в историю: системный жест «назад» (Android/iOS)
+  // закрывает экран, а не уводит со страницы.
   const homeworkSel = useHomework();
-  const [homeworkDiscipline, setHomeworkDiscipline] = useState(null);
+  const [homeworkDiscipline, openHomework, closeHomework] = useBackScreen();
 
   // Обновление свайпом вниз: нативный pull-to-refresh отключён из-за overscroll-behavior: none,
   // поэтому делаем свой. Свайп из любого места (но только сверху прокрутки). Вместо сдвига
@@ -296,13 +299,13 @@ export default function Timetable() {
               }}
             >
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[0]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={setHomeworkDiscipline} />
+                <PaneRows pane={panes[0]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={openHomework} />
               </div>
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[1]} changes={changes} now={now} highlight={lectureState} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={setHomeworkDiscipline} />
+                <PaneRows pane={panes[1]} changes={changes} now={now} highlight={lectureState} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={openHomework} />
               </div>
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[2]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={setHomeworkDiscipline} />
+                <PaneRows pane={panes[2]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} onOpenHomework={openHomework} />
               </div>
             </div>
           </div>
@@ -350,7 +353,7 @@ export default function Timetable() {
         </div>
       </div>
 
-      <HomeworkModal
+      <HomeworkScreen
         discipline={homeworkDiscipline}
         items={homeworkDiscipline ? homeworkSel.itemsFor(homeworkDiscipline) : []}
         onAdd={(text, files) => homeworkSel.add(homeworkDiscipline, text, files)}
@@ -360,7 +363,7 @@ export default function Timetable() {
         onRemoveAttachment={(itemId, attachmentId) =>
           homeworkSel.removeAttachment(homeworkDiscipline, itemId, attachmentId)
         }
-        onClose={() => setHomeworkDiscipline(null)}
+        onClose={closeHomework}
       />
 
       {/* Всплывающее уведомление об ошибке обновления — скрывается через 10 секунд */}

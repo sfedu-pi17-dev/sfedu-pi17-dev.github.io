@@ -249,10 +249,19 @@
   color: var(--mantine-color-red-6);
 }
 
-/* Дефолтный отступ дорожки — size/5 (2.4px при size=12) с каждой стороны.
-   Ужимаем до 1px: полоска встаёт вплотную к краю и не съедает ширину списка. */
-.homeworkScrollbar {
-  padding: 1px;
+/* Шапка экрана ДЗ повторяет шапку главной (см. .appHeader в App.css), только без меню.
+   Двойной класс — чтобы перебить дефолтные стили шапки модалки независимо от порядка
+   подключения CSS: Mantine-стили могут оказаться ниже по каскаду. */
+.homeworkScreenHeader.homeworkScreenHeader {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 var(--mantine-spacing-md);
+  background-color: var(--mantine-color-gray-2);
+  border-bottom: none;
+}
+
+[data-mantine-color-scheme='dark'] .homeworkScreenHeader.homeworkScreenHeader {
+  background-color: var(--mantine-color-dark-7);
 }
 
 /* Длинный текст переносится, не распирая строку и не выталкивая корзину */

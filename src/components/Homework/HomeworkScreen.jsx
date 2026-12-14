@@ -1,17 +1,18 @@
 import { useRef, useState } from 'react';
-import { Modal, Text, Textarea, ActionIcon, Group, ScrollArea } from '@mantine/core';
-import { IconPlus, IconPaperclip, IconX } from '@tabler/icons-react';
+import { Modal, Text, Textarea, ActionIcon, Group, Title } from '@mantine/core';
+import { IconArrowLeft, IconPlus, IconPaperclip, IconX } from '@tabler/icons-react';
 import { loadHomeworkFile } from '@/pkg/storage.js';
 import { formatFileSize } from '@/pkg/homework.js';
+import { useBackScreen } from '@/hooks/useBackScreen.js';
 import HomeworkItem from './HomeworkItem.jsx';
 import HomeworkImageViewer from './HomeworkImageViewer.jsx';
 import './Homework.css';
 
 const EMPTY_FILES = [];
 
-// Одна модалка на всё приложение: открыта, пока выбрана дисциплина.
+// Один экран на всё приложение: открыт, пока выбрана дисциплина.
 // Автофокус не ставим — на мобилке это каждый раз вытягивает клавиатуру.
-export default function HomeworkModal({
+export default function HomeworkScreen({
   discipline,
   items,
   onAdd,
@@ -28,8 +29,8 @@ export default function HomeworkModal({
   // Куда добавить выбранные файлы: null — к новому заданию, иначе id задания.
   // Значение нужно только в обработчике выбора, поэтому держим его в ref.
   const attachTargetRef = useRef(null);
-  // Фото, открытое на весь экран; null — просмотр закрыт.
-  const [viewedImage, setViewedImage] = useState(null);
+  // Просмотр фото — отдельный слой: системный «назад» закрывает сначала его.
+  const [viewedImage, openImage, closeImage] = useBackScreen();
 
   const draftMatches = draft.discipline === discipline;
   const text = draftMatches ? draft.text : '';
@@ -97,8 +98,25 @@ export default function HomeworkModal({
     <Modal
       opened={discipline !== null}
       onClose={onClose}
-      centered
-      title="Домашнее задание"
+      fullScreen
+      withCloseButton={false}
+      // Экран въезжает справа и так же уезжает при закрытии — как нативная навигация.
+      transitionProps={{ transition: 'slide-left', duration: 250 }}
+      title={
+        <Group gap="xs" wrap="nowrap">
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size={36}
+            onClick={onClose}
+            aria-label="Назад"
+          >
+            <IconArrowLeft size={22} />
+          </ActionIcon>
+          <Title order={3}>Домашнее задание</Title>
+        </Group>
+      }
+      classNames={{ header: 'homeworkScreenHeader' }}
     >
       {discipline && (
         <>
@@ -160,36 +178,28 @@ export default function HomeworkModal({
             </div>
           </form>
           <input ref={fileInputRef} type="file" multiple hidden onChange={handleFileInput} />
-          {/* present — резервируем место под скроллбар только при переполнении,
-              иначе корзина у правого края уезжает под абсолютный скроллбар */}
+          {/* Список не ограничиваем по высоте: скроллится весь экран, шапка залипает */}
           {items.length ? (
-            <ScrollArea.Autosize
-              mah="45vh"
-              offsetScrollbars="present"
-              scrollbarSize={6}
-              classNames={{ scrollbar: 'homeworkScrollbar' }}
-            >
-              <div className="homeworkList">
-                {items.map((item) => (
-                  <HomeworkItem
-                    key={item.id}
-                    item={item}
-                    onToggle={onToggle}
-                    onRemove={onRemove}
-                    onAttach={openFilePicker}
-                    onOpenImage={setViewedImage}
-                    onDownloadAttachment={downloadAttachment}
-                    onRemoveAttachment={(attachmentId) => onRemoveAttachment(item.id, attachmentId)}
-                  />
-                ))}
-              </div>
-            </ScrollArea.Autosize>
+            <div className="homeworkList">
+              {items.map((item) => (
+                <HomeworkItem
+                  key={item.id}
+                  item={item}
+                  onToggle={onToggle}
+                  onRemove={onRemove}
+                  onAttach={openFilePicker}
+                  onOpenImage={openImage}
+                  onDownloadAttachment={downloadAttachment}
+                  onRemoveAttachment={(attachmentId) => onRemoveAttachment(item.id, attachmentId)}
+                />
+              ))}
+            </div>
           ) : (
             <Text size="sm" c="dimmed" ta="center" py="md">
               Пока заданий нет
             </Text>
           )}
-          <HomeworkImageViewer attachment={viewedImage} onClose={() => setViewedImage(null)} />
+          <HomeworkImageViewer attachment={viewedImage} onClose={closeImage} />
         </>
       )}
     </Modal>
