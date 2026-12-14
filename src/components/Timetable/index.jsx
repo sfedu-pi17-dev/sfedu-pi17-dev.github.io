@@ -353,9 +353,13 @@ export default function Timetable() {
       <HomeworkModal
         discipline={homeworkDiscipline}
         items={homeworkDiscipline ? homeworkSel.itemsFor(homeworkDiscipline) : []}
-        onAdd={(text) => homeworkSel.add(homeworkDiscipline, text)}
+        onAdd={(text, files) => homeworkSel.add(homeworkDiscipline, text, files)}
         onToggle={(id) => homeworkSel.toggle(homeworkDiscipline, id)}
         onRemove={(id) => homeworkSel.remove(homeworkDiscipline, id)}
+        onAttach={(itemId, files) => homeworkSel.attach(homeworkDiscipline, itemId, files)}
+        onRemoveAttachment={(itemId, attachmentId) =>
+          homeworkSel.removeAttachment(homeworkDiscipline, itemId, attachmentId)
+        }
         onClose={() => setHomeworkDiscipline(null)}
       />
 

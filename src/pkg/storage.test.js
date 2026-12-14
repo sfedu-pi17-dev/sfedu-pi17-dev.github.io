@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import 'fake-indexeddb/auto';
 import {
   loadScheduleCache,
   saveScheduleCache,
@@ -9,7 +10,8 @@ import {
   loadDisabledExtraDisciplines,
   saveDisabledExtraDisciplines,
   loadHomework,
-  saveHomework,
+  persistHomework,
+  loadHomeworkFile,
 } from './storage.js';
 
 // Мок localStorage поднимаем на уровень модуля, чтобы оба describe (кэш и выбор
@@ -27,8 +29,18 @@ function createStorageMock() {
   };
 }
 
-beforeEach(() => {
+function deleteHomeworkDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('sfedu.homework');
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => resolve();
+  });
+}
+
+beforeEach(async () => {
   globalThis.localStorage = createStorageMock();
+  await deleteHomeworkDb();
 });
 
 afterAll(() => {
@@ -127,57 +139,96 @@ describe('выключенные доборные пары', () => {
   });
 });
 
-describe('домашние задания', () => {
-  it('по умолчанию пустой объект', () => {
-    expect(loadHomework()).toEqual({});
+describe('домашние задания в IndexedDB', () => {
+  it('по умолчанию пустой объект', async () => {
+    expect(await loadHomework()).toEqual({});
   });
 
-  it('сохраняет и загружает списки по дисциплинам', () => {
+  it('сохраняет и загружает списки по дисциплинам', async () => {
     const map = {
       Физика: [{ id: '1', text: 'Лаба 3', done: false }],
       Химия: [{ id: '2', text: 'Задачи', done: true }],
     };
-    saveHomework(map);
-    expect(loadHomework()).toEqual(map);
+    await persistHomework(map);
+    expect(await loadHomework()).toEqual(map);
   });
 
-  it('битый JSON -> {}', () => {
-    localStorage.setItem('sfedu.homework', '{not json');
-    expect(loadHomework()).toEqual({});
+  it('удаляет из БД дисциплины, которых больше нет в map', async () => {
+    const chemistry = [{ id: '2', text: 'Задачи', done: true }];
+    await persistHomework({
+      Физика: [{ id: '1', text: 'Лаба 3', done: false }],
+      Химия: chemistry,
+    });
+    await persistHomework({ Химия: chemistry });
+    expect(await loadHomework()).toEqual({ Химия: chemistry });
   });
 
-  it('массив или null на верхнем уровне -> {}', () => {
-    localStorage.setItem('sfedu.homework', JSON.stringify([{ id: '1', text: 'a', done: false }]));
-    expect(loadHomework()).toEqual({});
-    localStorage.setItem('sfedu.homework', 'null');
-    expect(loadHomework()).toEqual({});
-  });
-
-  it('отбрасывает невалидные значения и элементы, обрезает ключи и текст', () => {
-    localStorage.setItem(
-      'sfedu.homework',
-      JSON.stringify({
-        '  Физика  ': [
-          { id: ' 1 ', text: '  Лаба 3 ', done: 1 },
-          { id: '', text: 'без id', done: false },
-          { id: '2', text: '   ', done: false },
-          'not an object',
-          null,
-        ],
-        Химия: 'not an array',
-        '   ': [{ id: '3', text: 'пустой ключ', done: false }],
-        Биология: [],
-      }),
-    );
-    expect(loadHomework()).toEqual({
-      Физика: [{ id: '1', text: 'Лаба 3', done: true }],
+  it('отбрасывает невалидные записи, обрезает ключи, текст и метаданные файлов', async () => {
+    await persistHomework({
+      '  Физика  ': [
+        {
+          id: ' 1 ',
+          text: '  Лаба 3 ',
+          done: 1,
+          attachments: [
+            { id: ' f1 ', name: ' файл.pdf ', type: 'application/pdf', size: 12 },
+            { id: '', name: 'без id' },
+            { id: 'f3', name: '   ' },
+            { id: 'f4', name: 'bad-size', size: -5 },
+          ],
+        },
+        { id: '', text: 'без id', done: false },
+        { id: '2', text: '   ', done: false },
+        'not an object',
+        null,
+      ],
+      Химия: 'not an array',
+      '   ': [{ id: '3', text: 'пустой ключ', done: false }],
+      Биология: [],
+    });
+    expect(await loadHomework()).toEqual({
+      Физика: [
+        {
+          id: '1',
+          text: 'Лаба 3',
+          done: true,
+          attachments: [
+            { id: 'f1', name: 'файл.pdf', type: 'application/pdf', size: 12 },
+            { id: 'f4', name: 'bad-size', type: '', size: 0 },
+          ],
+        },
+      ],
     });
   });
 
-  it('сохранение {} удаляет ключ', () => {
-    saveHomework({ Физика: [{ id: '1', text: 'Лаба 3', done: false }] });
-    saveHomework({});
-    expect(loadHomework()).toEqual({});
-    expect(localStorage.getItem('sfedu.homework')).toBeNull();
+  it('сохраняет и отдаёт содержимое файла', async () => {
+    const blob = new Blob(['hello'], { type: 'text/plain' });
+    await persistHomework(
+      {
+        Физика: [
+          {
+            id: '1',
+            text: 'Лаба',
+            done: false,
+            attachments: [{ id: 'f1', name: 'note.txt', type: 'text/plain', size: 5 }],
+          },
+        ],
+      },
+      [{ id: 'f1', name: 'note.txt', type: 'text/plain', size: 5, blob }],
+    );
+    const record = await loadHomeworkFile('f1');
+    expect(record.name).toBe('note.txt');
+    expect(await record.blob.text()).toBe('hello');
+  });
+
+  it('удаляет файл по id', async () => {
+    const blob = new Blob(['hello'], { type: 'text/plain' });
+    await persistHomework({}, [{ id: 'f1', name: 'note.txt', type: 'text/plain', size: 5, blob }]);
+    await persistHomework({}, [], ['f1']);
+    expect(await loadHomeworkFile('f1')).toBeNull();
+  });
+
+  it('неизвестный файл -> null', async () => {
+    expect(await loadHomeworkFile('nope')).toBeNull();
   });
 });

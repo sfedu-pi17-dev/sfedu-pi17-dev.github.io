@@ -26,8 +26,8 @@
 
 - `src/pkg/domain.js` — чистая бизнес-логика без побочных эффектов: время пар (`LECTURE_TIMES`), чередование недель (`getCurrentWeekType`), сегодняшний день, каникулы, отмены, diff и группировка по дню/неделе.
 - `src/pkg/serialization.js` — CSV → нормализованные записи.
-пос- `src/pkg/storage.js` — кэш расписания в localStorage, envelope `{version: SCHEMA_VERSION, data: []}`; пользовательские данные (не envelope): `sfedu.deselectedPairs`, `sfedu.gymPairs`, `sfedu.disabledExtraDisciplines`, `sfedu.homework`.
-- `src/pkg/homework.js` — чистые операции над личными ДЗ `{ [discipline]: [{ id, text, done }] }`.
+- `src/pkg/storage.js` — кэш расписания в localStorage, envelope `{version: SCHEMA_VERSION, data: []}`; пользовательские настройки в localStorage (не envelope): `sfedu.deselectedPairs`, `sfedu.gymPairs`, `sfedu.disabledExtraDisciplines`; личные ДЗ и файлы — в IndexedDB (БД `sfedu.homework`, таблицы `disciplines` и `files`, функции `loadHomework` / `persistHomework` / `loadHomeworkFile`).
+- `src/pkg/homework.js` — чистые операции над личными ДЗ `{ [discipline]: [{ id, text, done, attachments? }] }` (метаданные вложений, без blob'ов).
 - `src/pkg/api.js` — URL и `fetchScheduleCsv()`.
 - `src/pkg/theme.js` — тема Mantine.
 - `src/pkg/whatsnew.js` — список релизов `WHATS_NEW` (версия-дата + изменения) для модалки «Что нового» на старте.

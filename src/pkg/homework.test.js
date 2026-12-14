@@ -1,12 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import {
   EMPTY_ITEMS,
+  EMPTY_ATTACHMENTS,
   normalizeDiscipline,
   itemsOf,
+  attachmentsOf,
   unfinishedCount,
   addItem,
+  attachFiles,
+  removeAttachment,
   toggleItem,
   removeItem,
+  formatFileSize,
 } from './homework.js';
 
 describe('normalizeDiscipline', () => {
@@ -60,6 +65,70 @@ describe('addItem', () => {
     const copy = structuredClone(map);
     addItem(map, 'Физика', 'Лаба 3', id);
     expect(map).toEqual(copy);
+  });
+
+  it('сохраняет переданные вложения', () => {
+    const attachment = { id: 'file-1', name: 'лаб.pdf', type: 'application/pdf', size: 100 };
+    const next = addItem({}, 'Физика', 'Лаба 3', id, [attachment]);
+    expect(next.Физика[0].attachments).toEqual([attachment]);
+  });
+
+  it('без вложений не добавляет пустой массив', () => {
+    const next = addItem({}, 'Физика', 'Лаба 3', id);
+    expect(next.Физика[0]).toEqual({ id, text: 'Лаба 3', done: false });
+  });
+});
+
+describe('attachmentsOf', () => {
+  it('возвращает стабильный пустой массив без вложений', () => {
+    expect(attachmentsOf({ id: '1', text: 'a', done: false })).toBe(EMPTY_ATTACHMENTS);
+    expect(attachmentsOf(null)).toBe(EMPTY_ATTACHMENTS);
+  });
+});
+
+describe('attachFiles', () => {
+  const map = { Физика: [{ id: '1', text: 'Лаба', done: false }] };
+  const attachment = { id: 'f1', name: 'лаб.pdf', type: 'application/pdf', size: 10 };
+
+  it('дописывает вложения к нужному заданию', () => {
+    const next = attachFiles(map, 'Физика', '1', [attachment]);
+    expect(next.Физика[0].attachments).toEqual([attachment]);
+    expect(map.Физика[0].attachments).toBeUndefined();
+  });
+
+  it('дописывает к существующим вложениям', () => {
+    const withFile = attachFiles(map, 'Физика', '1', [attachment]);
+    const next = attachFiles(withFile, 'Физика', '1', [{ ...attachment, id: 'f2' }]);
+    expect(next.Физика[0].attachments.map((a) => a.id)).toEqual(['f1', 'f2']);
+  });
+
+  it('неизвестное задание или пустой список -> тот же объект', () => {
+    expect(attachFiles(map, 'Физика', 'nope', [attachment])).toBe(map);
+    expect(attachFiles(map, 'Физика', '1', [])).toBe(map);
+  });
+});
+
+describe('removeAttachment', () => {
+  const attachment = { id: 'f1', name: 'лаб.pdf', type: 'application/pdf', size: 10 };
+  const map = {
+    Физика: [{ id: '1', text: 'Лаба', done: false, attachments: [attachment] }],
+  };
+
+  it('удаляет вложение и убирает пустой массив', () => {
+    const next = removeAttachment(map, 'Физика', '1', 'f1');
+    expect(next.Физика[0]).toEqual({ id: '1', text: 'Лаба', done: false });
+    expect(map.Физика[0].attachments).toEqual([attachment]);
+  });
+
+  it('оставляет остальные вложения', () => {
+    const two = attachFiles(map, 'Физика', '1', [{ ...attachment, id: 'f2' }]);
+    const next = removeAttachment(two, 'Физика', '1', 'f1');
+    expect(next.Физика[0].attachments.map((a) => a.id)).toEqual(['f2']);
+  });
+
+  it('неизвестное задание или вложение -> тот же объект', () => {
+    expect(removeAttachment(map, 'Физика', 'nope', 'f1')).toBe(map);
+    expect(removeAttachment(map, 'Физика', '1', 'nope')).toBe(map);
   });
 });
 
@@ -126,5 +195,21 @@ describe('unfinishedCount', () => {
 
   it('пустой список -> 0', () => {
     expect(unfinishedCount(EMPTY_ITEMS)).toBe(0);
+  });
+});
+
+describe('formatFileSize', () => {
+  it('байты, килобайты и мегабайты', () => {
+    expect(formatFileSize(0)).toBe('');
+    expect(formatFileSize(500)).toBe('500 Б');
+    expect(formatFileSize(1536)).toBe('1.5 КБ');
+    expect(formatFileSize(20 * 1024)).toBe('20 КБ');
+    expect(formatFileSize(5 * 1024 * 1024)).toBe('5.0 МБ');
+  });
+
+  it('невалидное значение -> пусто', () => {
+    expect(formatFileSize(-1)).toBe('');
+    expect(formatFileSize(null)).toBe('');
+    expect(formatFileSize('12')).toBe('');
   });
 });

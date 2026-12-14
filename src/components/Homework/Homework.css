@@ -59,6 +59,100 @@
   padding: 2px 0;
 }
 
+/* Вложения под текстом задания: чипы с именем файла, размером и крестиком */
+.homeworkFiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  margin-left: 28px;
+}
+
+/* Строка под полем ввода: кнопка выбора файлов и ещё не добавленные вложения */
+.homeworkPending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0 var(--mantine-spacing-md);
+}
+
+.homeworkAttachBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px dashed var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.homeworkAttachBtn:hover {
+  color: var(--mantine-color-text);
+  border-color: var(--mantine-color-dimmed);
+}
+
+.homeworkFile {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-default-hover);
+  color: var(--mantine-color-text);
+}
+
+.homeworkFileLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 220px;
+  padding: 3px 6px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.homeworkFileStatic {
+  cursor: default;
+}
+
+.homeworkFileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.homeworkFileSize {
+  flex-shrink: 0;
+  color: var(--mantine-color-dimmed);
+}
+
+.homeworkFileRemove {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 5px 2px 2px;
+  border: none;
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.homeworkFileRemove:hover {
+  color: var(--mantine-color-red-6);
+}
+
 /* Дефолтный отступ дорожки — size/5 (2.4px при size=12) с каждой стороны.
    Ужимаем до 1px: полоска встаёт вплотную к краю и не съедает ширину списка. */
 .homeworkScrollbar {

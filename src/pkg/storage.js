@@ -115,43 +115,136 @@ export function saveDisabledExtraDisciplines(names) {
   }
 }
 
-// Личные домашние задания по дисциплинам: { [discipline]: [{ id, text, done }] }.
-// Это пользовательские данные, а не кэш расписания, поэтому свой ключ и без envelope:
-// SCHEMA_VERSION расписания их не затрагивает. Пустой объект в хранилище не держим.
-const HOMEWORK_KEY = 'sfedu.homework';
+// Личные домашние задания по дисциплинам и прикреплённые к ним файлы — в IndexedDB:
+// blob'ы не помещаются в localStorage (лимит ~5 МБ и только строки). Это пользовательские
+// данные, а не кэш расписания, поэтому своя БД и без envelope: SCHEMA_VERSION их не затрагивает.
+// Две таблицы в одной БД: disciplines (ключ — название дисциплины) и files (ключ — id вложения).
+const HOMEWORK_DB_NAME = 'sfedu.homework';
+const HOMEWORK_DB_VERSION = 1;
+const HOMEWORK_DISCIPLINES_STORE = 'disciplines';
+const HOMEWORK_FILES_STORE = 'files';
 
-export function loadHomework() {
-  try {
-    const raw = localStorage.getItem(HOMEWORK_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const result = {};
-    for (const [rawKey, rawItems] of Object.entries(parsed)) {
-      const key = rawKey.trim();
-      if (!key || !Array.isArray(rawItems)) continue;
-      const items = [];
-      for (const item of rawItems) {
-        if (!item || typeof item !== 'object') continue;
-        const id = typeof item.id === 'string' ? item.id.trim() : '';
-        const text = typeof item.text === 'string' ? item.text.trim() : '';
-        if (!id || !text) continue;
-        items.push({ id, text, done: !!item.done });
-      }
-      if (items.length) result[key] = items;
+function openHomeworkDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB is not available'));
+      return;
     }
-    return result;
+    const request = indexedDB.open(HOMEWORK_DB_NAME, HOMEWORK_DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(HOMEWORK_DISCIPLINES_STORE)) {
+        db.createObjectStore(HOMEWORK_DISCIPLINES_STORE, { keyPath: 'discipline' });
+      }
+      if (!db.objectStoreNames.contains(HOMEWORK_FILES_STORE)) {
+        db.createObjectStore(HOMEWORK_FILES_STORE, { keyPath: 'id' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function requestResult(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function transactionDone(tx) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+function sanitizeAttachment(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+  if (!id || !name) return null;
+  return {
+    id,
+    name,
+    type: typeof raw.type === 'string' ? raw.type : '',
+    size: Number.isFinite(raw.size) && raw.size >= 0 ? raw.size : 0,
+  };
+}
+
+function sanitizeItem(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  const text = typeof raw.text === 'string' ? raw.text.trim() : '';
+  if (!id || !text) return null;
+  const item = { id, text, done: !!raw.done };
+  if (Array.isArray(raw.attachments)) {
+    const attachments = raw.attachments.map(sanitizeAttachment).filter(Boolean);
+    if (attachments.length) item.attachments = attachments;
+  }
+  return item;
+}
+
+export async function loadHomework() {
+  try {
+    const db = await openHomeworkDb();
+    try {
+      const tx = db.transaction(HOMEWORK_DISCIPLINES_STORE, 'readonly');
+      const records = await requestResult(tx.objectStore(HOMEWORK_DISCIPLINES_STORE).getAll());
+      const result = {};
+      for (const record of records) {
+        const discipline = typeof record?.discipline === 'string' ? record.discipline.trim() : '';
+        if (!discipline || !Array.isArray(record?.items)) continue;
+        const items = record.items.map(sanitizeItem).filter(Boolean);
+        if (items.length) result[discipline] = items;
+      }
+      return result;
+    } finally {
+      db.close();
+    }
   } catch {
     return {};
   }
 }
 
-export function saveHomework(map) {
+// Сохранение целого map плюс blob'ов и удаление файлов — одной транзакцией,
+// чтобы задание никогда не ссылалось на ещё не записанный файл (и наоборот).
+export async function persistHomework(map, files = [], removedFileIds = []) {
   try {
-    if (map && Object.keys(map).length) localStorage.setItem(HOMEWORK_KEY, JSON.stringify(map));
-    else localStorage.removeItem(HOMEWORK_KEY);
+    const db = await openHomeworkDb();
+    try {
+      const tx = db.transaction([HOMEWORK_DISCIPLINES_STORE, HOMEWORK_FILES_STORE], 'readwrite');
+      const disciplines = tx.objectStore(HOMEWORK_DISCIPLINES_STORE);
+      const fileStore = tx.objectStore(HOMEWORK_FILES_STORE);
+      // Данных мало, поэтому список дисциплин переписываем целиком: так удалённые
+      // дисциплины не остаются в БД.
+      disciplines.clear();
+      for (const [discipline, items] of Object.entries(map)) {
+        disciplines.put({ discipline, items });
+      }
+      for (const file of files) fileStore.put(file);
+      for (const id of removedFileIds) fileStore.delete(id);
+      await transactionDone(tx);
+    } finally {
+      db.close();
+    }
   } catch {
-    // приватный режим / переполнение хранилища — игнорируем
+    // приватный режим / квота — не роняем UI
+  }
+}
+
+export async function loadHomeworkFile(id) {
+  try {
+    const db = await openHomeworkDb();
+    try {
+      const tx = db.transaction(HOMEWORK_FILES_STORE, 'readonly');
+      return (await requestResult(tx.objectStore(HOMEWORK_FILES_STORE).get(id))) || null;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return null;
   }
 }
 
