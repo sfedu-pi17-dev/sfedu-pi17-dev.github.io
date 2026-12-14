@@ -191,16 +191,17 @@
   background-color: var(--mantine-color-blue-light);
 }
 
-/* Экран архива: контент модалки не скроллит целиком (иначе панель действий
-   уезжает за нижний край), а делит высоту между шапкой, списком и панелью
-   действий внизу. Так включение выделения не сдвигает карточки. */
-.homeworkArchiveContent.homeworkArchiveContent {
+/* Экраны заданий с нижней панелью: контент модалки не скроллит целиком (иначе
+   нижняя кнопка/панель уезжает за край), а делит высоту между шапкой,
+   прокручиваемым содержимым и панелью внизу. Так включение выделения или
+   появление кнопки не сдвигает карточки. */
+.homeworkPinnedContent.homeworkPinnedContent {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.homeworkArchiveBody.homeworkArchiveBody {
+.homeworkPinnedBody.homeworkPinnedBody {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -208,7 +209,7 @@
   overflow: hidden;
 }
 
-.homeworkArchiveLayout {
+.homeworkPinnedLayout {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -216,7 +217,7 @@
   min-height: 0;
 }
 
-.homeworkArchiveScroll {
+.homeworkPinnedScroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;

@@ -285,70 +285,75 @@ export default function HomeworkScreen({
           </Group>
         }
         classNames={{
-          content: 'homeworkScreenContent',
+          content: 'homeworkScreenContent homeworkPinnedContent',
           header: 'homeworkScreenHeader',
-          body: 'homeworkScreenBody',
+          body: 'homeworkScreenBody homeworkPinnedBody',
         }}
       >
         {discipline && (
           <>
-            <Button
-              fullWidth
-              radius="lg"
-              variant="light"
-              leftSection={<IconPlus size={16} />}
-              onClick={openNewNote}
-              mb="sm"
-            >
-              Новое задание
-            </Button>
-            {archivedItems.length > 0 && (
-              <Button
-                variant="subtle"
-                color="gray"
-                size="compact-sm"
-                leftSection={<IconArchive size={16} />}
-                onClick={() => {
-                  exitSelection();
-                  openArchive(true);
-                }}
-                mb="sm"
-              >
-                Архив · {archivedItems.length}
-              </Button>
-            )}
-            {/* Список без внешнего контейнера: каждая заметка — своя карточка */}
-            {active.length ? (
-              <div
-                className={sort ? 'homeworkList homeworkListSorting' : 'homeworkList'}
-                ref={listRef}
-              >
-                {active.map((item, index) => (
-                  <HomeworkNote
-                    key={item.id}
-                    item={item}
-                    dragging={sort?.id === item.id}
-                    sortOffset={sort?.id === item.id ? { dx: sort.dx, dy: sort.dy } : null}
-                    sortShift={sortShiftFor(index)}
-                    dueOnNextPair={Boolean(item.deadline && item.deadline === nextPairKey)}
-                    onSortStart={(pointer) => startSort(item.id, pointer)}
-                    onSortMove={(x, y) => moveSort(item.id, x, y)}
-                    onSortEnd={(pointer) => endSort(item.id, pointer)}
-                    onArchive={onArchive}
-                    onRemove={onRemove}
-                    onAttach={openFilePicker}
-                    onOpenImage={openImage}
-                    onDownloadAttachment={downloadAttachment}
-                    onRemoveAttachment={(attachmentId) => onRemoveAttachment(item.id, attachmentId)}
-                  />
-                ))}
+            <div className="homeworkPinnedLayout">
+              <div className="homeworkPinnedScroll">
+                {archivedItems.length > 0 && (
+                  <Button
+                    variant="subtle"
+                    color="gray"
+                    size="compact-sm"
+                    leftSection={<IconArchive size={16} />}
+                    onClick={() => {
+                      exitSelection();
+                      openArchive(true);
+                    }}
+                    mb="sm"
+                  >
+                    Архив · {archivedItems.length}
+                  </Button>
+                )}
+                {/* Список без внешнего контейнера: каждая заметка — своя карточка */}
+                {active.length ? (
+                  <div
+                    className={sort ? 'homeworkList homeworkListSorting' : 'homeworkList'}
+                    ref={listRef}
+                  >
+                    {active.map((item, index) => (
+                      <HomeworkNote
+                        key={item.id}
+                        item={item}
+                        dragging={sort?.id === item.id}
+                        sortOffset={sort?.id === item.id ? { dx: sort.dx, dy: sort.dy } : null}
+                        sortShift={sortShiftFor(index)}
+                        dueOnNextPair={Boolean(item.deadline && item.deadline === nextPairKey)}
+                        onSortStart={(pointer) => startSort(item.id, pointer)}
+                        onSortMove={(x, y) => moveSort(item.id, x, y)}
+                        onSortEnd={(pointer) => endSort(item.id, pointer)}
+                        onArchive={onArchive}
+                        onRemove={onRemove}
+                        onAttach={openFilePicker}
+                        onOpenImage={openImage}
+                        onDownloadAttachment={downloadAttachment}
+                        onRemoveAttachment={(attachmentId) =>
+                          onRemoveAttachment(item.id, attachmentId)
+                        }
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <Text size="sm" c="dimmed" ta="center" py="md">
+                    Пока заданий нет
+                  </Text>
+                )}
+                <input ref={fileInputRef} type="file" multiple hidden onChange={handleFileInput} />
               </div>
-            ) : (
-              <Text size="sm" c="dimmed" ta="center" py="md">
-                Пока заданий нет
-              </Text>
-            )}
-            <input ref={fileInputRef} type="file" multiple hidden onChange={handleFileInput} />
+              <Button
+                variant="default"
+                fullWidth
+                radius="lg"
+                leftSection={<IconPlus size={16} />}
+                onClick={openNewNote}
+              >
+                Новое задание
+              </Button>
+            </div>
             <HomeworkNoteEditor
               opened={Boolean(editorOpen)}
               draft={draft}
@@ -408,13 +413,13 @@ export default function HomeworkScreen({
           </Group>
         }
         classNames={{
-          content: 'homeworkScreenContent homeworkArchiveContent',
+          content: 'homeworkScreenContent homeworkPinnedContent',
           header: 'homeworkScreenHeader',
-          body: 'homeworkScreenBody homeworkArchiveBody',
+          body: 'homeworkScreenBody homeworkPinnedBody',
         }}
       >
-        <div className="homeworkArchiveLayout">
-          <div className="homeworkArchiveScroll">
+        <div className="homeworkPinnedLayout">
+          <div className="homeworkPinnedScroll">
             {archivedItems.length ? (
               <div className="homeworkList">
                 {archivedItems.map((item) => (

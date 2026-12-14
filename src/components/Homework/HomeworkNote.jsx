@@ -233,8 +233,9 @@ export default function HomeworkNote({
   };
 
   // Свёрнутая карточка показывает превью тела (одна строка под заголовком или две
-  // строки без него), поэтому раскрывать есть что только когда превью обрезано.
-  const expandable = excerptOverflows || attachments.length > 0;
+  // строки без него). Активную карточку можно раскрыть всегда: вложения к ней
+  // добавляются и удаляются только в развёрнутом виде.
+  const expandable = excerptOverflows || attachments.length > 0 || !archived;
   let bodyClass = 'homeworkText';
   if (!expanded) bodyClass += title ? ' homeworkPreview' : ' homeworkExcerpt';
 
@@ -307,17 +308,20 @@ export default function HomeworkNote({
         </div>
         {!archived && (
           <>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="sm"
-              onClick={() => onAttach?.(item.id)}
-              disabled={archiving}
-              aria-label="Прикрепить файл"
-              mt={2}
-            >
-              <IconPaperclip size={16} />
-            </ActionIcon>
+            {/* Вложения добавляются и удаляются только в развёрнутой карточке */}
+            {expanded && (
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="sm"
+                onClick={() => onAttach?.(item.id)}
+                disabled={archiving}
+                aria-label="Прикрепить файл"
+                mt={2}
+              >
+                <IconPaperclip size={16} />
+              </ActionIcon>
+            )}
             <ActionIcon
               variant="subtle"
               color="red"
