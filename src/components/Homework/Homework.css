@@ -345,6 +345,21 @@
   object-fit: cover;
 }
 
+/* Фото в карточке переносятся на новую строку, когда ряд не помещается:
+   горизонтальный скролл резал крайнее фото и оставлял полосу прокрутки. */
+.homeworkPhotoStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  margin: 4px 0;
+}
+
+.homeworkPhotoStrip .homeworkImage {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
 /* Файл в тексте: иконка и подпись отдельной строкой, как и фото */
 .homeworkInlineFile {
   display: flex;
@@ -443,6 +458,35 @@
   color: #fff;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Стрелки появляются только с той стороны, где есть соседнее фото: в задании
+   с одним снимком просмотр остаётся чистым. */
+.homeworkViewerNav {
+  position: fixed;
+  top: 50%;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 15%);
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.homeworkViewerPrev {
+  left: 12px;
+}
+
+.homeworkViewerNext {
+  right: 12px;
 }
 
 /* Редактор — страница заметки: текст живёт прямо на фоне, а не в карточке,
@@ -679,10 +723,15 @@
   cursor: grabbing !important;
 }
 
+/* Фото — инлайн-блок: несколько фото подряд встают в ряд и переносятся
+   на следующую строку только когда заканчивается ширина. */
 .homeworkEditorPhoto {
   position: relative;
+  display: inline-flex;
+  vertical-align: top;
   width: 100px;
   height: 100px;
+  margin: 4px 4px 4px 0;
   border-radius: var(--mantine-radius-sm);
   background: var(--mantine-color-default-hover);
   overflow: hidden;

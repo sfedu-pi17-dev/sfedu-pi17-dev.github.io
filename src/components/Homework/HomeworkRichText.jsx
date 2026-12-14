@@ -1,33 +1,48 @@
 import { Fragment, useMemo } from 'react';
 import { IconPaperclip } from '@tabler/icons-react';
-import HomeworkImage from './HomeworkImage.jsx';
+import HomeworkPhotoStrip from './HomeworkPhotoStrip.jsx';
 
 const BOLD_TAGS = new Set(['B', 'STRONG']);
 const ITALIC_TAGS = new Set(['I', 'EM']);
+// Невидимые символы, которыми редактор держит курсор между вложениями.
+const CARET_PAD = '\u200B';
 
 // Разметку хранит только редактор, поэтому из html берём ровно то, что он умеет
 // показать: жирный, курсив, заголовок-строку, чекбокс чеклиста и вложения.
 // Всё остальное разворачивается в свои дочерние узлы или отбрасывается.
+// Идущие подряд фото собираются в одну карусель.
 function renderNodes(nodes, byId, onOpenImage, onDownloadAttachment) {
-  return Array.from(nodes).map((node, index) => {
-    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue;
-    if (node.nodeType !== Node.ELEMENT_NODE) return null;
-    const children = renderNodes(node.childNodes, byId, onOpenImage, onDownloadAttachment);
-    if (node.tagName === 'BR') return <br key={index} />;
+  const output = [];
+  let photos = [];
+  const flushPhotos = () => {
+    if (!photos.length) return;
+    output.push(
+      <HomeworkPhotoStrip
+        key={`photos-${output.length}`}
+        attachments={photos}
+        onOpenImage={onOpenImage}
+      />,
+    );
+    photos = [];
+  };
+
+  Array.from(nodes).forEach((node, index) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (!node.nodeValue.replaceAll(CARET_PAD, '')) return;
+      flushPhotos();
+      output.push(node.nodeValue);
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
     const attachment = node.dataset?.attachmentId ? byId.get(node.dataset.attachmentId) : null;
     if (node.dataset?.attachmentId) {
-      if (!attachment) return null;
+      if (!attachment) return;
       if (attachment.type?.startsWith('image/')) {
-        return (
-          <HomeworkImage
-            key={index}
-            attachment={attachment}
-            onOpen={onOpenImage}
-            inline
-          />
-        );
+        photos.push(attachment);
+        return;
       }
-      return (
+      flushPhotos();
+      output.push(
         <button
           key={index}
           type="button"
@@ -37,30 +52,47 @@ function renderNodes(nodes, byId, onOpenImage, onDownloadAttachment) {
         >
           <IconPaperclip size={12} />
           <span className="homeworkFileName">{attachment.name}</span>
-        </button>
+        </button>,
       );
+      return;
+    }
+    flushPhotos();
+    const children = renderNodes(node.childNodes, byId, onOpenImage, onDownloadAttachment);
+    if (node.tagName === 'BR') {
+      output.push(<br key={index} />);
+      return;
     }
     if (node.classList?.contains('homeworkEditorCheck')) {
       const checked = node.dataset.checked === 'true';
-      return (
+      output.push(
         <span
           key={index}
           className={checked ? 'homeworkCardCheck homeworkCardCheckOn' : 'homeworkCardCheck'}
           aria-hidden="true"
-        />
+        />,
       );
+      return;
     }
     if (node.classList?.contains('homeworkEditorHeading')) {
-      return (
+      output.push(
         <span key={index} className="homeworkCardHeading">
           {children}
-        </span>
+        </span>,
       );
+      return;
     }
-    if (BOLD_TAGS.has(node.tagName)) return <b key={index}>{children}</b>;
-    if (ITALIC_TAGS.has(node.tagName)) return <i key={index}>{children}</i>;
-    return <Fragment key={index}>{children}</Fragment>;
+    if (BOLD_TAGS.has(node.tagName)) {
+      output.push(<b key={index}>{children}</b>);
+      return;
+    }
+    if (ITALIC_TAGS.has(node.tagName)) {
+      output.push(<i key={index}>{children}</i>);
+      return;
+    }
+    output.push(<Fragment key={index}>{children}</Fragment>);
   });
+  flushPhotos();
+  return output;
 }
 
 export default function HomeworkRichText({

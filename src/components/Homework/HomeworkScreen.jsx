@@ -47,7 +47,10 @@ export default function HomeworkScreen({
   const [editingId, setEditingId] = useState(null);
   const [editorOpen, openEditor, closeEditor] = useBackScreen();
   const [archiveOpen, openArchive, closeArchive] = useBackScreen();
-  const [viewedImage, openImage, closeImage] = useBackScreen();
+  const [viewedPhoto, openPhoto, closePhoto] = useBackScreen();
+  // Просмотрщик листает соседние фото, поэтому вместе с открытым снимком
+  // передаём весь их список задания в том порядке, в котором они видны.
+  const openImage = (attachment, photos) => openPhoto({ attachment, photos });
   // Заголовок карточки, из которого «вырастает» редактор: анимация открытия
   // начинается с его места в списке.
   const [editorOrigin, setEditorOrigin] = useState(null);
@@ -387,6 +390,7 @@ export default function HomeworkScreen({
               origin={editorOrigin}
               exitRef={editorExitRef}
               onSave={saveNote}
+              onOpenImage={openImage}
               onClose={closeNoteEditor}
             />
           </>
@@ -499,7 +503,11 @@ export default function HomeworkScreen({
         </div>
       </Modal>
 
-      <HomeworkImageViewer attachment={viewedImage} onClose={closeImage} />
+      <HomeworkImageViewer
+        attachment={viewedPhoto?.attachment}
+        photos={viewedPhoto?.photos}
+        onClose={closePhoto}
+      />
 
       <HomeworkConfirmDialog
         request={deleteRequest}

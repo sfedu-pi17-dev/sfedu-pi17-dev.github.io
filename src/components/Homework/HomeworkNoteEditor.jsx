@@ -364,6 +364,85 @@ function closestInBody(node, selector, body) {
   return found && body.contains(found) ? found : null;
 }
 
+// Есть ли до курсора содержимое в текущей строке. Если есть, группе фото нужен
+// перенос: вложение начинается с новой строки, но следующие фото встают в ряд.
+function lineHasContentBefore(body, range) {
+  let start;
+  const line = lineNodes(body, range.startContainer);
+  if (line) {
+    start = document.createRange();
+    start.setStartBefore(line.first);
+  } else if (range.startContainer === body) {
+    if (range.startOffset === 0) return false;
+    let index = range.startOffset;
+    while (index > 0 && body.childNodes[index - 1].nodeName !== 'BR') index -= 1;
+    start = document.createRange();
+    start.setStart(body, index);
+  } else {
+    start = document.createRange();
+    start.setStart(range.startContainer, 0);
+  }
+  start.setEnd(range.startContainer, range.startOffset);
+  if (start.collapsed) return false;
+  const fragment = start.cloneContents();
+  if (fragment.querySelector?.('[data-attachment-id]')) return true;
+  return fragment.textContent.replaceAll(CARET_PAD, '').trim() !== '';
+}
+
+// Ближайший видимый лист от узла в направлении direction: буква или вложение.
+// Невидимые символы, пустые обёртки и переносы строк удаление проходит
+// насквозь (на переносе браузер заодно съедает первое вложение следующей
+// строки), поэтому их пропускаем и смотрим дальше.
+function edgeLeaf(node, direction) {
+  let current = node;
+  while (current) {
+    if (current.nodeType === Node.TEXT_NODE && current.nodeValue.replaceAll(CARET_PAD, '')) {
+      return current;
+    }
+    if (current.nodeType === Node.ELEMENT_NODE && current.nodeName !== 'BR') {
+      if (current.hasAttribute('data-attachment-id')) return current;
+      const inner = edgeLeaf(direction === 'backward' ? current.lastChild : current.firstChild, direction);
+      if (inner) return inner;
+    }
+    current = direction === 'backward' ? current.previousSibling : current.nextSibling;
+  }
+  return null;
+}
+
+// Стирание клавиатурой не должно уносить вложения: Backspace у чипа удаляет его
+// целиком, а вернуть файл можно только отменой. Поэтому спрашиваем, что именно
+// удалится, и такое удаление отменяем — вложения убираются крестиком.
+function deletionHitsAttachment(body, range, direction) {
+  if (!body || !range) return false;
+  if (!range.collapsed) {
+    return Boolean(range.cloneContents().querySelector?.('[data-attachment-id]'));
+  }
+  const isAttachment = (leaf) =>
+    leaf?.nodeType === Node.ELEMENT_NODE && leaf.hasAttribute('data-attachment-id');
+  let node = range.startContainer;
+  let offset = range.startOffset;
+  while (node) {
+    let leaf;
+    if (node.nodeType === Node.TEXT_NODE) {
+      const value = node.nodeValue;
+      if (value.replaceAll(CARET_PAD, '')) {
+        const atEdge = direction === 'backward' ? offset === 0 : offset === value.length;
+        // Курсор внутри слова удаляет букву, до вложения дело не дойдёт.
+        if (!atEdge) return false;
+      }
+      leaf = edgeLeaf(direction === 'backward' ? node.previousSibling : node.nextSibling, direction);
+    } else {
+      const index = direction === 'backward' ? offset - 1 : offset;
+      leaf = edgeLeaf(node.childNodes[index], direction);
+    }
+    if (leaf) return isAttachment(leaf);
+    if (node === body) return false;
+    offset = Array.prototype.indexOf.call(node.parentNode.childNodes, node) + (direction === 'backward' ? 0 : 1);
+    node = node.parentNode;
+  }
+  return false;
+}
+
 const EMPTY_FORMATS = { bold: false, italic: false, heading: false, check: false };
 
 function sameFormats(a, b) {
@@ -566,7 +645,15 @@ function rangeLine(range, body) {
 
 // Редактор задания — страница как в заметках: крупный заголовок, мета-строка
 // дедлайна и тело прямо на фоне, без карточки и подписей-полей.
-export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSave, onClose }) {
+export default function HomeworkNoteEditor({
+  opened,
+  item,
+  origin,
+  exitRef,
+  onSave,
+  onOpenImage,
+  onClose,
+}) {
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
   const [deadlineFocused, setDeadlineFocused] = useState(false);
@@ -1278,12 +1365,38 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
     moveDrag(drag, event.clientX, event.clientY);
   };
 
+  // Фото задания в порядке чипов в теле — просмотрщик листает их стрелками.
+  const photosInBody = () => {
+    const body = bodyRef.current;
+    const store = storeRef.current;
+    if (!body) return [];
+    const photos = [];
+    for (const chip of body.querySelectorAll('[data-attachment-id]')) {
+      const record = store.get(chip.dataset.attachmentId);
+      if (!record || !isImageAttachment(record.metadata)) continue;
+      photos.push({ ...record.metadata, previewUrl: record.url || undefined });
+    }
+    return photos;
+  };
+
+  // Тап/клик по фото (без переноса) открывает его на весь экран. Пока задание не
+  // сохранено, blob живёт только в памяти — отдаём уже созданный object URL.
+  const openChipPhoto = (chip) => {
+    if (!onOpenImage || !chip) return;
+    const record = storeRef.current.get(chip.dataset.attachmentId);
+    if (!record || !isImageAttachment(record.metadata)) return;
+    const photos = photosInBody();
+    if (!photos.length) return;
+    onOpenImage({ ...record.metadata, previewUrl: record.url || undefined }, photos);
+  };
+
   const handleBodyPointerUp = (event) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     clearTimeout(drag.timer);
     if (!drag.started) {
       dragRef.current = null;
+      openChipPhoto(drag.chip);
       return;
     }
     event.preventDefault();
@@ -1310,6 +1423,27 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
     return () => body.removeEventListener('touchmove', handleTouchMove);
   }, [bodyReady]);
 
+  // React не транслирует нативный beforeinput (его onBeforeInput собирается из
+  // других событий и про удаление не сообщает), поэтому слушаем событие сами:
+  // так удаление вложения можно отменить до того, как оно произойдёт.
+  useEffect(() => {
+    if (!bodyReady) return undefined;
+    const body = bodyRef.current;
+    if (!body) return undefined;
+    const handleBeforeInput = (event) => {
+      const type = event.inputType;
+      if (!type?.startsWith('delete')) return;
+      const selection = window.getSelection();
+      if (!selection?.rangeCount) return;
+      const range = selection.getRangeAt(0);
+      if (!body.contains(range.startContainer)) return;
+      const direction = type.includes('Forward') ? 'forward' : 'backward';
+      if (deletionHitsAttachment(body, range, direction)) event.preventDefault();
+    };
+    body.addEventListener('beforeinput', handleBeforeInput);
+    return () => body.removeEventListener('beforeinput', handleBeforeInput);
+  }, [bodyReady]);
+
   useEffect(
     () => () => {
       const drag = dragRef.current;
@@ -1324,7 +1458,7 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
     [],
   );
 
-  const insertNodes = (nodes) => {
+  const insertNodes = (nodes, { blockStart = false } = {}) => {
     const body = bodyRef.current;
     if (!body) return;
     const selection = window.getSelection();
@@ -1348,6 +1482,9 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
       range = document.createRange();
       range.selectNodeContents(body);
       range.collapse(false);
+    }
+    if (blockStart && lineHasContentBefore(body, range)) {
+      nodes = [document.createElement('br'), ...nodes];
     }
     range.deleteContents();
     const fragment = document.createDocumentFragment();
@@ -1407,7 +1544,7 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
       storeRef.current.set(metadata.id, record);
       nodes.push(createAttachmentElement(record), document.createTextNode(CARET_PAD));
     }
-    insertNodes(nodes);
+    insertNodes(nodes, { blockStart: isImageAttachment({ type: files[0].type }) });
   };
 
   const handleFilesPicked = (event) => {
@@ -1440,6 +1577,7 @@ export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSa
     beginAction('body');
     refreshBody();
   };
+
 
   const handleBodyKeyDown = (event) => {
     if (event.key !== 'Enter') return;

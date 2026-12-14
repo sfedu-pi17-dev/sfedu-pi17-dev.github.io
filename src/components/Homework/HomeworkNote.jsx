@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Checkbox, Text, ActionIcon, Button } from '@mantine/core';
 import {
   IconArchive,
@@ -9,7 +9,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { attachmentsOf, noteSegments } from '@/pkg/homework.js';
-import HomeworkImage from './HomeworkImage.jsx';
+import HomeworkPhotoStrip from './HomeworkPhotoStrip.jsx';
 import HomeworkRichText from './HomeworkRichText.jsx';
 
 // Выполнение переносим в архив не мгновенно: три секунды видна полоска, и решение
@@ -39,6 +39,69 @@ function formatDeadline(value) {
   const options = { day: 'numeric', month: 'long' };
   if (year !== new Date().getFullYear()) options.year = 'numeric';
   return new Intl.DateTimeFormat('ru-RU', options).format(new Date(year, month - 1, day));
+}
+
+// Старые задания без html: тело раскладывается на текст и вложения, а идущие
+// подряд фото собираются в карусель так же, как в HomeworkRichText.
+function renderSegments(segments, onOpenImage, onDownloadAttachment) {
+  const output = [];
+  let photos = [];
+  const flushPhotos = () => {
+    if (!photos.length) return;
+    output.push(
+      <HomeworkPhotoStrip
+        key={`photos-${output.length}`}
+        attachments={photos}
+        onOpenImage={onOpenImage}
+      />,
+    );
+    photos = [];
+  };
+  segments.forEach((segment, index) => {
+    if (segment.type === 'text') {
+      if (!segment.text) return;
+      flushPhotos();
+      output.push(<span key={`text-${index}`}>{segment.text}</span>);
+      return;
+    }
+    const { attachment } = segment;
+    if (attachment.type.startsWith('image/')) {
+      photos.push(attachment);
+      return;
+    }
+    flushPhotos();
+    output.push(
+      <button
+        key={attachment.id}
+        type="button"
+        className="homeworkInlineFile"
+        title={attachment.name}
+        onClick={() => onDownloadAttachment?.(attachment)}
+      >
+        <IconPaperclip size={12} />
+        <span className="homeworkFileName">{attachment.name}</span>
+      </button>,
+    );
+  });
+  flushPhotos();
+  return output;
+}
+
+// Фото задания в том порядке, в котором они видны в теле: для новых записей —
+// по html, для старых — по порядку вложений. Просмотрщик листает этот список
+// стрелками.
+function photoAttachments(item, attachments) {
+  if (item.html) {
+    const doc = new DOMParser().parseFromString(item.html, 'text/html');
+    const byId = new Map(attachments.map((attachment) => [attachment.id, attachment]));
+    const photos = [];
+    for (const node of doc.querySelectorAll('[data-attachment-id]')) {
+      const attachment = byId.get(node.dataset.attachmentId);
+      if (attachment?.type?.startsWith('image/')) photos.push(attachment);
+    }
+    if (photos.length) return photos;
+  }
+  return attachments.filter((attachment) => attachment.type?.startsWith('image/'));
 }
 
 // Карточка задания. В свёрнутом виде заголовок крупным шрифтом и одна строка-превью
@@ -85,6 +148,11 @@ export default function HomeworkNote({
   const text = item.text || '';
   const attachments = attachmentsOf(item);
   const segments = expanded ? noteSegments(item) : [];
+  const photos = useMemo(() => photoAttachments(item, attachments), [item, attachments]);
+  const openPhoto = useCallback(
+    (attachment) => onOpenImage?.(attachment, photos),
+    [onOpenImage, photos],
+  );
 
   useEffect(
     () => () => {
@@ -258,8 +326,9 @@ export default function HomeworkNote({
   // от анимации покачивания, которая живёт в transform.
   const cardStyle = {};
   if (sortShift) cardStyle.top = sortShift;
+  // Без масштаба: увеличенная карточка при переносе к краю вылезала за экран.
   if (dragging && sortOffset) {
-    cardStyle.transform = `translate(${sortOffset.dx}px, ${sortOffset.dy}px) scale(1.02)`;
+    cardStyle.transform = `translate(${sortOffset.dx}px, ${sortOffset.dy}px)`;
   }
 
   return (
@@ -309,35 +378,13 @@ export default function HomeworkNote({
               <HomeworkRichText
                 html={item.html}
                 attachments={attachments}
-                onOpenImage={onOpenImage}
+                onOpenImage={openPhoto}
                 onDownloadAttachment={onDownloadAttachment}
               />
             </Text>
           ) : expanded && segments.length > 0 ? (
             <Text size="sm" className={bodyClass}>
-              {segments.map((segment, index) =>
-                segment.type === 'text' ? (
-                  <span key={`text-${index}`}>{segment.text}</span>
-                ) : segment.attachment.type.startsWith('image/') ? (
-                  <HomeworkImage
-                    key={segment.attachment.id}
-                    attachment={segment.attachment}
-                    onOpen={onOpenImage}
-                    inline
-                  />
-                ) : (
-                  <button
-                    key={segment.attachment.id}
-                    type="button"
-                    className="homeworkInlineFile"
-                    title={segment.attachment.name}
-                    onClick={() => onDownloadAttachment?.(segment.attachment)}
-                  >
-                    <IconPaperclip size={12} />
-                    <span className="homeworkFileName">{segment.attachment.name}</span>
-                  </button>
-                ),
-              )}
+              {renderSegments(segments, openPhoto, onDownloadAttachment)}
             </Text>
           ) : (
             text && (
