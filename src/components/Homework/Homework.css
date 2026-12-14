@@ -227,6 +227,18 @@
   outline: none;
 }
 
+/* Копия заголовка карточки во время перехода в редактор и обратно. Лежит поверх
+   модалки, чтобы проявляющийся фон страницы не гасил её вместе с собой. */
+.homeworkEditorFlyTitle {
+  position: fixed;
+  z-index: 5000;
+  overflow: hidden;
+  color: var(--mantine-color-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
 .homeworkPinnedScroll {
   flex: 1;
   min-height: 0;
@@ -523,6 +535,10 @@
   content: attr(data-placeholder);
   color: var(--mantine-color-placeholder);
   pointer-events: none;
+}
+
+.homeworkNewTaskBtn.homeworkNewTaskBtn {
+  border-radius: var(--mantine-radius-xl);
 }
 
 .homeworkEditorToolbar {

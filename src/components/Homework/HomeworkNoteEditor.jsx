@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActionIcon, Group, Modal } from '@mantine/core';
 import {
+  IconArrowBackUp,
+  IconArrowForwardUp,
   IconArrowLeft,
   IconCalendarEvent,
-  IconCheck,
   IconPaperclip,
   IconPhoto,
 } from '@tabler/icons-react';
@@ -18,6 +19,11 @@ const CARET_PAD = '\u200B';
 // начинается с удержания; на десктопе достаточно сдвинуть мышь.
 const DRAG_HOLD_MS = 320;
 const DRAG_MOVE_PX = 8;
+
+// История правок живёт только пока открыт редактор: выход из него очищает и
+// стек, и сами снимки. Соседние нажатия в одном поле склеиваются в одно действие.
+const HISTORY_LIMIT = 30;
+const HISTORY_COALESCE_MS = 700;
 
 const ICON_ATTRS =
   'xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
@@ -43,6 +49,87 @@ function formatDeadlineShort(value) {
 function revokeUrls(urls) {
   for (const url of urls) URL.revokeObjectURL(url);
   urls.clear();
+}
+
+function prefersReducedMotion() {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function findEditorContent(body) {
+  return body?.closest('.homeworkEditorScreenContent') || null;
+}
+
+function elementRect(element) {
+  if (!element) return null;
+  const rect = element.getBoundingClientRect();
+  return rect.width ? { left: rect.left, top: rect.top, width: rect.width } : null;
+}
+
+// Карточка задания в списке: по id для существующего, по тексту — для нового,
+// у которого на момент закрытия ещё нет id.
+function cardTitleElement(id, text) {
+  if (id) {
+    const card = document.querySelector(`[data-note-id="${id}"]`);
+    const element = card?.querySelector('.homeworkTitle, .homeworkText');
+    if (element) return element;
+  }
+  if (!text) return null;
+  for (const card of document.querySelectorAll('[data-note-id]')) {
+    const element = card.querySelector('.homeworkTitle, .homeworkText');
+    if (element && element.textContent.trim() === text) return element;
+  }
+  return null;
+}
+
+// Движение и растворение копии — отдельные анимации: с общим easing-кривым
+// растворение пришлось бы на быстрый начальный участок и закончилось бы раньше,
+// чем зритель успеет заметить направление. Движение быстро выходит к цели и
+// дальше почти стоит — подмена на настоящий заголовок происходит уже в одной
+// точке, поэтому в кадре не бывает двух заголовков на разных местах.
+// scale — во сколько раз копия должна вырасти/уменьшиться: в карточке заголовок
+// мельче, чем на странице редактора, и без масштаба подмена читалась бы как
+// два разных текста вместо одного.
+function animateFly(clone, dx, dy, { duration, delay = 0, hold, fadeAt, scale = 1 }) {
+  return [
+    clone.animate(
+      [
+        { transform: 'translate(0, 0) scale(1)' },
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
+      ],
+      { duration, delay, easing: 'cubic-bezier(0.2, 1, 0.3, 1)', fill: 'both' },
+    ),
+    clone.animate(
+      [
+        { opacity: 1, offset: 0 },
+        { opacity: 1, offset: hold },
+        { opacity: 0, offset: fadeAt },
+        { opacity: 0, offset: 1 },
+      ],
+      { duration, delay, easing: 'linear', fill: 'both' },
+    ),
+  ];
+}
+
+// Копия заголовка, которая летит между карточкой и страницей редактора. Живёт
+// в body поверх модалки: фон страницы проявляется отдельно и не гасит её.
+function makeFlyTitle(rect, text, style) {
+  const element = document.createElement('div');
+  element.className = 'homeworkEditorFlyTitle';
+  element.textContent = text;
+  element.style.left = `${rect.left}px`;
+  element.style.top = `${rect.top}px`;
+  element.style.width = `${rect.width}px`;
+  element.style.fontSize = `${style.fontSize}px`;
+  element.style.fontWeight = style.fontWeight;
+  element.style.lineHeight = style.lineHeight || '';
+  // Масштаб считаем от левого верхнего угла: тогда left/top цели задают место,
+  // куда приезжает угол копии, и совпадение с заголовком остаётся точным.
+  element.style.transformOrigin = '0 0';
+  document.body.appendChild(element);
+  return element;
 }
 
 function createRemoveButton(className, label) {
@@ -108,6 +195,30 @@ function fillBody(body, item, store) {
     }
     const attachment = segment.attachment;
     const record = { metadata: attachment, url: null, blob: null, isNew: false };
+    store.set(attachment.id, record);
+    body.appendChild(createAttachmentElement(record));
+    body.appendChild(document.createTextNode(CARET_PAD));
+  }
+}
+
+// Перерисовка тела из снимка истории. В отличие от fillBody не пересоздаёт
+// записи в store: у только что добавленного файла там лежит blob, и без него
+// отменённое добавление нельзя было бы ни показать, ни сохранить повторно.
+function renderBody(body, snapshot, store) {
+  body.innerHTML = '';
+  for (const segment of noteSegments(snapshot)) {
+    if (segment.type === 'text') {
+      body.appendChild(document.createTextNode(segment.text));
+      continue;
+    }
+    const attachment = segment.attachment;
+    const record = store.get(attachment.id) || {
+      metadata: attachment,
+      url: null,
+      blob: null,
+      isNew: false,
+    };
+    record.metadata = attachment;
     store.set(attachment.id, record);
     body.appendChild(createAttachmentElement(record));
     body.appendChild(document.createTextNode(CARET_PAD));
@@ -279,20 +390,17 @@ function rangeLine(range, body) {
 
 // Редактор задания — страница как в заметках: крупный заголовок, мета-строка
 // дедлайна и тело прямо на фоне, без карточки и подписей-полей.
-export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
+export default function HomeworkNoteEditor({ opened, item, origin, exitRef, onSave, onClose }) {
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
   const [deadlineFocused, setDeadlineFocused] = useState(false);
-  const [bodyHasText, setBodyHasText] = useState(false);
   const [bodyReady, setBodyReady] = useState(false);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
 
   const bodyRef = useRef(null);
-  // Mantine монтирует содержимое модалки не в тот же коммит, в котором opened
-  // становится true, поэтому заполнять тело можно только после появления ref.
-  const attachBody = useCallback((node) => {
-    bodyRef.current = node;
-    setBodyReady(Boolean(node));
-  }, []);
+  const titleInputRef = useRef(null);
+  const openedKeyRef = useRef(null);
   const photoInputRef = useRef(null);
   const fileInputRef = useRef(null);
   const savedRangeRef = useRef(null);
@@ -300,10 +408,40 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
   const storeRef = useRef(new Map());
   const urlsRef = useRef(new Set());
   const initializedRef = useRef(null);
+  // Снимки для отмены/повтора: currentRef — состояние после последней правки,
+  // undo/redo — стеки. Живут только в пределах открытого редактора.
+  const currentRef = useRef(null);
+  const undoRef = useRef([]);
+  const redoRef = useRef([]);
+  const lastActionRef = useRef({ kind: '', at: 0 });
+  // Закрытие могло запроситься дважды (стрелка и системный жест подряд):
+  // сохраняем только один раз за сеанс.
+  const savedRef = useRef(false);
+
+  // Mantine монтирует содержимое модалки не в тот же коммит, в котором opened
+  // становится true, поэтому заполнять тело можно только после появления ref.
+  // Новое тело — это и новый сеанс: история предыдущего не переживает выход.
+  const attachBody = useCallback((node) => {
+    bodyRef.current = node;
+    setBodyReady(Boolean(node));
+    if (!node) return;
+    currentRef.current = null;
+    undoRef.current = [];
+    redoRef.current = [];
+    lastActionRef.current = { kind: '', at: 0 };
+    savedRef.current = false;
+    setCanUndo(false);
+    setCanRedo(false);
+  }, []);
 
   useEffect(() => {
     if (!opened) {
       initializedRef.current = null;
+      // Память о правках не переживает выход из редактора.
+      currentRef.current = null;
+      undoRef.current = [];
+      redoRef.current = [];
+      lastActionRef.current = { kind: '', at: 0 };
       return;
     }
     if (!bodyReady) return;
@@ -320,8 +458,290 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
     setDeadlineFocused(false);
     fillBody(body, item, storeRef.current);
     loadAttachmentImages(body, storeRef.current, urlsRef.current);
-    setBodyHasText(syncBodyState(body));
+    syncBodyState(body);
+    currentRef.current = {
+      title: item?.title || '',
+      deadline: item?.deadline || '',
+      ...readBody(body, storeRef.current),
+    };
+    undoRef.current = [];
+    redoRef.current = [];
+    lastActionRef.current = { kind: '', at: 0 };
   }, [opened, item, bodyReady]);
+
+  // Правка начинается со снимка текущего состояния — именно к нему вернёт
+  // отмена. Снимок берётся до изменения: у поля ввода React ещё хранит прежнее
+  // значение, а у тела DOM читается до мутации. Непрерывный набор в одном поле
+  // не плодит по снимку на символ, а склеивается в одно действие.
+  const beginAction = (kind) => {
+    const base = currentRef.current;
+    if (!base) return;
+    const now = performance.now();
+    const last = lastActionRef.current;
+    const coalesce =
+      kind !== 'attachment' && last.kind === kind && now - last.at < HISTORY_COALESCE_MS;
+    lastActionRef.current = { kind, at: now };
+    if (coalesce) return;
+    const undo = undoRef.current;
+    undo.push({
+      ...base,
+      attachments: base.attachments.map((attachment) => ({ ...attachment })),
+    });
+    if (undo.length > HISTORY_LIMIT) undo.shift();
+    redoRef.current = [];
+    setCanUndo(true);
+    setCanRedo(false);
+  };
+
+  const restoreSnapshot = (snapshot) => {
+    const body = bodyRef.current;
+    if (!body) return;
+    setTitle(snapshot.title);
+    setDeadline(snapshot.deadline);
+    renderBody(body, snapshot, storeRef.current);
+    syncBodyState(body);
+    currentRef.current = {
+      title: snapshot.title,
+      deadline: snapshot.deadline,
+      text: snapshot.text,
+      attachments: snapshot.attachments.map((attachment) => ({ ...attachment })),
+    };
+  };
+
+  const handleUndo = () => {
+    const undo = undoRef.current;
+    if (!undo.length) return;
+    const previous = undo.pop();
+    if (currentRef.current) redoRef.current.push(currentRef.current);
+    lastActionRef.current = { kind: '', at: 0 };
+    restoreSnapshot(previous);
+    setCanUndo(undo.length > 0);
+    setCanRedo(true);
+  };
+
+  const handleRedo = () => {
+    const redo = redoRef.current;
+    if (!redo.length) return;
+    const next = redo.pop();
+    if (currentRef.current) {
+      undoRef.current.push(currentRef.current);
+      if (undoRef.current.length > HISTORY_LIMIT) undoRef.current.shift();
+    }
+    lastActionRef.current = { kind: '', at: 0 };
+    restoreSnapshot(next);
+    setCanUndo(true);
+    setCanRedo(redo.length > 0);
+  };
+
+  // Открытие: фон страницы накрывает список, копия заголовка карточки летит к
+  // заголовку редактора — в любую сторону: он может оказаться и выше, и ниже
+  // места карточки. Копия тает, не доезжая, а настоящий заголовок проявляется
+  // ей навстречу, поэтому важен сам старт движения и его направление, а не
+  // непрерывность пути.
+  useLayoutEffect(() => {
+    if (!opened) {
+      openedKeyRef.current = null;
+      return undefined;
+    }
+    const key = item?.id || 'new';
+    if (openedKeyRef.current === key) return undefined;
+    openedKeyRef.current = key;
+    if (prefersReducedMotion()) return undefined;
+
+    const content = findEditorContent(bodyRef.current);
+    const titleElement = titleInputRef.current;
+    if (!content) return undefined;
+
+    // Цель меряем до анимации заголовка: у него ещё нет transform, и top — это
+    // его финальное место на странице.
+    const titleTarget = elementRect(titleElement);
+
+    const animations = [];
+    const clones = [];
+    const animate = (element, keyframes, options) => {
+      if (!element) return;
+      animations.push(element.animate(keyframes, { fill: 'both', ...options }));
+    };
+    const rise = { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
+
+    // Фон накрывает список быстрее, чем копия начинает таять: заголовок должен
+    // исчезать уже в цвете страницы, а не на фоне ещё просвечивающих карточек.
+    animate(content, [{ opacity: 0 }, { opacity: 1 }], { duration: 70, easing: 'ease-out' });
+    animate(content.querySelector('.homeworkScreenHeader'), [{ opacity: 0 }, { opacity: 1 }], {
+      duration: 70,
+      easing: 'ease-out',
+    });
+    // Заголовок проявляется только когда копия уже почти легла на его место:
+    // иначе в кадре оказываются два разных текста одновременно.
+    animate(titleElement, [{ opacity: 0 }, { opacity: 1 }], {
+      duration: 110,
+      delay: 190,
+      easing: 'ease-out',
+    });
+    animate(
+      content.querySelector('.homeworkEditorDeadlineWrap'),
+      [
+        { opacity: 0, transform: 'translateY(14px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      { ...rise, delay: 130 },
+    );
+    // Тело проявляется без сдвига: textarea растянута до низа прокручиваемой
+    // области, и translateY на время анимации добавлял бы ей пару пикселей
+    // переполнения — на входе мигал бы скроллбар.
+    animate(bodyRef.current, [{ opacity: 0 }, { opacity: 1 }], {
+      duration: 220,
+      delay: 160,
+      easing: 'ease-out',
+    });
+    animate(
+      content.querySelector('.homeworkEditorToolbar'),
+      [
+        { opacity: 0, transform: 'translateY(24px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      { ...rise, delay: 110 },
+    );
+
+    if (origin && titleTarget) {
+      const clone = makeFlyTitle(origin, origin.text || item?.title || '', origin);
+      clones.push(clone);
+      const titleFontSize = parseFloat(getComputedStyle(titleElement).fontSize);
+      const flight = animateFly(
+        clone,
+        titleTarget.left - origin.left,
+        titleTarget.top - origin.top,
+        {
+          duration: 300,
+          hold: 0.64,
+          fadeAt: 0.94,
+          scale: titleFontSize && origin.fontSize ? titleFontSize / origin.fontSize : 1,
+        },
+      );
+      animations.push(...flight);
+      flight[1].finished.then(() => clone.remove()).catch(() => {});
+    }
+
+    return () => {
+      clones.forEach((clone) => clone.remove());
+      animations.forEach((animation) => animation.cancel());
+    };
+  }, [opened, item, origin]);
+
+  // Отдельной кнопки сохранения нет: запись уходит при любом выходе из
+  // редактора — по стрелке, Esc и системному «назад». Пустое новое задание не
+  // сохраняем, иначе в списке появлялись бы карточки без текста.
+  const saveNote = useCallback(() => {
+    if (savedRef.current) return;
+    const body = bodyRef.current;
+    if (!body) return;
+    savedRef.current = true;
+    const { text, attachments } = readBody(body, storeRef.current);
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle && !text) return;
+    const kept = new Set(attachments.map((attachment) => attachment.id));
+    const removedFileIds = attachmentsOf(item)
+      .map((attachment) => attachment.id)
+      .filter((id) => !kept.has(id));
+    const newFiles = attachments
+      .map((attachment) => {
+        const record = storeRef.current.get(attachment.id);
+        return record?.isNew && record.blob ? { ...attachment, blob: record.blob } : null;
+      })
+      .filter(Boolean);
+    onSave({ title: trimmedTitle, text, deadline, attachments }, newFiles, removedFileIds);
+  }, [deadline, item, onSave, title]);
+
+  // Закрытие: страница гаснет, затем оставшийся от неё заголовок летит к карточке
+  // в любую сторону и тает уже на её месте, где проявляется настоящий заголовок
+  // карточки. useBackScreen ждёт этот promise, поэтому слой не пропадёт раньше
+  // времени (работает и при системном «назад»).
+  const playClose = useCallback(() => {
+    // Любой выход — это сохранение: отдельной галочки в шапке больше нет.
+    saveNote();
+    if (prefersReducedMotion()) return undefined;
+    const content = findEditorContent(bodyRef.current);
+    const titleElement = titleInputRef.current;
+    if (!content) return undefined;
+
+    const animations = [];
+    const clones = [];
+    const animate = (element, keyframes, options) => {
+      if (!element) return;
+      animations.push(element.animate(keyframes, { fill: 'both', ...options }));
+    };
+
+    const titleRect = titleElement?.getBoundingClientRect();
+    const text = titleElement?.value.trim() || origin?.text || '';
+    const cardTitle = cardTitleElement(item?.id, text);
+    const target = elementRect(cardTitle) || origin;
+    let cardTitleAnimation = null;
+    if (titleElement) titleElement.style.visibility = 'hidden';
+    if (titleRect && text) {
+      const titleStyle = getComputedStyle(titleElement);
+      const clone = makeFlyTitle(titleRect, text, {
+        fontSize: parseFloat(titleStyle.fontSize) || 24,
+        fontWeight: titleStyle.fontWeight || '700',
+        lineHeight: titleStyle.lineHeight,
+      });
+      clones.push(clone);
+      const dx = target ? target.left - titleRect.left : 0;
+      const dy = target ? target.top - titleRect.top : 60;
+      const cardFontSize = cardTitle ? parseFloat(getComputedStyle(cardTitle).fontSize) : 0;
+      const titleFontSize = parseFloat(titleStyle.fontSize) || 24;
+      animations.push(
+        ...animateFly(clone, dx, dy, {
+          duration: 280,
+          delay: 140,
+          hold: 0.62,
+          fadeAt: 0.95,
+          scale: cardFontSize ? cardFontSize / titleFontSize : 1,
+        }),
+      );
+    }
+    if (cardTitle) {
+      cardTitleAnimation = cardTitle.animate(
+        [
+          { opacity: 0, offset: 0 },
+          { opacity: 0, offset: 0.62 },
+          { opacity: 1, offset: 0.95 },
+          { opacity: 1, offset: 1 },
+        ],
+        { duration: 280, delay: 140, easing: 'ease-out', fill: 'both' },
+      );
+    }
+
+    // Страница гаснет первой, и только когда от неё остался один заголовок,
+    // копия летит к карточке. Мягкая кривая при короткой длительности: контент
+    // не пропадает рывком, но и не задерживает полёт.
+    animate(content, [{ opacity: 1 }, { opacity: 0 }], {
+      duration: 180,
+      easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+    });
+
+    return Promise.all(
+      animations.map((animation) => animation.finished.catch(() => {})),
+    ).then(() => {
+      if (titleElement) titleElement.style.visibility = '';
+      clones.forEach((clone) => clone.remove());
+      cardTitleAnimation?.cancel();
+    });
+  }, [item, origin, saveNote]);
+
+  useEffect(() => {
+    if (!exitRef) return undefined;
+    exitRef.current = playClose;
+    return () => {
+      if (exitRef.current === playClose) exitRef.current = null;
+    };
+  }, [exitRef, playClose]);
+
+  useEffect(
+    () => () => {
+      document.querySelectorAll('.homeworkEditorFlyTitle').forEach((node) => node.remove());
+    },
+    [],
+  );
 
   // Позиция курсора запоминается на каждое изменение выделения: нажатие на
   // кнопку «Фото»/«Файл» уводит фокус из тела, но вставка должна попасть туда,
@@ -347,7 +767,15 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
     [],
   );
 
-  const refreshBody = () => setBodyHasText(syncBodyState(bodyRef.current));
+  // После любой правки тела обновляем и видимость плейсхолдера, и снимок
+  // текущего состояния — следующий beginAction возьмёт уже его.
+  const refreshBody = () => {
+    const body = bodyRef.current;
+    if (!body) return;
+    syncBodyState(body);
+    const { text, attachments } = readBody(body, storeRef.current);
+    currentRef.current = { title, deadline, text, attachments };
+  };
 
   const stopDrag = () => {
     const drag = dragRef.current;
@@ -428,6 +856,7 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
     const range = drag.range;
     stopDrag();
     if (!body || !chip || !range) return;
+    beginAction('attachment');
     range.deleteContents();
     range.insertNode(chip);
     body.focus({ preventScroll: true });
@@ -609,6 +1038,8 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
   };
 
   const insertFiles = (files) => {
+    if (!files.length) return;
+    beginAction('attachment');
     const nodes = [];
     for (const file of files) {
       const metadata = {
@@ -640,11 +1071,29 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
     input.click();
   };
 
-  const handleBodyInput = () => refreshBody();
+  const handleTitleChange = (event) => {
+    const value = event.currentTarget.value;
+    beginAction('title');
+    setTitle(value);
+    if (currentRef.current) currentRef.current = { ...currentRef.current, title: value };
+  };
+
+  const handleDeadlineChange = (event) => {
+    const value = event.currentTarget.value;
+    beginAction('deadline');
+    setDeadline(value);
+    if (currentRef.current) currentRef.current = { ...currentRef.current, deadline: value };
+  };
+
+  const handleBodyInput = () => {
+    beginAction('body');
+    refreshBody();
+  };
 
   const handleBodyKeyDown = (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
+    beginAction('body');
     // Невидимый символ после <br> — точка опоры для курсора на новой строке.
     insertNodes([document.createElement('br'), document.createTextNode(CARET_PAD)]);
   };
@@ -652,7 +1101,10 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
   const handleBodyPaste = (event) => {
     event.preventDefault();
     const pasted = event.clipboardData?.getData('text/plain') || '';
-    if (pasted) insertText(pasted);
+    if (pasted) {
+      beginAction('body');
+      insertText(pasted);
+    }
   };
 
   // Долгое нажатие на фото на телефоне иначе открыло бы системное меню
@@ -668,31 +1120,12 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
     event.stopPropagation();
     const chip = removeButton.closest('[data-attachment-id]');
     if (!chip) return;
-    storeRef.current.delete(chip.dataset.attachmentId);
+    beginAction('attachment');
+    // Запись в store не трогаем: по ней отмена вернёт вложение, а у нового
+    // файла там же лежит blob — без него повторное добавление не сохранить.
     chip.remove();
     refreshBody();
   };
-
-  const handleSave = () => {
-    const body = bodyRef.current;
-    if (!body) return;
-    const { text, attachments } = readBody(body, storeRef.current);
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle && !text) return;
-    const kept = new Set(attachments.map((attachment) => attachment.id));
-    const removedFileIds = attachmentsOf(item)
-      .map((attachment) => attachment.id)
-      .filter((id) => !kept.has(id));
-    const newFiles = attachments
-      .map((attachment) => {
-        const record = storeRef.current.get(attachment.id);
-        return record?.isNew && record.blob ? { ...attachment, blob: record.blob } : null;
-      })
-      .filter(Boolean);
-    onSave({ title: trimmedTitle, text, deadline, attachments }, newFiles, removedFileIds);
-  };
-
-  const canSave = bodyHasText || Boolean(title.trim());
 
   return (
     <Modal
@@ -700,9 +1133,10 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
       onClose={onClose}
       fullScreen
       withCloseButton={false}
-      // Отдельная страница с нативной навигацией: тот же въезд справа, что у
-      // экрана ДЗ и архива.
-      transitionProps={{ transition: 'slide-left', duration: 250 }}
+      // Переход рисуем сами (Web Animations API): встроенный slide-left не знает
+      // про место карточки и не даёт растворить заголовок в фоне.
+      transitionProps={{ duration: 0 }}
+      overlayProps={{ backgroundOpacity: 0 }}
       title={
         <Group justify="space-between" wrap="nowrap" w="100%">
           <ActionIcon
@@ -714,18 +1148,28 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
           >
             <IconArrowLeft size={22} />
           </ActionIcon>
-          {/* Сохранение — галочкой в шапке, как в заметках: большой кнопке внизу
-              не хватает места, когда открыта клавиатура. */}
-          <ActionIcon
-            variant="subtle"
-            color="blue"
-            size={36}
-            onClick={handleSave}
-            disabled={!canSave}
-            aria-label="Сохранить"
-          >
-            <IconCheck size={24} />
-          </ActionIcon>
+          <Group gap={2} wrap="nowrap">
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size={36}
+              onClick={handleUndo}
+              disabled={!canUndo}
+              aria-label="Отменить"
+            >
+              <IconArrowBackUp size={22} />
+            </ActionIcon>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size={36}
+              onClick={handleRedo}
+              disabled={!canRedo}
+              aria-label="Повторить"
+            >
+              <IconArrowForwardUp size={22} />
+            </ActionIcon>
+          </Group>
         </Group>
       }
       classNames={{
@@ -742,10 +1186,11 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
         <div className="homeworkPinnedScroll">
           <div className="homeworkEditor">
             <input
+              ref={titleInputRef}
               className="homeworkEditorTitle"
               placeholder="Заголовок"
               value={title}
-              onChange={(event) => setTitle(event.currentTarget.value)}
+              onChange={handleTitleChange}
               aria-label="Заголовок"
             />
             <div
@@ -771,7 +1216,7 @@ export default function HomeworkNoteEditor({ opened, item, onSave, onClose }) {
                 type="date"
                 className="homeworkEditorDateInput"
                 value={deadline}
-                onChange={(event) => setDeadline(event.currentTarget.value)}
+                onChange={handleDeadlineChange}
                 onFocus={() => setDeadlineFocused(true)}
                 onBlur={() => setDeadlineFocused(false)}
                 aria-label="Дедлайн"

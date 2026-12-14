@@ -7,6 +7,7 @@ import { useBackScreen } from '@/hooks/useBackScreen.js';
 import HomeworkNote from './HomeworkNote.jsx';
 import HomeworkNoteEditor from './HomeworkNoteEditor.jsx';
 import HomeworkImageViewer from './HomeworkImageViewer.jsx';
+import HomeworkConfirmDialog from './HomeworkConfirmDialog.jsx';
 import ArchiveRetentionMenu from './ArchiveRetentionMenu.jsx';
 import './Homework.css';
 
@@ -47,10 +48,17 @@ export default function HomeworkScreen({
   const [editorOpen, openEditor, closeEditor] = useBackScreen();
   const [archiveOpen, openArchive, closeArchive] = useBackScreen();
   const [viewedImage, openImage, closeImage] = useBackScreen();
+  // Заголовок карточки, из которого «вырастает» редактор: анимация открытия
+  // начинается с его места в списке.
+  const [editorOrigin, setEditorOrigin] = useState(null);
+  const editorExitRef = useRef(null);
   // Режим выделения архива: включается долгим нажатием, пока открыт, тап по
   // карточке переключает её выбор, а действия на карточках скрыты.
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
+  // Запрос на удаление живёт отдельным слоем: системный «назад» и Esc закрывают
+  // именно подтверждение, а не экран заданий.
+  const [deleteRequest, openDeleteConfirm, closeDeleteConfirm] = useBackScreen();
 
   // Режим сортировки: долгое нажатие на карточке включает его, карточка едет за
   // пальцем, соседние разъезжаются, отпускание фиксирует порядок. sortRef нужен
@@ -93,27 +101,53 @@ export default function HomeworkScreen({
     };
   }, []);
 
+  // Редактор закрывается с анимацией: useBackScreen сначала даёт ему доиграть
+  // возврат заголовка к карточке, и только потом снимает слой.
+  const openEditorLayer = () => {
+    openEditor(true, () => editorExitRef.current?.());
+  };
+
   const openNewNote = () => {
     setEditingId(null);
-    openEditor(true);
+    setEditorOrigin(null);
+    openEditorLayer();
   };
 
   const startEdit = (id) => {
+    const card = document.querySelector(`[data-note-id="${id}"]`);
+    const titleEl = card?.querySelector('.homeworkTitle, .homeworkText');
+    const rect = titleEl?.getBoundingClientRect();
+    const style = titleEl ? getComputedStyle(titleEl) : null;
+    setEditorOrigin(
+      rect?.width && style
+        ? {
+            left: rect.left,
+            top: rect.top,
+            width: rect.width,
+            fontSize: parseFloat(style.fontSize) || 17,
+            fontWeight: style.fontWeight || '700',
+            lineHeight: style.lineHeight,
+            text: titleEl.textContent.trim(),
+          }
+        : null,
+    );
     setEditingId(id);
-    openEditor(true);
+    openEditorLayer();
   };
 
   const closeNoteEditor = () => {
-    setEditingId(null);
     closeEditor();
   };
 
+  // Редактор сохраняет сам при выходе и не закрывает себя: слой снимает
+  // useBackScreen после анимации возврата заголовка к карточке.
   const saveNote = (note, files, removedFileIds) => {
     if (editingId) onUpdate(editingId, note, files, removedFileIds);
     else onAdd(note, files);
-    setEditingId(null);
-    closeEditor();
   };
+  // editingId не сбрасываем при закрытии: пока играет анимация возврата,
+  // редактор должен оставаться заполненным. Следующее открытие всё равно
+  // выставит его заново (задание или null для нового).
 
   const startSort = (id, pointer) => {
     if (sortRef.current) return;
@@ -181,10 +215,22 @@ export default function HomeworkScreen({
     setSelectedIds([]);
   };
 
-  const deleteSelected = () => {
+  const requestRemove = (id) => openDeleteConfirm({ ids: [id] });
+
+  const requestRemoveSelected = () => {
     if (!selectedIds.length) return;
-    onRemoveMany(selectedIds);
-    exitSelection();
+    openDeleteConfirm({ ids: selectedIds });
+  };
+
+  // Спрашиваем до удаления: корзина стоит рядом с чекбоксом, и промах пальцем
+  // не должен стирать задание без возможности вернуть его.
+  const confirmRemove = () => {
+    const ids = deleteRequest?.ids;
+    closeDeleteConfirm();
+    if (!ids?.length) return;
+    if (ids.length === 1) onRemove(ids[0]);
+    else onRemoveMany(ids);
+    if (selectionMode) exitSelection();
   };
 
   // Возврат пачкой: операции применяются к последнему состоянию (mapRef в
@@ -312,7 +358,7 @@ export default function HomeworkScreen({
                         onSortMove={(x, y) => moveSort(item.id, x, y)}
                         onSortEnd={(pointer) => endSort(item.id, pointer)}
                         onArchive={onArchive}
-                        onRemove={onRemove}
+                        onRemove={requestRemove}
                         onEdit={startEdit}
                         onOpenImage={openImage}
                         onDownloadAttachment={downloadAttachment}
@@ -328,7 +374,7 @@ export default function HomeworkScreen({
               <Button
                 variant="default"
                 fullWidth
-                radius="lg"
+                className="homeworkNewTaskBtn"
                 leftSection={<IconPlus size={16} />}
                 onClick={openNewNote}
               >
@@ -338,6 +384,8 @@ export default function HomeworkScreen({
             <HomeworkNoteEditor
               opened={Boolean(editorOpen)}
               item={editingItem}
+              origin={editorOrigin}
+              exitRef={editorExitRef}
               onSave={saveNote}
               onClose={closeNoteEditor}
             />
@@ -415,7 +463,7 @@ export default function HomeworkScreen({
                     selected={selectedIds.includes(item.id)}
                     onLongPress={startSelection}
                     onSelectToggle={toggleSelection}
-                    onRemove={onRemove}
+                    onRemove={requestRemove}
                     onOpenImage={openImage}
                     onDownloadAttachment={downloadAttachment}
                   />
@@ -441,7 +489,7 @@ export default function HomeworkScreen({
                   variant="default"
                   c="red"
                   disabled={!selectedIds.length}
-                  onClick={deleteSelected}
+                  onClick={requestRemoveSelected}
                 >
                   Удалить
                 </Button>
@@ -452,6 +500,12 @@ export default function HomeworkScreen({
       </Modal>
 
       <HomeworkImageViewer attachment={viewedImage} onClose={closeImage} />
+
+      <HomeworkConfirmDialog
+        request={deleteRequest}
+        onConfirm={confirmRemove}
+        onCancel={closeDeleteConfirm}
+      />
     </>
   );
 }

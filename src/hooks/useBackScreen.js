@@ -5,29 +5,53 @@ import { pushBackHandler } from '@/pkg/backNavigation.js';
 // открытии добавляет запись в историю, поэтому системный жест «назад» и стрелка
 // в интерфейсе ведут к одному результату — возврату на предыдущий слой.
 // Значение — что открыто; null — слоя нет.
+// Закрытие можно сделать анимированным: open(value, onExit) получает функцию,
+// которая возвращает promise; слой снимается только после её завершения — так
+// анимация закрытия успевает доиграть (и при системном «назад» тоже).
 export function useBackScreen() {
   const [value, setValue] = useState(null);
   const backRef = useRef(null);
+  const exitRef = useRef(null);
+  const closingRef = useRef(false);
 
-  const open = useCallback((next) => {
-    if (next == null) return;
-    setValue(next);
-    // Запись могла остаться от предыдущего открытия, пока браузер не обработал
-    // возврат: второй pushState добавил бы лишний шаг в истории.
-    if (backRef.current) return;
-    backRef.current = pushBackHandler(() => {
-      backRef.current = null;
-      setValue(null);
-    });
+  const finish = useCallback(() => {
+    if (closingRef.current) return;
+    const exit = exitRef.current;
+    exitRef.current = null;
+    if (typeof exit === 'function') {
+      closingRef.current = true;
+      Promise.resolve(exit()).finally(() => {
+        closingRef.current = false;
+        setValue(null);
+      });
+      return;
+    }
+    setValue(null);
   }, []);
+
+  const open = useCallback(
+    (next, onExit) => {
+      if (next == null) return;
+      exitRef.current = typeof onExit === 'function' ? onExit : null;
+      setValue(next);
+      // Запись могла остаться от предыдущего открытия, пока браузер не обработал
+      // возврат: второй pushState добавил бы лишний шаг в истории.
+      if (backRef.current) return;
+      backRef.current = pushBackHandler(() => {
+        backRef.current = null;
+        finish();
+      });
+    },
+    [finish],
+  );
 
   const close = useCallback(() => {
     if (backRef.current) {
       backRef.current();
       return;
     }
-    setValue(null);
-  }, []);
+    finish();
+  }, [finish]);
 
   return [value, open, close];
 }
