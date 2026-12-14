@@ -1,18 +1,23 @@
 import { Group, Checkbox, Text, ActionIcon } from '@mantine/core';
 import { IconPaperclip, IconTrash, IconX } from '@tabler/icons-react';
 import { attachmentsOf, formatFileSize } from '@/pkg/homework.js';
+import HomeworkImage from './HomeworkImage.jsx';
 
 // Строка todo-списка в модалке. Порядок не сортируем — отмеченные пункты не прыгают.
-// Файлы задания показываем под текстом: клик по чипу скачивает, крестик удаляет вложение.
+// Фото показываем превью во всю ширину задания, остальные файлы — чипами:
+// клик по чипу скачивает, крестик удаляет вложение.
 export default function HomeworkItem({
   item,
   onToggle,
   onRemove,
   onAttach,
+  onOpenImage,
   onDownloadAttachment,
   onRemoveAttachment,
 }) {
   const attachments = attachmentsOf(item);
+  const images = attachments.filter((attachment) => attachment.type.startsWith('image/'));
+  const files = attachments.filter((attachment) => !attachment.type.startsWith('image/'));
   return (
     <div className="homeworkItem">
       <Group wrap="nowrap" align="flex-start" gap="sm">
@@ -51,9 +56,26 @@ export default function HomeworkItem({
           <IconTrash size={16} />
         </ActionIcon>
       </Group>
-      {attachments.length > 0 && (
+      {images.length > 0 && (
+        <div className="homeworkImages">
+          {images.map((image) => (
+            <span key={image.id} className="homeworkImageWrap">
+              <HomeworkImage attachment={image} onOpen={onOpenImage} />
+              <button
+                type="button"
+                className="homeworkImageRemove"
+                aria-label="Удалить фото"
+                onClick={() => onRemoveAttachment(image.id)}
+              >
+                <IconX size={14} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {files.length > 0 && (
         <div className="homeworkFiles">
-          {attachments.map((attachment) => (
+          {files.map((attachment) => (
             <span key={attachment.id} className="homeworkFile">
               <button
                 type="button"

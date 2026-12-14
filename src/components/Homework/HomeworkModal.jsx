@@ -4,6 +4,7 @@ import { IconPlus, IconPaperclip, IconX } from '@tabler/icons-react';
 import { loadHomeworkFile } from '@/pkg/storage.js';
 import { formatFileSize } from '@/pkg/homework.js';
 import HomeworkItem from './HomeworkItem.jsx';
+import HomeworkImageViewer from './HomeworkImageViewer.jsx';
 import './Homework.css';
 
 const EMPTY_FILES = [];
@@ -27,6 +28,8 @@ export default function HomeworkModal({
   // Куда добавить выбранные файлы: null — к новому заданию, иначе id задания.
   // Значение нужно только в обработчике выбора, поэтому держим его в ref.
   const attachTargetRef = useRef(null);
+  // Фото, открытое на весь экран; null — просмотр закрыт.
+  const [viewedImage, setViewedImage] = useState(null);
 
   const draftMatches = draft.discipline === discipline;
   const text = draftMatches ? draft.text : '';
@@ -174,6 +177,7 @@ export default function HomeworkModal({
                     onToggle={onToggle}
                     onRemove={onRemove}
                     onAttach={openFilePicker}
+                    onOpenImage={setViewedImage}
                     onDownloadAttachment={downloadAttachment}
                     onRemoveAttachment={(attachmentId) => onRemoveAttachment(item.id, attachmentId)}
                   />
@@ -185,6 +189,7 @@ export default function HomeworkModal({
               Пока заданий нет
             </Text>
           )}
+          <HomeworkImageViewer attachment={viewedImage} onClose={() => setViewedImage(null)} />
         </>
       )}
     </Modal>
