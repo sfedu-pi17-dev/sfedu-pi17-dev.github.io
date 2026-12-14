@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, Text, ActionIcon, Button, Group, Title } from '@mantine/core';
 import { IconArchive, IconArrowLeft, IconPlus } from '@tabler/icons-react';
 import { loadHomeworkFile } from '@/pkg/storage.js';
@@ -11,6 +11,18 @@ import './Homework.css';
 
 const EMPTY_FILES = [];
 const EMPTY_DRAFT = { title: '', text: '', deadline: '', files: EMPTY_FILES };
+
+// Индекс вставки — число чужих карточек, чья видимая середина выше пальца;
+// так он сразу совпадает с позицией в массиве активных заданий (0..n-1).
+function findSortTarget(list, id, y) {
+  let targetIndex = 0;
+  for (const element of list.querySelectorAll('[data-note-id]')) {
+    if (element.dataset.noteId === id) continue;
+    const rect = element.getBoundingClientRect();
+    if (y > rect.top + rect.height / 2) targetIndex += 1;
+  }
+  return targetIndex;
+}
 
 // Один экран на всё приложение: открыт, пока выбрана дисциплина.
 // Автофокус не ставим — на мобилке это каждый раз вытягивает клавиатуру.
@@ -56,6 +68,35 @@ export default function HomeworkScreen({
     sortRef.current = next;
     setSort(next);
   };
+
+  // Колбэк перестановки пересоздаётся на каждом рендере и замыкает текущую
+  // дисциплину, поэтому обработчику на window нужен именно последний.
+  const onReorderRef = useRef(onReorder);
+  useEffect(() => {
+    onReorderRef.current = onReorder;
+  }, [onReorder]);
+
+  // Страховка на случай, если pointerup не дойдёт до карточки: сортировка всё
+  // равно должна завершиться и зафиксировать порядок, а не «залипнуть».
+  useEffect(() => {
+    const finish = (event) => {
+      const current = sortRef.current;
+      if (!current) return;
+      let targetIndex = current.targetIndex;
+      const list = listRef.current;
+      if (event.type !== 'pointercancel' && Number.isFinite(event.clientY) && list) {
+        targetIndex = findSortTarget(list, current.id, event.clientY);
+      }
+      applySort(null);
+      if (targetIndex !== current.fromIndex) onReorderRef.current(current.id, targetIndex);
+    };
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+    return () => {
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+    };
+  }, []);
 
   const openNewNote = () => {
     setDraft(EMPTY_DRAFT);
@@ -117,25 +158,27 @@ export default function HomeworkScreen({
     const current = sortRef.current;
     const list = listRef.current;
     if (!current || current.id !== id || !list) return;
-    // Индекс вставки — число чужих карточек, чья видимая середина выше пальца;
-    // так он сразу совпадает с позицией в массиве активных заданий (0..n-1).
-    let targetIndex = 0;
-    for (const element of list.querySelectorAll('[data-note-id]')) {
-      if (element.dataset.noteId === id) continue;
-      const rect = element.getBoundingClientRect();
-      if (y > rect.top + rect.height / 2) targetIndex += 1;
-    }
+    const targetIndex = findSortTarget(list, id, y);
     const dx = x - current.pressX;
     const dy = y - current.pressY;
     if (targetIndex === current.targetIndex && dx === current.dx && dy === current.dy) return;
     applySort({ ...current, targetIndex, dx, dy });
   };
 
-  const endSort = (id) => {
+  const endSort = (id, pointer) => {
     const current = sortRef.current;
     if (!current || (id && current.id !== id)) return;
+    // Последний pointermove может не дойти до обработчика: браузер вправе
+    // схлопнуть его и отдать финальную координату только в pointerup. Считаем
+    // позицию ещё раз по точке отпускания, иначе быстрый жест ничего не меняет.
+    const list = listRef.current;
+    const releasedTarget =
+      list && Number.isFinite(pointer?.y)
+        ? findSortTarget(list, current.id, pointer.y)
+        : null;
+    const targetIndex = releasedTarget ?? current.targetIndex;
     applySort(null);
-    if (current.targetIndex !== current.fromIndex) onReorder(current.id, current.targetIndex);
+    if (targetIndex !== current.fromIndex) onReorder(current.id, targetIndex);
   };
 
   const startSelection = (id) => {
@@ -273,7 +316,7 @@ export default function HomeworkScreen({
                     dueOnNextPair={Boolean(item.deadline && item.deadline === nextPairKey)}
                     onSortStart={(pointer) => startSort(item.id, pointer)}
                     onSortMove={(x, y) => moveSort(item.id, x, y)}
-                    onSortEnd={() => endSort(item.id)}
+                    onSortEnd={(pointer) => endSort(item.id, pointer)}
                     onArchive={onArchive}
                     onRemove={onRemove}
                     onAttach={openFilePicker}
@@ -323,54 +366,59 @@ export default function HomeworkScreen({
           </Group>
         }
         classNames={{
-          content: 'homeworkScreenContent',
+          content: 'homeworkScreenContent homeworkArchiveContent',
           header: 'homeworkScreenHeader',
-          body: 'homeworkScreenBody',
+          body: 'homeworkScreenBody homeworkArchiveBody',
         }}
       >
-        {selectionMode && (
-          <div className="homeworkSelectionActions">
-            <Button
-              color="red"
-              fullWidth
-              disabled={!selectedIds.length}
-              onClick={deleteSelected}
-            >
-              Удалить выделенные{selectedIds.length ? ` · ${selectedIds.length}` : ''}
-            </Button>
-            <Group grow gap="xs">
-              <Button variant="light" color="red" onClick={deleteAllArchived}>
-                Удалить все
-              </Button>
-              <Button variant="subtle" color="gray" onClick={exitSelection}>
-                Отмена
-              </Button>
-            </Group>
+        <div className="homeworkArchiveLayout">
+          <div className="homeworkArchiveScroll">
+            {archivedItems.length ? (
+              <div className="homeworkList">
+                {archivedItems.map((item) => (
+                  <HomeworkNote
+                    key={item.id}
+                    item={item}
+                    archived
+                    selectionMode={selectionMode}
+                    selected={selectedIds.includes(item.id)}
+                    onLongPress={startSelection}
+                    onSelectToggle={toggleSelection}
+                    onRestore={onRestore}
+                    onRemove={onRemove}
+                    onOpenImage={openImage}
+                    onDownloadAttachment={downloadAttachment}
+                  />
+                ))}
+              </div>
+            ) : (
+              <Text size="sm" c="dimmed" ta="center" py="md">
+                В архиве пока пусто
+              </Text>
+            )}
           </div>
-        )}
-        {archivedItems.length ? (
-          <div className="homeworkList">
-            {archivedItems.map((item) => (
-              <HomeworkNote
-                key={item.id}
-                item={item}
-                archived
-                selectionMode={selectionMode}
-                selected={selectedIds.includes(item.id)}
-                onLongPress={startSelection}
-                onSelectToggle={toggleSelection}
-                onRestore={onRestore}
-                onRemove={onRemove}
-                onOpenImage={openImage}
-                onDownloadAttachment={downloadAttachment}
-              />
-            ))}
-          </div>
-        ) : (
-          <Text size="sm" c="dimmed" ta="center" py="md">
-            В архиве пока пусто
-          </Text>
-        )}
+          {selectionMode && (
+            <div className="homeworkSelectionActions">
+              <Button
+                variant="default"
+                c="red"
+                fullWidth
+                disabled={!selectedIds.length}
+                onClick={deleteSelected}
+              >
+                Удалить выделенные{selectedIds.length ? ` · ${selectedIds.length}` : ''}
+              </Button>
+              <Group grow gap="sm">
+                <Button variant="default" c="red" onClick={deleteAllArchived}>
+                  Удалить все
+                </Button>
+                <Button variant="default" onClick={exitSelection}>
+                  Отмена
+                </Button>
+              </Group>
+            </div>
+          )}
+        </div>
       </Modal>
 
       <HomeworkImageViewer attachment={viewedImage} onClose={closeImage} />

@@ -219,7 +219,11 @@ export default function HomeworkNote({
       return;
     }
     skipNextClick();
-    onSortEnd?.();
+    // У pointercancel координаты могут быть нулевыми — тогда доверяем
+    // последней позиции из pointermove, а не пересчитываем по точке (0, 0).
+    onSortEnd?.(
+      event.type === 'pointercancel' ? null : { x: event.clientX, y: event.clientY },
+    );
   };
 
   const handleCardClick = () => {
@@ -329,11 +333,12 @@ export default function HomeworkNote({
             </ActionIcon>
           </>
         )}
-        {/* Удаление из архива — сразу, без полоски ожидания и без подтверждения */}
+        {/* Удаление из архива — сразу, без полоски ожидания и без подтверждения.
+            Иконка нейтральная: корзина и так однозначна, красный тут перегружал. */}
         {archived && !selectionMode && (
           <ActionIcon
             variant="subtle"
-            color="red"
+            color="gray"
             size="sm"
             onClick={() => onRemove?.(item.id)}
             aria-label="Удалить задание"

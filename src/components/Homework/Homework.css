@@ -191,12 +191,44 @@
   background-color: var(--mantine-color-blue-light);
 }
 
-/* Кнопки «Удалить выделенные», «Удалить все», «Отмена» над списком архива */
+/* Экран архива: контент модалки не скроллит целиком (иначе панель действий
+   уезжает за нижний край), а делит высоту между шапкой, списком и панелью
+   действий внизу. Так включение выделения не сдвигает карточки. */
+.homeworkArchiveContent.homeworkArchiveContent {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.homeworkArchiveBody.homeworkArchiveBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.homeworkArchiveLayout {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  min-height: 0;
+}
+
+.homeworkArchiveScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Кнопки «Удалить выделенные», «Удалить все», «Отмена» внизу экрана архива.
+   Промежутки такие же, как между карточками и между кнопками и списком. */
 .homeworkSelectionActions {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
-  margin-bottom: var(--mantine-spacing-sm);
+  gap: var(--mantine-spacing-sm);
 }
 
 .homeworkArchivedDate {

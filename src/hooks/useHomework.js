@@ -64,6 +64,11 @@ function removedAttachmentIds(prev, next) {
 // операции возвращают тот же map, и мы не пишем зря.
 export function useHomework() {
   const [map, setMap] = useState(() => ({}));
+  // Источник истины для операций: у отложенных действий (архивация с трёхсекундной
+  // полоской) замыкание может быть из старого рендера, и два таких действия,
+  // посчитанные от одного map, затёрли бы результат друг друга. Ref всегда
+  // содержит последнее состояние, даже если рендер ещё не произошёл.
+  const mapRef = useRef(map);
   const [retention, setRetentionState] = useState(loadArchiveRetention);
   // Срок нужен и асинхронной загрузке (она может завершиться уже после смены
   // настройки), поэтому храним его в ref и обновляем эффектом, а не в рендере.
@@ -77,6 +82,7 @@ export function useHomework() {
     loadHomework().then((loadedMap) => {
       if (cancelled) return;
       const pruned = pruneArchive(loadedMap, retentionRef.current);
+      mapRef.current = pruned;
       setMap(pruned);
       if (pruned !== loadedMap) {
         void persistHomework(pruned, [], removedAttachmentIds(loadedMap, pruned));
@@ -88,7 +94,8 @@ export function useHomework() {
   }, []);
 
   const commit = (next, files = [], removedFileIds = []) => {
-    if (next === map) return;
+    if (next === mapRef.current) return;
+    mapRef.current = next;
     setMap(next);
     void persistHomework(next, files, removedFileIds);
   };
@@ -99,10 +106,12 @@ export function useHomework() {
     if (!isArchiveRetention(value) || value === retention) return;
     saveArchiveRetention(value);
     setRetentionState(value);
-    const pruned = pruneArchive(map, value);
-    if (pruned !== map) {
+    const current = mapRef.current;
+    const pruned = pruneArchive(current, value);
+    if (pruned !== current) {
+      mapRef.current = pruned;
       setMap(pruned);
-      void persistHomework(pruned, [], removedAttachmentIds(map, pruned));
+      void persistHomework(pruned, [], removedAttachmentIds(current, pruned));
     }
   };
 
@@ -114,38 +123,41 @@ export function useHomework() {
     unfinishedFor: (discipline) => unfinishedCount(itemsOf(map, discipline)),
     add: (discipline, title, text, files = [], deadline = '') => {
       const attachments = makeAttachments(files);
-      const next = addItem(map, discipline, { title, text, deadline }, makeId(), attachments);
+      const next = addItem(mapRef.current, discipline, { title, text, deadline }, makeId(), attachments);
       commit(next, makeFileRecords(files, attachments));
     },
-    reorder: (discipline, id, toIndex) => commit(moveItem(map, discipline, id, toIndex)),
+    reorder: (discipline, id, toIndex) => commit(moveItem(mapRef.current, discipline, id, toIndex)),
     attach: (discipline, itemId, files = []) => {
       const attachments = makeAttachments(files);
-      const next = attachFiles(map, discipline, itemId, attachments);
+      const next = attachFiles(mapRef.current, discipline, itemId, attachments);
       commit(next, makeFileRecords(files, attachments));
     },
     removeAttachment: (discipline, itemId, attachmentId) => {
-      commit(removeAttachmentFromMap(map, discipline, itemId, attachmentId), [], [attachmentId]);
+      commit(removeAttachmentFromMap(mapRef.current, discipline, itemId, attachmentId), [], [attachmentId]);
     },
     archive: (discipline, id) => {
-      const archived = archiveItem(map, discipline, id);
-      const next = pruneArchive(archived, retention);
-      commit(next, [], removedAttachmentIds(map, next));
+      const current = mapRef.current;
+      const archived = archiveItem(current, discipline, id);
+      const next = pruneArchive(archived, retentionRef.current);
+      commit(next, [], removedAttachmentIds(current, next));
     },
-    restore: (discipline, id) => commit(restoreItem(map, discipline, id)),
+    restore: (discipline, id) => commit(restoreItem(mapRef.current, discipline, id)),
     remove: (discipline, id) => {
-      const item = itemsOf(map, discipline).find((entry) => entry.id === id);
+      const current = mapRef.current;
+      const item = itemsOf(current, discipline).find((entry) => entry.id === id);
       const removedFileIds = attachmentsOf(item).map((attachment) => attachment.id);
-      commit(removeItem(map, discipline, id), [], removedFileIds);
+      commit(removeItem(current, discipline, id), [], removedFileIds);
     },
     // Пакетное удаление (выделенные в архиве, «удалить все»): файлы всех
     // удалённых заданий убираем одним проходом, чтобы не осиротить blob'ы.
     removeMany: (discipline, ids) => {
       if (!ids?.length) return;
+      const current = mapRef.current;
       const drop = new Set(ids);
-      const removedFileIds = itemsOf(map, discipline)
+      const removedFileIds = itemsOf(current, discipline)
         .filter((entry) => drop.has(entry.id))
         .flatMap((entry) => attachmentsOf(entry).map((attachment) => attachment.id));
-      commit(removeItems(map, discipline, ids), [], removedFileIds);
+      commit(removeItems(current, discipline, ids), [], removedFileIds);
     },
   };
 }
