@@ -220,6 +220,9 @@
 .homeworkPinnedScroll {
   flex: 1;
   min-height: 0;
+  /* Перетаскиваемая карточка уезжает за границы translate'ом и расширяет область
+     прокрутки: без явного overflow-x список начинает скроллиться вбок. */
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
