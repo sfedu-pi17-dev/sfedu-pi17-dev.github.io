@@ -98,6 +98,25 @@ export function attachmentsOf(
     : EMPTY_ATTACHMENTS;
 }
 
+// Все id вложений в map. Один и тот же файл может упоминаться в нескольких
+// записях (например, после импорта одного задания), поэтому удалять blob можно
+// только когда на него больше никто не ссылается.
+export function attachmentIds(map: RecordsMap | null | undefined): string[] {
+  const ids: string[] = [];
+  for (const items of Object.values(map || {})) {
+    for (const item of items) {
+      for (const attachment of attachmentsOf(item)) ids.push(attachment.id);
+    }
+  }
+  return ids;
+}
+
+// Файлы, которые были в prev, но больше не упоминаются ни в одной записи next.
+export function removedAttachmentIds(prev: RecordsMap, next: RecordsMap): string[] {
+  const kept = new Set(attachmentIds(next));
+  return [...new Set(attachmentIds(prev).filter((id) => !kept.has(id)))];
+}
+
 // Старые записи не знают о виде: всё, что не помечено заметкой, — задание.
 export function itemKind(item: Item | null | undefined): ItemKind {
   return item?.kind === ITEM_KIND_NOTE ? ITEM_KIND_NOTE : ITEM_KIND_TASK;

@@ -1,0 +1,200 @@
+/* Цвета сегментов кольца: одна и та же категория всегда одного цвета, поэтому
+   перестановка размеров не перекрашивает соседей. Тёмные шаги подобраны под
+   тёмный фон, а не получены инверсией светлых. */
+.memoryScreenContent.memoryScreenContent {
+  --memory-series-cache: #2a78d6;
+  --memory-series-shell: #eb6834;
+  --memory-series-prefs: #1baf7a;
+  --memory-series-homework: #eda100;
+  --memory-series-archive: #e87ba4;
+  --memory-track: var(--mantine-color-gray-3);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--mantine-color-gray-2);
+}
+
+[data-mantine-color-scheme='dark'] .memoryScreenContent.memoryScreenContent {
+  --memory-series-cache: #3987e5;
+  --memory-series-shell: #d95926;
+  --memory-series-prefs: #199e70;
+  --memory-series-homework: #c98500;
+  --memory-series-archive: #d55181;
+  --memory-track: var(--mantine-color-dark-4);
+  background-color: var(--mantine-color-dark-7);
+}
+
+.memoryScreenHeader.memoryScreenHeader {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 var(--mantine-spacing-md);
+  background-color: var(--mantine-color-gray-2);
+  border-bottom: none;
+}
+
+[data-mantine-color-scheme='dark'] .memoryScreenHeader.memoryScreenHeader {
+  background-color: var(--mantine-color-dark-7);
+}
+
+.memoryScreenHeader .mantine-Modal-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.memoryScreenBody.memoryScreenBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.memoryLayout {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.memoryScroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+  width: 100%;
+  max-width: 720px;
+  min-height: 0;
+  margin-inline: auto;
+  padding: var(--mantine-spacing-sm);
+  padding-bottom: calc(var(--mantine-spacing-xl) + env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.memorySummary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding-top: var(--mantine-spacing-sm);
+}
+
+.memoryRingWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 184px;
+  height: 184px;
+}
+
+.memoryRing {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background-color: var(--memory-track);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 53%, #000 54%);
+  mask: radial-gradient(circle closest-side, transparent 53%, #000 54%);
+}
+
+.memoryRingCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.memoryRingValue {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.memoryRingLabel {
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.memoryCategoryRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-height: 64px;
+  padding: 8px var(--mantine-spacing-md);
+}
+
+.memoryCategoryRow + .memoryCategoryRow {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.memoryCategoryDot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.memoryCategoryIcon {
+  flex: 0 0 auto;
+  color: var(--mantine-color-dimmed);
+}
+
+.memoryCategoryText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.memoryCategoryTitle {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.memoryCategoryDescription {
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.memoryCategorySize {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.memoryCategoryPercent {
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+  line-height: 12px;
+}
+
+.memorySkeletonRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-height: 64px;
+  padding: 8px var(--mantine-spacing-md);
+}
+
+.memorySkeletonRow + .memorySkeletonRow {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.memoryNote {
+  margin-top: var(--mantine-spacing-xs);
+  padding: 0 var(--mantine-spacing-md);
+}

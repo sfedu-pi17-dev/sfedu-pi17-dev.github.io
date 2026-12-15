@@ -5,20 +5,33 @@ import 'fake-indexeddb/auto';
 
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
-import type { RecordsMap, ScheduleRecord } from '@/pkg/types';
+import type { BackupSettings, RecordsMap, ScheduleRecord } from '@/pkg/types';
 
+import { measureMemory } from './memory';
 import { ITEM_KIND_NOTE } from './records';
 import {
+  applyBackupSettings,
+  clearHomeworkData,
+  clearScheduleCache,
+  clearSchedulePreferences,
+  loadAllRecordFiles,
   loadArchiveRetention,
+  loadBackupSettings,
+  loadColorScheme,
+  loadDataMemoryEnabled,
   loadDeselectedPairs,
   loadDisabledExtraDisciplines,
   loadGymPairs,
+  loadHomeworkFiles,
   loadRecordFile,
   loadRecords,
   loadRecordsEnabled,
   loadScheduleCache,
   persistRecords,
+  replaceHomeworkData,
   saveArchiveRetention,
+  saveColorScheme,
+  saveDataMemoryEnabled,
   saveDeselectedPairs,
   saveDisabledExtraDisciplines,
   saveGymPairs,
@@ -174,6 +187,25 @@ describe('настройка «Записи по дисциплинам»', () =
   });
 });
 
+describe('настройка «Данные и память»', () => {
+  it('по умолчанию включена', () => {
+    expect(loadDataMemoryEnabled()).toBe(true);
+  });
+
+  it('выключение переживает перезапуск', () => {
+    saveDataMemoryEnabled(false);
+    expect(loadDataMemoryEnabled()).toBe(false);
+    expect(localStorage.getItem('sfedu.dataMemoryEnabled')).toBe('false');
+  });
+
+  it('включение убирает ключ', () => {
+    saveDataMemoryEnabled(false);
+    saveDataMemoryEnabled(true);
+    expect(loadDataMemoryEnabled()).toBe(true);
+    expect(localStorage.getItem('sfedu.dataMemoryEnabled')).toBeNull();
+  });
+});
+
 describe('срок хранения архива', () => {
   it('по умолчанию — месяц', () => {
     expect(loadArchiveRetention()).toBe('month');
@@ -314,5 +346,139 @@ describe('записи в IndexedDB', () => {
 
   it('неизвестный файл -> null', async () => {
     expect(await loadRecordFile('nope')).toBeNull();
+  });
+});
+
+describe('очистка хранилища', () => {
+  it('удаляет кэш расписания', () => {
+    saveScheduleCache([{ week: 'upper', day: 'пн', lectureNumber: 1 }] as ScheduleRecord[]);
+    clearScheduleCache();
+    expect(localStorage.getItem('sfedu.schedule')).toBeNull();
+    expect(loadScheduleCache()).toEqual([]);
+  });
+
+  it('удаляет пометки пар, не трогая настройку ДЗ и срок архива', () => {
+    saveDeselectedPairs(['upper|пн|1']);
+    saveGymPairs(['lower|ср|2']);
+    saveDisabledExtraDisciplines(['Программирование']);
+    saveRecordsEnabled(true);
+    saveArchiveRetention('week');
+
+    clearSchedulePreferences();
+
+    expect(loadDeselectedPairs()).toEqual([]);
+    expect(loadGymPairs()).toEqual([]);
+    expect(loadDisabledExtraDisciplines()).toEqual([]);
+    expect(loadRecordsEnabled()).toBe(true);
+    expect(loadArchiveRetention()).toBe('week');
+  });
+
+  it('loadHomeworkFiles отдаёт размеры без blob', async () => {
+    await persistRecords({}, [
+      { id: 'f1', name: 'a.txt', type: 'text/plain', size: 3, blob: new Blob(['abc']) },
+      { id: 'f2', name: 'b.txt', type: 'text/plain', size: 5, blob: new Blob(['hello']) },
+    ]);
+
+    const files = (await loadHomeworkFiles()).sort((a, b) => a.id.localeCompare(b.id));
+    expect(files).toEqual([
+      { id: 'f1', size: 3 },
+      { id: 'f2', size: 5 },
+    ]);
+    expect('blob' in files[0]).toBe(false);
+  });
+
+  it('loadAllRecordFiles отдаёт blob для резервной копии', async () => {
+    await persistRecords({}, [
+      { id: 'f1', name: 'a.txt', type: 'text/plain', size: 3, blob: new Blob(['abc']) },
+    ]);
+
+    const files = await loadAllRecordFiles();
+    expect(files).toHaveLength(1);
+    expect(files[0].blob).toBeInstanceOf(Blob);
+    expect(await files[0].blob.text()).toBe('abc');
+  });
+
+  it('clearHomeworkData очищает записи и файлы', async () => {
+    await persistRecords({ Физика: [{ id: '1', text: 'Лаба' }] }, [
+      { id: 'f1', name: 'a.txt', type: 'text/plain', size: 3, blob: new Blob(['abc']) },
+    ]);
+
+    await clearHomeworkData();
+
+    expect(await loadRecords()).toEqual({});
+    expect(await loadAllRecordFiles()).toEqual([]);
+  });
+
+  it('replaceHomeworkData меняет обе таблицы целиком', async () => {
+    await persistRecords({ Физика: [{ id: 'old', text: 'Старая' }] }, [
+      { id: 'old-file', name: 'old.txt', type: 'text/plain', size: 3, blob: new Blob(['old']) },
+    ]);
+
+    await replaceHomeworkData({ Химия: [{ id: 'new', text: 'Новая' }] }, [
+      { id: 'new-file', name: 'new.txt', type: 'text/plain', size: 3, blob: new Blob(['new']) },
+    ]);
+
+    expect(await loadRecords()).toEqual({ Химия: [{ id: 'new', text: 'Новая' }] });
+    expect(await loadRecordFile('old-file')).toBeNull();
+    const file = await loadRecordFile('new-file');
+    expect(file?.name).toBe('new.txt');
+    expect(await file?.blob.text()).toBe('new');
+  });
+});
+
+describe('замер памяти', () => {
+  it('пустые списки и записи ничего не занимают', async () => {
+    const parts = await measureMemory();
+    expect(parts.scheduleCache).toBe(0);
+    expect(parts.schedulePrefs).toBe(0);
+    expect(parts.homework).toBe(0);
+  });
+
+  it('считает сохранённые пометки пар и задания', async () => {
+    saveDeselectedPairs(['upper|пн|1']);
+    await persistRecords({ Физика: [{ id: '1', text: 'Лаба' }] });
+
+    const parts = await measureMemory();
+    expect(parts.schedulePrefs).toBeGreaterThan(0);
+    expect(parts.homework).toBeGreaterThan(0);
+  });
+});
+
+describe('настройки резервной копии', () => {
+  const settings: BackupSettings = {
+    homeworkEnabled: true,
+    archiveRetention: 'twoMonths',
+    colorScheme: 'dark',
+    deselectedPairs: ['upper|пн|1'],
+    gymPairs: ['lower|ср|2'],
+    disabledExtraDisciplines: ['Программирование'],
+  };
+
+  it('по умолчанию читает безопасные значения', () => {
+    expect(loadBackupSettings()).toEqual({
+      homeworkEnabled: false,
+      archiveRetention: 'month',
+      colorScheme: 'auto',
+      deselectedPairs: [],
+      gymPairs: [],
+      disabledExtraDisciplines: [],
+    });
+  });
+
+  it('сохраняет и читает все шесть настроек', () => {
+    applyBackupSettings(settings);
+    expect(loadBackupSettings()).toEqual(settings);
+    expect(localStorage.getItem('mantine-color-scheme-value')).toBe('dark');
+  });
+
+  it('невалидные значения не записываются', () => {
+    saveColorScheme('dark');
+    applyBackupSettings({
+      ...settings,
+      archiveRetention: 'forever' as BackupSettings['archiveRetention'],
+      colorScheme: 'neon' as BackupSettings['colorScheme'],
+    });
+    expect(loadArchiveRetention()).toBe('month');
+    expect(loadColorScheme()).toBe('auto');
   });
 });

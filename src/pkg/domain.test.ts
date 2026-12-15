@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ScheduleRecord } from '@/pkg/types';
+import type { LectureTimes, ScheduleRecord } from '@/pkg/types';
 
 import {
   buildDayTimes,
+  buildReviewSteps,
   dateKey,
   diffSchedule,
   formatTeacher,
@@ -16,7 +17,11 @@ import {
   getPairBreakInfo,
   getSlotState,
   getTodayDayCode,
+  groupByWeekDay,
+  isCancelledOn,
   isSelectableRecord,
+  isSummerBreak,
+  LECTURE_TIMES,
   normalizeOverrideTime,
   pairKey,
   parseDiscipline,
@@ -705,5 +710,131 @@ describe('getNextDisciplinePairDate', () => {
   it('другая дисциплина или пустое расписание -> null', () => {
     expect(getNextDisciplinePairDate([pair('пн')], 'Химия', monday)).toBeNull();
     expect(getNextDisciplinePairDate([], 'Физика', monday)).toBeNull();
+  });
+});
+
+describe('isCancelledOn', () => {
+  const date = new Date(2026, 11, 14);
+
+  it('без даты отмены -> false', () => {
+    expect(isCancelledOn(null, date)).toBe(false);
+    expect(isCancelledOn(undefined, date)).toBe(false);
+    expect(isCancelledOn('', date)).toBe(false);
+  });
+
+  it('понимает ISO', () => {
+    expect(isCancelledOn('2026-12-14', date)).toBe(true);
+    expect(isCancelledOn('2026-12-13', date)).toBe(false);
+    expect(isCancelledOn('2025-12-14', date)).toBe(false);
+  });
+
+  it('понимает дд.мм.гггг', () => {
+    expect(isCancelledOn('14.12.2026', date)).toBe(true);
+    expect(isCancelledOn('14.12.2025', date)).toBe(false);
+  });
+
+  it('понимает дд.мм.гг', () => {
+    expect(isCancelledOn('14.12.26', date)).toBe(true);
+    expect(isCancelledOn('14.12.70', date)).toBe(false);
+    expect(isCancelledOn('14.12.99', date)).toBe(false);
+  });
+
+  it('понимает дд.мм без года', () => {
+    expect(isCancelledOn('14.12', date)).toBe(true);
+    expect(isCancelledOn('15.12', date)).toBe(false);
+  });
+
+  it('неизвестный формат -> false', () => {
+    expect(isCancelledOn('14/12/2026', date)).toBe(false);
+    expect(isCancelledOn('завтра', date)).toBe(false);
+  });
+});
+
+describe('groupByWeekDay', () => {
+  it('раскладывает записи выбранной недели по дням и парам', () => {
+    const grouped = groupByWeekDay(
+      [record({ lectureNumber: 2 }), record({ week: 'lower', day: 'вт' })],
+      'upper',
+    );
+
+    expect(grouped['пн'][2]).toEqual(record({ lectureNumber: 2 }));
+    expect(grouped['вт']).toEqual({});
+  });
+
+  it('пропускает неизвестный день', () => {
+    const grouped = groupByWeekDay([record({ day: 'вс' })], 'upper');
+    expect(Object.keys(grouped)).toEqual(['пн', 'вт', 'ср', 'чт', 'пт', 'сб']);
+  });
+});
+
+describe('buildReviewSteps', () => {
+  const change = { old: record(), new: null };
+
+  it('сначала текущая неделя, потом другая', () => {
+    expect(
+      buildReviewSteps(
+        { upper: { пн: { 1: change } }, lower: { вт: { 2: change }, ср: {} } },
+        'upper',
+      ),
+    ).toEqual([
+      { week: 'upper', day: 'пн' },
+      { week: 'lower', day: 'вт' },
+    ]);
+  });
+
+  it('без изменений в неделе шагов нет', () => {
+    expect(buildReviewSteps({ upper: {} }, 'lower')).toEqual([]);
+  });
+});
+
+describe('ветки разбора времени', () => {
+  it('строка без времени -> null', () => {
+    expect(normalizeOverrideTime(' — ')).toBeNull();
+  });
+
+  it('некорректное переопределение игнорируется', () => {
+    expect(normalizeOverrideTime('позже')).toBeNull();
+    expect(normalizeOverrideTime('17:00 - позже')).toBeNull();
+    const times = buildDayTimes({ 1: { overrideTime: 'позже' } });
+    expect(times[1]).toBe(LECTURE_TIMES[1]);
+  });
+});
+
+describe('formatTeacher с мусором в инициалах', () => {
+  it('часть без букв пропускается', () => {
+    expect(formatTeacher('Иванов ,')).toBe('Иванов');
+    expect(formatTeacher('Иванов И. ,')).toBe('Иванов И.');
+  });
+});
+
+describe('защита от некорректных данных', () => {
+  const monday = new Date(2026, 11, 14);
+
+  it('isSummerBreak: июль-август и 1 сентября', () => {
+    expect(isSummerBreak(new Date(2026, 6, 15))).toBe(true);
+    expect(isSummerBreak(new Date(2026, 7, 15))).toBe(true);
+    expect(isSummerBreak(new Date(2026, 8, 1))).toBe(true);
+    expect(isSummerBreak(new Date(2026, 8, 2))).toBe(false);
+    expect(isSummerBreak(new Date(2026, 4, 15))).toBe(false);
+  });
+
+  it('getNextDisciplinePairDate: пустое имя, не-строка, не-массив', () => {
+    expect(getNextDisciplinePairDate([record({ discipline: 'Физика' })], '  ', monday)).toBeNull();
+    expect(
+      getNextDisciplinePairDate(
+        [record({ discipline: 'Физика' })],
+        42 as unknown as string,
+        monday,
+      ),
+    ).toBeNull();
+    expect(
+      getNextDisciplinePairDate(null as unknown as ScheduleRecord[], 'Физика', monday),
+    ).toBeNull();
+  });
+
+  it('getCurrentLectureNumber пропускает нераспознанные диапазоны', () => {
+    const times = { 1: 'по звонку', 2: '10:00 - 11:00' } as unknown as LectureTimes;
+    const at = new Date(2026, 11, 14, 10, 30);
+    expect(getCurrentLectureNumber(at, times)).toBe(2);
   });
 });

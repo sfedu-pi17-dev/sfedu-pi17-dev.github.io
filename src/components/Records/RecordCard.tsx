@@ -6,6 +6,7 @@ import {
   IconChevronUp,
   IconNote,
   IconPaperclip,
+  IconShare,
   IconTrash,
 } from '@tabler/icons-react';
 import {
@@ -146,6 +147,7 @@ type RecordCardProps = {
   onSelectToggle?: (id: string) => void;
   onArchive?: (id: string) => void;
   onRemove?: (id: string) => void;
+  onShare?: (id: string) => void;
   onEdit?: (id: string) => void;
   onOpenImage?: (attachment: Attachment, photos: Attachment[]) => void;
   onDownloadAttachment?: (attachment: Attachment) => void;
@@ -167,6 +169,7 @@ export default function RecordCard({
   onSelectToggle,
   onArchive,
   onRemove,
+  onShare,
   onEdit,
   onOpenImage,
   onDownloadAttachment,
@@ -447,6 +450,20 @@ export default function RecordCard({
             )
           )}
         </div>
+        {!archived && expanded && (
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="sm"
+            className="recordsShareBtn"
+            onClick={() => onShare?.(item.id)}
+            disabled={archiving}
+            aria-label="Поделиться заданием"
+            mt={2}
+          >
+            <IconShare size={16} />
+          </ActionIcon>
+        )}
         {!archived && expanded && (
           <ActionIcon
             variant="subtle"

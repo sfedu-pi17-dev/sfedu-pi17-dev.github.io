@@ -33,6 +33,8 @@ function addMinutes(hhmm: string, mins: number): string {
   return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+const TIME_PATTERN = /^\d{1,2}:\d{2}$/;
+
 // Переопределение времени пары из данных: одно значение («17:00») — только начало,
 // конец = +95 мин; два значения («17:00-19:00» или «17:00 – 19:00») — начало и конец.
 // Возвращает span-строку в том же виде, что LECTURE_TIMES («17:00 - 18:35»), либо null.
@@ -44,8 +46,11 @@ export function normalizeOverrideTime(raw: unknown): string | null {
     .map((part) => part.trim())
     .filter(Boolean);
   const start = times[0];
-  if (!start) return null;
+  // В ячейке бывает текст вроде «по звонку»: такие значения лучше игнорировать,
+  // иначе в расписании появится «NaN:NaN».
+  if (!start || !TIME_PATTERN.test(start)) return null;
   const end = times.length > 1 ? times[1] : addMinutes(start, 95);
+  if (!TIME_PATTERN.test(end)) return null;
   return `${start} - ${end}`;
 }
 

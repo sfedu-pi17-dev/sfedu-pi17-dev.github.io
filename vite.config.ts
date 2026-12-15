@@ -28,6 +28,14 @@ export default defineConfig({
         display: 'standalone',
         background_color: '#161616',
         theme_color: '#161616',
+        // File Handling: система предлагает открыть .sfusch этой PWA, а файл
+        // приходит в window.launchQueue (см. src/app/main.tsx).
+        file_handlers: [
+          {
+            action: '/',
+            accept: { 'application/x-sfusch-backup': ['.sfusch'] },
+          },
+        ],
         icons: [
           // Прозрачная any — календарь на прозрачном фоне, подложку даёт сам сплэш/лаунчер.
           {
@@ -89,7 +97,7 @@ export default defineConfig({
       reporter: ['text', 'html', 'lcov'],
       include: ['src/pkg/**/*.{js,ts}', 'src/hooks/**/*.{js,ts}'],
       exclude: ['**/*.test.*'],
-      // Порог чуть ниже фактического baseline (15.12.2026): 66,1 / 76,73 / 62,76 / 65,9.
+      // Порог чуть ниже фактического baseline (16.12.2026): 70,0 / 75,4 / 70,3 / 70,3.
       thresholds: {
         statements: 65,
         branches: 75,

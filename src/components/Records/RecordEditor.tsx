@@ -10,6 +10,7 @@ import {
   IconItalic,
   IconPaperclip,
   IconPhoto,
+  IconShare,
 } from '@tabler/icons-react';
 import type {
   ChangeEvent,
@@ -699,6 +700,7 @@ type RecordEditorProps = {
   origin: EditorOrigin | null;
   exitRef: RefObject<(() => unknown) | null>;
   onSave: (note: ItemNote, newFiles: RecordFile[], removedFileIds: string[]) => void;
+  onShare?: (note: ItemNote, newFiles: RecordFile[]) => void;
   onOpenImage?: (
     attachment: Attachment & { previewUrl?: string },
     photos: (Attachment & { previewUrl?: string })[],
@@ -713,6 +715,7 @@ export default function RecordEditor({
   origin,
   exitRef,
   onSave,
+  onShare,
   onOpenImage,
   onClose,
 }: RecordEditorProps) {
@@ -1019,6 +1022,26 @@ export default function RecordEditor({
       removedFileIds,
     );
   }, [deadline, item, kind, onSave, title]);
+
+  // Делимся тем, что сейчас на экране, включая ещё не сохранённые правки:
+  // иначе отправленный файл отличался бы от того, что видит пользователь.
+  const shareCurrent = useCallback(() => {
+    const body = bodyRef.current;
+    if (!body || !onShare) return;
+    const { text, attachments } = readBody(body, storeRef.current);
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle && !text) return;
+    const newFiles = attachments
+      .map((attachment): RecordFile | null => {
+        const record = storeRef.current.get(attachment.id);
+        return record?.isNew && record.blob ? { ...attachment, blob: record.blob } : null;
+      })
+      .filter((file): file is RecordFile => file !== null);
+    onShare(
+      { kind, title: trimmedTitle, text, deadline, attachments, html: serializeBody(body) },
+      newFiles,
+    );
+  }, [deadline, kind, onShare, title]);
 
   // Закрытие идёт в обратном порядке шаг за шагом: сначала гаснет контент
   // страницы, затем копия заголовка летит к карточке, после этого проявляется
@@ -1841,6 +1864,16 @@ export default function RecordEditor({
             <IconArrowLeft size={24} />
           </ActionIcon>
           <Group gap={2} wrap="nowrap">
+            <ActionIcon
+              variant="transparent"
+              color="gray"
+              size={36}
+              className="recordsHistoryBtn"
+              onClick={shareCurrent}
+              aria-label="Поделиться заданием"
+            >
+              <IconShare size={24} />
+            </ActionIcon>
             <ActionIcon
               variant="transparent"
               color="gray"

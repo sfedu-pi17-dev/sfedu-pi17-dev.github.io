@@ -4,12 +4,14 @@ import {
   addItem,
   archivedItems,
   archiveItem,
+  attachmentIds,
   attachmentsOf,
   hasUnfinishedDeadlineOn,
   isArchiveRetention,
   itemsOf,
   moveItem,
   pruneArchive,
+  removedAttachmentIds,
   removeItem,
   removeItems,
   restoreItem,
@@ -27,22 +29,6 @@ import type { Item, ItemNote, RecordFile, RecordsMap } from '@/pkg/types';
 function makeId(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-function attachmentIds(map: RecordsMap | null | undefined): string[] {
-  const ids: string[] = [];
-  for (const items of Object.values(map || {})) {
-    for (const item of items) {
-      for (const attachment of attachmentsOf(item)) ids.push(attachment.id);
-    }
-  }
-  return ids;
-}
-
-// Файлы удалённых заданий (например, вычищенных из архива) держать в IndexedDB незачем.
-function removedAttachmentIds(prev: RecordsMap, next: RecordsMap): string[] {
-  const kept = new Set(attachmentIds(next));
-  return attachmentIds(prev).filter((id) => !kept.has(id));
 }
 
 // Записи пользователя (задания и заметки): map «дисциплина -> список записей» в IndexedDB.
@@ -84,7 +70,32 @@ export function useRecords() {
     if (next === mapRef.current) return;
     mapRef.current = next;
     setMap(next);
-    void persistRecords(next, files, removedFileIds);
+    // Один файл может быть приложен к нескольким записям (импорт одного задания,
+    // копия карточки), поэтому blob удаляем, только если на него больше никто
+    // не ссылается, — иначе у соседней записи останется битая картинка.
+    const kept = new Set(attachmentIds(next));
+    void persistRecords(
+      next,
+      files,
+      [...new Set(removedFileIds)].filter((id) => !kept.has(id)),
+    );
+  };
+
+  // Импорт и очистка пишут в IndexedDB в обход хука, поэтому состояние
+  // перечитывается из хранилища — иначе список и счётчики остались бы старыми.
+  const reload = async () => {
+    const loaded = await loadRecords();
+    const pruned = pruneArchive(loaded, retentionRef.current);
+    mapRef.current = pruned;
+    setMap(pruned);
+    if (pruned !== loaded) {
+      void persistRecords(pruned, [], removedAttachmentIds(loaded, pruned));
+    }
+  };
+
+  const reset = () => {
+    mapRef.current = {};
+    setMap({});
   };
 
   // Срок меняется только из меню, поэтому чистим архив прямо в обработчике,
@@ -105,6 +116,8 @@ export function useRecords() {
   return {
     retention: retentionState,
     setRetention,
+    reload,
+    reset,
     itemsFor: (discipline: string): Item[] => itemsOf(map, discipline),
     archivedFor: (discipline: string): Item[] => archivedItems(itemsOf(map, discipline)),
     unfinishedFor: (discipline: string): number => unfinishedCount(itemsOf(map, discipline)),
@@ -113,9 +126,20 @@ export function useRecords() {
       hasUnfinishedDeadlineOn(itemsOf(map, discipline), date),
     // note уже содержит метаданные всех вложений (с позициями в тексте), а
     // fileRecords — только новые файлы, которые надо положить в IndexedDB.
-    add: (discipline: string, note: ItemNote, fileRecords: RecordFile[] = []) => {
+    // id из присланного файла сохраняем как id карточки: по нему повторный
+    // импорт узнаёт, что такая запись уже есть. Занятый id заменяем новым.
+    add: (discipline: string, note: ItemNote, fileRecords: RecordFile[] = [], id?: string) => {
       const attachments = Array.isArray(note?.attachments) ? note.attachments : [];
-      const next = addItem(mapRef.current, discipline, note, makeId(), attachments);
+      const candidate = id?.trim();
+      const taken =
+        !candidate || itemsOf(mapRef.current, discipline).some((item) => item.id === candidate);
+      const next = addItem(
+        mapRef.current,
+        discipline,
+        note,
+        candidate && !taken ? candidate : makeId(),
+        attachments,
+      );
       commit(next, fileRecords);
     },
     update: (

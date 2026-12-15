@@ -14,6 +14,8 @@ import {
 import type {
   ArchiveRetention,
   Attachment,
+  BackupSettings,
+  ColorSchemeValue,
   Item,
   RecordFile,
   RecordsMap,
@@ -152,6 +154,27 @@ export function saveRecordsEnabled(enabled: boolean): void {
   }
 }
 
+// Включён ли экран «Данные и память» (экспериментальная настройка).
+// По умолчанию включён, поэтому храним только выключенное состояние.
+const DATA_MEMORY_ENABLED_KEY = 'sfedu.dataMemoryEnabled';
+
+export function loadDataMemoryEnabled(): boolean {
+  try {
+    return localStorage.getItem(DATA_MEMORY_ENABLED_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function saveDataMemoryEnabled(enabled: boolean): void {
+  try {
+    if (enabled) localStorage.removeItem(DATA_MEMORY_ENABLED_KEY);
+    else localStorage.setItem(DATA_MEMORY_ENABLED_KEY, 'false');
+  } catch {
+    // приватный режим / переполнение хранилища — игнорируем
+  }
+}
+
 // Срок хранения выполненных заданий в архиве. Значение — ключ из ARCHIVE_RETENTION_MS;
 // по умолчанию месяц, поэтому отсутствующий или испорченный ключ не ломает настройку.
 const RECORDS_ARCHIVE_RETENTION_KEY = 'sfedu.homeworkArchiveRetention';
@@ -175,6 +198,51 @@ export function saveArchiveRetention(value: unknown): void {
   } catch {
     // приватный режим / переполнение хранилища — игнорируем
   }
+}
+
+// Тема хранится менеджером Mantine под этим ключом; пишем его сами, чтобы
+// резервная копия переносила выбор между устройствами.
+const COLOR_SCHEME_KEY = 'mantine-color-scheme-value';
+
+export function loadColorScheme(): ColorSchemeValue {
+  try {
+    const raw = localStorage.getItem(COLOR_SCHEME_KEY);
+    return raw === 'light' || raw === 'dark' || raw === 'auto' ? raw : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function saveColorScheme(value: unknown): void {
+  try {
+    if (value === 'light' || value === 'dark' || value === 'auto') {
+      localStorage.setItem(COLOR_SCHEME_KEY, value);
+    } else {
+      localStorage.removeItem(COLOR_SCHEME_KEY);
+    }
+  } catch {
+    // приватный режим / переполнение хранилища — игнорируем
+  }
+}
+
+export function loadBackupSettings(): BackupSettings {
+  return {
+    homeworkEnabled: loadRecordsEnabled(),
+    archiveRetention: loadArchiveRetention(),
+    colorScheme: loadColorScheme(),
+    deselectedPairs: loadDeselectedPairs(),
+    gymPairs: loadGymPairs(),
+    disabledExtraDisciplines: loadDisabledExtraDisciplines(),
+  };
+}
+
+export function applyBackupSettings(settings: BackupSettings): void {
+  saveRecordsEnabled(settings.homeworkEnabled);
+  saveArchiveRetention(settings.archiveRetention);
+  saveColorScheme(settings.colorScheme);
+  saveDeselectedPairs(settings.deselectedPairs);
+  saveGymPairs(settings.gymPairs);
+  saveDisabledExtraDisciplines(settings.disabledExtraDisciplines);
 }
 
 // Личные записи по дисциплинам и прикреплённые к ним файлы — в IndexedDB:
@@ -223,7 +291,7 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
   });
 }
 
-function sanitizeAttachment(raw: unknown): Attachment | null {
+export function sanitizeAttachment(raw: unknown): Attachment | null {
   if (!raw || typeof raw !== 'object') return null;
   const data = raw as Record<string, unknown>;
   const id = typeof data.id === 'string' ? data.id.trim() : '';
@@ -243,7 +311,7 @@ function sanitizeAttachment(raw: unknown): Attachment | null {
   return attachment;
 }
 
-function sanitizeItem(raw: unknown): Item | null {
+export function sanitizeItem(raw: unknown): Item | null {
   if (!raw || typeof raw !== 'object') return null;
   const data = raw as Record<string, unknown>;
   const id = typeof data.id === 'string' ? data.id.trim() : '';
@@ -345,6 +413,96 @@ export async function loadRecordFile(id: string): Promise<RecordFile | null> {
     }
   } catch {
     return null;
+  }
+}
+
+export async function loadAllRecordFiles(): Promise<RecordFile[]> {
+  try {
+    const db = await openRecordsDb();
+    try {
+      const tx = db.transaction(RECORDS_FILES_STORE, 'readonly');
+      const files = (await requestResult(
+        tx.objectStore(RECORDS_FILES_STORE).getAll(),
+      )) as unknown[];
+      return files.filter(
+        (file): file is RecordFile =>
+          Boolean(file) &&
+          typeof file === 'object' &&
+          typeof (file as RecordFile).id === 'string' &&
+          (file as RecordFile).blob instanceof Blob,
+      );
+    } finally {
+      db.close();
+    }
+  } catch {
+    return [];
+  }
+}
+
+// Список файлов без blob'ов — экрану памяти нужны только размеры, а сами blob'ы
+// в состоянии React держать не нужно.
+export async function loadHomeworkFiles(): Promise<Array<{ id: string; size: number }>> {
+  const files = await loadAllRecordFiles();
+  return files.map((file) => ({
+    id: file.id,
+    size: file.blob.size || (Number.isFinite(file.size) ? file.size : 0),
+  }));
+}
+
+export async function replaceHomeworkData(map: RecordsMap, files: RecordFile[]): Promise<void> {
+  try {
+    const db = await openRecordsDb();
+    try {
+      const tx = db.transaction([RECORDS_DISCIPLINES_STORE, RECORDS_FILES_STORE], 'readwrite');
+      const disciplines = tx.objectStore(RECORDS_DISCIPLINES_STORE);
+      const fileStore = tx.objectStore(RECORDS_FILES_STORE);
+      // Импорт «Заменить» не должен оставить файлы записей, которых больше нет.
+      disciplines.clear();
+      fileStore.clear();
+      for (const [discipline, items] of Object.entries(map)) {
+        disciplines.put({ discipline, items });
+      }
+      for (const file of files) fileStore.put(file);
+      await transactionDone(tx);
+    } finally {
+      db.close();
+    }
+  } catch {
+    // приватный режим / квота — не роняем UI
+  }
+}
+
+export async function clearHomeworkData(): Promise<void> {
+  try {
+    const db = await openRecordsDb();
+    try {
+      const tx = db.transaction([RECORDS_DISCIPLINES_STORE, RECORDS_FILES_STORE], 'readwrite');
+      tx.objectStore(RECORDS_DISCIPLINES_STORE).clear();
+      tx.objectStore(RECORDS_FILES_STORE).clear();
+      await transactionDone(tx);
+    } finally {
+      db.close();
+    }
+  } catch {
+    // приватный режим / квота — не роняем UI
+  }
+}
+
+export function clearScheduleCache(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // приватный режим — игнорируем
+  }
+}
+
+export function clearSchedulePreferences(): void {
+  try {
+    localStorage.removeItem(DESELECTED_PAIRS_KEY);
+    localStorage.removeItem(GYM_KEY);
+    localStorage.removeItem(DISABLED_EXTRA_DISCIPLINES_KEY);
+  } catch {
+    // приватный режим — игнорируем
   }
 }
 

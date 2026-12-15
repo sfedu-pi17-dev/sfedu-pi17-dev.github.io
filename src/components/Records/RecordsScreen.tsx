@@ -1,21 +1,31 @@
 import './Records.css';
 
 import { ActionIcon, Button, Group, Modal, SegmentedControl, Text, Title } from '@mantine/core';
-import { IconArchive, IconArrowLeft, IconListCheck, IconPlus, IconX } from '@tabler/icons-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  IconArchive,
+  IconArrowLeft,
+  IconFileImport,
+  IconListCheck,
+  IconPlus,
+  IconX,
+} from '@tabler/icons-react';
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import PullToRefreshSpinner from '@/components/PullToRefresh';
 import { useBackScreen } from '@/hooks/useBackScreen';
+import { useItemShare } from '@/hooks/useItemShare';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useSwipeTabs } from '@/hooks/useSwipeTabs';
 import {
   activeItems,
+  attachmentsOf,
   filterItems,
   ITEM_FILTER_ALL,
   ITEM_KIND_NOTE,
   ITEM_KIND_TASK,
   kindCounts,
 } from '@/pkg/records';
+import { ITEM_SHARE_ACCEPT, type SharedItem } from '@/pkg/shareItem';
 import { loadRecordFile } from '@/pkg/storage';
 import type {
   ArchiveRetention,
@@ -32,6 +42,7 @@ import RecordCard from './RecordCard';
 import RecordEditor from './RecordEditor';
 import RecordsConfirmDialog from './RecordsConfirmDialog';
 import RecordsImageViewer from './RecordsImageViewer';
+import RecordsImportDialog from './RecordsImportDialog';
 
 type SortPoint = { x: number; y: number };
 
@@ -68,7 +79,7 @@ type RecordsScreenProps = {
   nextPairKey: string | null;
   archiveRetention: ArchiveRetention;
   onChangeArchiveRetention: (value: ArchiveRetention) => void;
-  onAdd: (note: ItemNote, files: RecordFile[]) => void;
+  onAdd: (note: ItemNote, files: RecordFile[], id?: string) => void;
   onUpdate: (id: string, note: ItemNote, files: RecordFile[], removedFileIds: string[]) => void;
   onReorder: (id: string, toIndex: number) => void;
   onArchive: (id: string) => void;
@@ -127,6 +138,8 @@ export default function RecordsScreen({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editorOpen, openEditor, closeEditor] = useBackScreen<boolean>();
   const [archiveOpen, openArchive, closeArchive] = useBackScreen<boolean>();
+  const share = useItemShare();
+  const importInputRef = useRef<HTMLInputElement>(null);
   const [viewedPhoto, openPhoto, closePhoto] = useBackScreen<PhotoView>();
   // Просмотрщик листает соседние фото, поэтому вместе с открытым снимком
   // передаём весь их список задания в том порядке, в котором они видны.
@@ -143,6 +156,9 @@ export default function RecordsScreen({
   // Запрос на удаление живёт отдельным слоем: системный «назад» и Esc закрывают
   // именно подтверждение, а не экран дисциплины.
   const [deleteRequest, openDeleteConfirm, closeDeleteConfirm] = useBackScreen<DeleteRequest>();
+  // Импорт записи, которая уже есть в списке: отдельный слой с выбором
+  // «создать новую / обновить старую / отмена».
+  const [importShared, openImportConfirm, closeImportConfirm] = useBackScreen<SharedItem>();
 
   // Свайп-обновление есть на обоих экранах со списком. Свои экземпляры хука —
   // чтобы индикатор одного экрана не оставался оттянутым при открытии другого.
@@ -448,6 +464,51 @@ export default function RecordsScreen({
   // Архив — отдельный экран, а не фильтр, поэтому он отдельная кнопка. Рядом с
   // табами ему место в строке фильтров, а если табов нет, строка схлопнулась бы
   // до одной кнопки — тогда показываем архив в шапке.
+  const shareItemById = (id: string) => {
+    const item = items.find((entry) => entry.id === id);
+    if (item) void share.shareItem(item);
+  };
+
+  // Ищем запись с тем же id: файл сохраняет id карточки, поэтому повторный
+  // импорт узнаётся, а не превращается в копию.
+  const importSharedExisting =
+    [...items, ...archivedItems].find((item) => item.id === importShared?.id) ?? null;
+
+  const importShare = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    // Значение сбрасываем, иначе повторный выбор того же файла не вызовет change.
+    event.currentTarget.value = '';
+    if (!file) return;
+    const shared = await share.readItemFile(file);
+    if (!shared) return;
+    const existing = [...items, ...archivedItems].find((item) => item.id === shared.id);
+    if (existing) openImportConfirm(shared);
+    else onAdd(shared.note, shared.files, shared.id);
+  };
+
+  // id уже занят этой записью, поэтому add выдаст карточке новый uuid.
+  const createImported = () => {
+    const shared = importShared;
+    closeImportConfirm();
+    if (shared) onAdd(shared.note, shared.files, shared.id);
+  };
+
+  const updateImported = () => {
+    const shared = importShared;
+    closeImportConfirm();
+    if (!shared) return;
+    const existing = [...items, ...archivedItems].find((item) => item.id === shared.id);
+    if (!existing) {
+      onAdd(shared.note, shared.files);
+      return;
+    }
+    const nextIds = new Set(attachmentsOf(shared.note).map((attachment) => attachment.id));
+    const removedFileIds = attachmentsOf(existing)
+      .filter((attachment) => !nextIds.has(attachment.id))
+      .map((attachment) => attachment.id);
+    onUpdate(existing.id, shared.note, shared.files, removedFileIds);
+  };
+
   const archiveButton =
     archivedItems.length > 0 ? (
       <span className="recordsArchiveBtn">
@@ -501,6 +562,7 @@ export default function RecordsScreen({
             onSortEnd={paneSortable ? (pointer) => endSort(item.id, pointer) : undefined}
             onArchive={onArchive}
             onRemove={requestRemove}
+            onShare={shareItemById}
             onEdit={startEdit}
             onOpenImage={openImage}
             onDownloadAttachment={downloadAttachment}
@@ -533,6 +595,15 @@ export default function RecordsScreen({
             <Title order={3} className="recordsScreenTitle" title={discipline || ''}>
               {discipline || ''}
             </Title>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size={36}
+              onClick={() => importInputRef.current?.click()}
+              aria-label="Импортировать задание"
+            >
+              <IconFileImport size={24} />
+            </ActionIcon>
             {!showFilter && archiveButton}
           </Group>
         }
@@ -614,6 +685,14 @@ export default function RecordsScreen({
               origin={editorOrigin}
               exitRef={editorExitRef}
               onSave={saveNote}
+              onShare={(note, files) =>
+                void share.shareDraft(
+                  note,
+                  editingItem?.createdAt ?? Date.now(),
+                  files,
+                  editingItem?.id,
+                )
+              }
               onOpenImage={openImage}
               onClose={closeNoteEditor}
             />
@@ -731,11 +810,33 @@ export default function RecordsScreen({
         onClose={closePhoto}
       />
 
+      <input
+        ref={importInputRef}
+        type="file"
+        accept={ITEM_SHARE_ACCEPT}
+        hidden
+        onChange={(event) => void importShare(event)}
+      />
+
       <RecordsConfirmDialog
         request={deleteRequest}
         onConfirm={confirmRemove}
         onCancel={closeDeleteConfirm}
       />
+
+      <RecordsImportDialog
+        shared={importShared}
+        existing={importSharedExisting}
+        onCreate={createImported}
+        onUpdate={updateImported}
+        onCancel={closeImportConfirm}
+      />
+
+      {share.error && (
+        <div className="recordsToast" role="alert" onClick={share.dismissError}>
+          {share.error}
+        </div>
+      )}
     </>
   );
 }

@@ -389,8 +389,8 @@ export default function Timetable({ recordsEnabled = false, recordsSel }: Timeta
           nextPairKey={nextPairKey}
           archiveRetention={recordsSel.retention}
           onChangeArchiveRetention={recordsSel.setRetention}
-          onAdd={(note: ItemNote, files: RecordFile[]) =>
-            recordsSel.add(recordsDiscipline ?? '', note, files)
+          onAdd={(note: ItemNote, files: RecordFile[], id?: string) =>
+            recordsSel.add(recordsDiscipline ?? '', note, files, id)
           }
           onUpdate={(id: string, note: ItemNote, files: RecordFile[], removedFileIds: string[]) =>
             recordsSel.update(recordsDiscipline ?? '', id, note, files, removedFileIds)

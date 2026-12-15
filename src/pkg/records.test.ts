@@ -9,6 +9,7 @@ import {
   archivedItems,
   archiveItem,
   attachFiles,
+  attachmentIds,
   attachmentsOf,
   DEFAULT_ARCHIVE_RETENTION,
   EMPTY_ATTACHMENTS,
@@ -30,6 +31,7 @@ import {
   noteSegments,
   pruneArchive,
   removeAttachment,
+  removedAttachmentIds,
   removeItem,
   removeItems,
   restoreItem,
@@ -453,6 +455,31 @@ describe('attachFiles', () => {
   it('неизвестное задание или пустой список -> тот же объект', () => {
     expect(attachFiles(map, 'Физика', 'nope', [attachment])).toBe(map);
     expect(attachFiles(map, 'Физика', '1', [])).toBe(map);
+  });
+});
+
+describe('ссылки на вложения', () => {
+  const shared = { id: 'f1', name: 'фото.png', type: 'image/png', size: 10 };
+  const map = {
+    Физика: [
+      { id: '1', text: 'Первое', attachments: [shared] },
+      { id: '2', text: 'Второе', attachments: [shared] },
+    ],
+    Химия: [{ id: '3', text: 'Третье', attachments: [{ ...shared, id: 'f2' }] }],
+  };
+
+  it('собирает id вложений по всем дисциплинам', () => {
+    expect(attachmentIds(map).sort()).toEqual(['f1', 'f1', 'f2']);
+  });
+
+  it('не считает удалённым файл, на который ссылается другая запись', () => {
+    const next = removeItem(map, 'Физика', '1');
+    expect(removedAttachmentIds(map, next)).toEqual([]);
+  });
+
+  it('удаляет файл, когда последняя ссылка ушла', () => {
+    const next = removeItems(removeItem(map, 'Физика', '1'), 'Физика', ['2']);
+    expect(removedAttachmentIds(map, next)).toEqual(['f1']);
   });
 });
 

@@ -82,6 +82,39 @@ export type RecordFile = Attachment & { blob: Blob };
 export type ArchiveRetention =
   'immediate' | 'day' | 'week' | 'month' | 'twoMonths' | 'threeMonths' | 'sixMonths' | 'year';
 
+export type ColorSchemeValue = 'auto' | 'light' | 'dark';
+
+// Пользовательские настройки, которые переносятся резервной копией.
+export type BackupSettings = {
+  homeworkEnabled: boolean;
+  archiveRetention: ArchiveRetention;
+  colorScheme: ColorSchemeValue;
+  deselectedPairs: string[];
+  gymPairs: string[];
+  disabledExtraDisciplines: string[];
+};
+
+export type BackupKind = 'full' | 'homework';
+
+// Вложение в файле копии: метаданные плюс blob в base64 — JSON не умеет двоичные данные.
+export type BackupFile = Attachment & { dataBase64: string };
+
+export type BackupPayload = {
+  settings?: BackupSettings;
+  homework: {
+    records: RecordsMap;
+    files: BackupFile[];
+  };
+};
+
+export type BackupEnvelope = {
+  app: string;
+  formatVersion: number;
+  kind: BackupKind;
+  exportedAt: string;
+  data: BackupPayload;
+};
+
 export type LectureStatus = 'ongoing' | 'upcoming';
 
 export type LectureTimeState = {
