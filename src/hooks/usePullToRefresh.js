@@ -35,12 +35,20 @@ export function usePullToRefresh(onRefresh) {
   const dragging = useRef(false);
   const lastClientY = useRef(0);
   const refreshingRef = useRef(false);
-  refreshingRef.current = refreshing;
 
   // onRefresh пересоздаётся родителем каждый рендер, поэтому держим в ref: иначе эффект
   // ниже перезапускался бы, отменял rAF и возврат (или reload) не срабатывал.
   const onRefreshRef = useRef(onRefresh);
-  onRefreshRef.current = onRefresh;
+
+  // Синхронизация ref'ов — эффектом, а не присваиванием в теле рендера: обработчики
+  // касаний читают их уже после коммита, а линтер не даёт мутировать ref при рендере.
+  useEffect(() => {
+    refreshingRef.current = refreshing;
+  }, [refreshing]);
+
+  useEffect(() => {
+    onRefreshRef.current = onRefresh;
+  }, [onRefresh]);
 
   const onTouchStart = useCallback((e) => {
     if (refreshingRef.current) return;
