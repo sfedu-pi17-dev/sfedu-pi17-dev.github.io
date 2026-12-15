@@ -14,7 +14,19 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
-    "type-coverage": "type-coverage --at-least 97 --strict --ignore-files \"src/components/**/*.jsx\""
+    "type-coverage": "type-coverage --at-least 97 --strict --ignore-files \"src/components/**/*.jsx\"",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test",
+    "check:full": "npm run check && npm run type-coverage && npm run test:coverage",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{css,json,yml,yaml,html}": [
+      "prettier --write"
+    ]
   },
   "dependencies": {
     "@mantine/core": "^9.6.1",
@@ -43,7 +55,9 @@
     "eslint-plugin-testing-library": "^7.16.3",
     "fake-indexeddb": "^6.2.9",
     "globals": "^17.11.0",
+    "husky": "^9.1.7",
     "jsdom": "^29.1.1",
+    "lint-staged": "^17.7.0",
     "prettier": "^3.10.3",
     "type-coverage": "^2.31.3",
     "typescript": "^5.9.3",
