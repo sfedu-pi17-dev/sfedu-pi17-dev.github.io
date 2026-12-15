@@ -23,6 +23,7 @@
 - `npm run lint` — ESLint (React-правила, сортировка импортов, type-aware правила для `.ts`/`.tsx`).
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm test` — Vitest; `npm run test:watch` — в режиме наблюдения.
+- `npm run type-coverage` — доля типизированных идентификаторов (порог 97%, базовый замер на 15.12.2026 — 97,61%); файлы `src/components/**/*.jsx` пока исключены.
 - `npm run format` / `npm run format:check` — Prettier.
 - Перед коммитом прогонять `format:check`, `lint`, `typecheck`, `test`, `build` — по отдельности или полным набором (см. `check`/`check:full`).
 
