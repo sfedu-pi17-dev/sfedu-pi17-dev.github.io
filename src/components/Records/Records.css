@@ -718,9 +718,11 @@
    а не пилюля. Разделитель отделяет форматирование от вложений. */
 .recordsEditorToolbar {
   display: flex;
+  /* Высота как у кнопки «Добавить» в списке: Mantine-кнопка размера sm */
+  height: calc(2.25rem * var(--mantine-scale));
   align-items: center;
   gap: 2px;
-  padding: 4px;
+  padding: 0 4px;
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-xl);
   background-color: var(--mantine-color-gray-2);
@@ -751,7 +753,8 @@
 
 .recordsEditorToolIcon {
   flex: 1 1 0;
-  padding: 9px 0;
+  align-self: stretch;
+  padding: 0;
 }
 
 .recordsEditorToolbarDivider {
