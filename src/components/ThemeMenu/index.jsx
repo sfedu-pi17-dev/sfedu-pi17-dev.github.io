@@ -10,12 +10,12 @@ import {
   IconArchive,
 } from '@tabler/icons-react';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt.js';
-import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/homework.js';
+import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/records.js';
 import './ThemeMenu.css';
 
 export default function ThemeMenu({
-  homeworkEnabled,
-  onToggleHomework,
+  recordsEnabled,
+  onToggleRecords,
   archiveRetention,
   onChangeArchiveRetention,
 }) {
@@ -67,13 +67,13 @@ export default function ThemeMenu({
         {/* Галочка — как у выбранной темы: пункт работает как переключатель */}
         <Menu.Item
           leftSection={<IconChecklist size={14} />}
-          rightSection={homeworkEnabled ? <IconCheck size={14} /> : null}
-          color={homeworkEnabled ? 'blue' : undefined}
-          onClick={onToggleHomework}
+          rightSection={recordsEnabled ? <IconCheck size={14} /> : null}
+          color={recordsEnabled ? 'blue' : undefined}
+          onClick={onToggleRecords}
         >
           Записи по дисциплинам (тестируется)
         </Menu.Item>
-        {homeworkEnabled && (
+        {recordsEnabled && (
           <Menu.Sub>
             <Menu.Sub.Target>
               <Menu.Sub.Item leftSection={<IconArchive size={14} />}>

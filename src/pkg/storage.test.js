@@ -9,15 +9,15 @@ import {
   saveGymPairs,
   loadDisabledExtraDisciplines,
   saveDisabledExtraDisciplines,
-  loadHomeworkEnabled,
-  saveHomeworkEnabled,
+  loadRecordsEnabled,
+  saveRecordsEnabled,
   loadArchiveRetention,
   saveArchiveRetention,
-  loadHomework,
-  persistHomework,
-  loadHomeworkFile,
+  loadRecords,
+  persistRecords,
+  loadRecordFile,
 } from './storage.js';
-import { ITEM_KIND_NOTE } from './homework.js';
+import { ITEM_KIND_NOTE } from './records.js';
 
 // Мок localStorage поднимаем на уровень модуля, чтобы оба describe (кэш и выбор
 // иностранной пары) делили один и тот же изолированный стор.
@@ -34,7 +34,7 @@ function createStorageMock() {
   };
 }
 
-function deleteHomeworkDb() {
+function deleteRecordsDb() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase('sfedu.homework');
     request.onsuccess = () => resolve();
@@ -45,7 +45,7 @@ function deleteHomeworkDb() {
 
 beforeEach(async () => {
   globalThis.localStorage = createStorageMock();
-  await deleteHomeworkDb();
+  await deleteRecordsDb();
 });
 
 afterAll(() => {
@@ -144,21 +144,21 @@ describe('выключенные доборные пары', () => {
   });
 });
 
-describe('настройка «Домашние задания»', () => {
+describe('настройка «Записи по дисциплинам»', () => {
   it('по умолчанию выключена', () => {
-    expect(loadHomeworkEnabled()).toBe(false);
+    expect(loadRecordsEnabled()).toBe(false);
   });
 
   it('включение переживает перезапуск', () => {
-    saveHomeworkEnabled(true);
-    expect(loadHomeworkEnabled()).toBe(true);
+    saveRecordsEnabled(true);
+    expect(loadRecordsEnabled()).toBe(true);
     expect(localStorage.getItem('sfedu.homeworkEnabled')).toBe('true');
   });
 
   it('выключение убирает ключ', () => {
-    saveHomeworkEnabled(true);
-    saveHomeworkEnabled(false);
-    expect(loadHomeworkEnabled()).toBe(false);
+    saveRecordsEnabled(true);
+    saveRecordsEnabled(false);
+    expect(loadRecordsEnabled()).toBe(false);
     expect(localStorage.getItem('sfedu.homeworkEnabled')).toBeNull();
   });
 });
@@ -182,9 +182,9 @@ describe('срок хранения архива', () => {
   });
 });
 
-describe('домашние задания в IndexedDB', () => {
+describe('записи в IndexedDB', () => {
   it('по умолчанию пустой объект', async () => {
-    expect(await loadHomework()).toEqual({});
+    expect(await loadRecords()).toEqual({});
   });
 
   it('сохраняет и загружает списки по дисциплинам', async () => {
@@ -192,28 +192,28 @@ describe('домашние задания в IndexedDB', () => {
       Физика: [{ id: '1', text: 'Лаба 3' }],
       Химия: [{ id: '2', text: 'Задачи', archivedAt: 100 }],
     };
-    await persistHomework(map);
-    expect(await loadHomework()).toEqual(map);
+    await persistRecords(map);
+    expect(await loadRecords()).toEqual(map);
   });
 
   it('сохраняет вид «заметка» при загрузке', async () => {
     const map = { Физика: [{ id: 'n1', text: 'Конспект', kind: ITEM_KIND_NOTE }] };
-    await persistHomework(map);
-    expect(await loadHomework()).toEqual(map);
+    await persistRecords(map);
+    expect(await loadRecords()).toEqual(map);
   });
 
   it('удаляет из БД дисциплины, которых больше нет в map', async () => {
     const chemistry = [{ id: '2', text: 'Задачи', archivedAt: 100 }];
-    await persistHomework({
+    await persistRecords({
       Физика: [{ id: '1', text: 'Лаба 3' }],
       Химия: chemistry,
     });
-    await persistHomework({ Химия: chemistry });
-    expect(await loadHomework()).toEqual({ Химия: chemistry });
+    await persistRecords({ Химия: chemistry });
+    expect(await loadRecords()).toEqual({ Химия: chemistry });
   });
 
   it('отбрасывает невалидные записи, обрезает ключи, текст и метаданные файлов', async () => {
-    await persistHomework({
+    await persistRecords({
       '  Физика  ': [
         {
           id: ' 1 ',
@@ -239,7 +239,7 @@ describe('домашние задания в IndexedDB', () => {
       '   ': [{ id: '3', text: 'пустой ключ' }],
       Биология: [],
     });
-    expect(await loadHomework()).toEqual({
+    expect(await loadRecords()).toEqual({
       Физика: [
         {
           id: '1',
@@ -259,13 +259,13 @@ describe('домашние задания в IndexedDB', () => {
   });
 
   it('сохраняет createdAt и валидный дедлайн, отбрасывает невалидный', async () => {
-    await persistHomework({
+    await persistRecords({
       Физика: [
         { id: '1', text: 'Лаба', createdAt: 12345, deadline: '2026-12-18' },
         { id: '2', text: 'Лаба 2', createdAt: -5, deadline: '2026-02-31' },
       ],
     });
-    expect(await loadHomework()).toEqual({
+    expect(await loadRecords()).toEqual({
       Физика: [
         { id: '1', text: 'Лаба', createdAt: 12345, deadline: '2026-12-18' },
         { id: '2', text: 'Лаба 2' },
@@ -275,7 +275,7 @@ describe('домашние задания в IndexedDB', () => {
 
   it('сохраняет и отдаёт содержимое файла', async () => {
     const blob = new Blob(['hello'], { type: 'text/plain' });
-    await persistHomework(
+    await persistRecords(
       {
         Физика: [
           {
@@ -287,19 +287,19 @@ describe('домашние задания в IndexedDB', () => {
       },
       [{ id: 'f1', name: 'note.txt', type: 'text/plain', size: 5, blob }],
     );
-    const record = await loadHomeworkFile('f1');
+    const record = await loadRecordFile('f1');
     expect(record.name).toBe('note.txt');
     expect(await record.blob.text()).toBe('hello');
   });
 
   it('удаляет файл по id', async () => {
     const blob = new Blob(['hello'], { type: 'text/plain' });
-    await persistHomework({}, [{ id: 'f1', name: 'note.txt', type: 'text/plain', size: 5, blob }]);
-    await persistHomework({}, [], ['f1']);
-    expect(await loadHomeworkFile('f1')).toBeNull();
+    await persistRecords({}, [{ id: 'f1', name: 'note.txt', type: 'text/plain', size: 5, blob }]);
+    await persistRecords({}, [], ['f1']);
+    expect(await loadRecordFile('f1')).toBeNull();
   });
 
   it('неизвестный файл -> null', async () => {
-    expect(await loadHomeworkFile('nope')).toBeNull();
+    expect(await loadRecordFile('nope')).toBeNull();
   });
 });

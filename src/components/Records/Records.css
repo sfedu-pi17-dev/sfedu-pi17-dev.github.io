@@ -1,6 +1,6 @@
 /* Кнопка в строке пары: те же габариты и нейтральный вид, что у кнопки-точек.
    position: relative — для абсолютного бейджа в углу. */
-.homeworkBtn {
+.recordsBtn {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -16,24 +16,24 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.homeworkBtn:hover {
+.recordsBtn:hover {
   background-color: var(--mantine-color-default-hover);
   color: var(--mantine-color-text);
 }
 
 /* Активный цвет — когда на странице дисциплины есть записи (тот же синий, что у выбранного дня) */
-.homeworkBtnActive,
-.homeworkBtnActive:hover {
+.recordsBtnActive,
+.recordsBtnActive:hover {
   color: var(--mantine-color-blue-filled);
 }
 
 /* Исключённая пара: значок остаётся точкой входа, но не акцентирует внимание */
-.homeworkBtnDimmed,
-.homeworkBtnDimmed:hover {
+.recordsBtnDimmed,
+.recordsBtnDimmed:hover {
   color: var(--mantine-color-dimmed);
 }
 
-.homeworkBadge {
+.recordsBadge {
   position: absolute;
   top: -3px;
   right: -3px;
@@ -49,7 +49,7 @@
   text-align: center;
 }
 
-.homeworkList {
+.recordsList {
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-sm);
@@ -57,7 +57,7 @@
 
 /* Переключатель видов записи над списком; отступ отделяет его от карточек
    так же, как сами карточки отстоят друг от друга. */
-.homeworkFilter {
+.recordsFilter {
   margin-bottom: var(--mantine-spacing-sm);
 }
 
@@ -65,7 +65,7 @@
    видимой рамки/фона нет, он только раскладывает карточки.
    Поверхность та же, что у строк пар в расписании (--mantine-color-default),
    поэтому в тёмной теме карточки не темнее карточки расписания. */
-.homeworkItem {
+.recordsItem {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -76,44 +76,44 @@
   box-shadow: var(--mantine-shadow-sm);
 }
 
-.homeworkItem .mantine-Checkbox-input {
+.recordsItem .mantine-Checkbox-input {
   border-radius: 50%;
 }
 
 /* Пока идёт перенос в архив, содержимое задания недоступно и приглушено */
-.homeworkItemArchiving .homeworkNoteContent,
-.homeworkItemArchiving .homeworkChevron {
+.recordsItemArchiving .recordsNoteContent,
+.recordsItemArchiving .recordsChevron {
   opacity: 0.5;
 }
 
 /* Режим сортировки: карточки слегка покачиваются, как в iOS, а соседние
    освобождают место плавным сдвигом (top, без влияния на раскладку списка).
    Кнопки и чекбоксы на время режима не реагируют на тапы. */
-.homeworkListSorting .homeworkItem {
+.recordsListSorting .recordsItem {
   transition: top 0.18s ease;
-  animation: homeworkWiggle 0.28s ease-in-out infinite alternate;
+  animation: recordsWiggle 0.28s ease-in-out infinite alternate;
   cursor: grabbing;
 }
 
-.homeworkListSorting .homeworkItem:nth-child(even) {
+.recordsListSorting .recordsItem:nth-child(even) {
   animation-delay: 0.14s;
 }
 
-.homeworkListSorting .homeworkItem button,
-.homeworkListSorting .homeworkItem input,
-.homeworkListSorting .homeworkItem label {
+.recordsListSorting .recordsItem button,
+.recordsListSorting .recordsItem input,
+.recordsListSorting .recordsItem label {
   pointer-events: none;
 }
 
 /* Перетаскиваемая карточка едет за пальцем ровно, без покачивания и перехода:
    соседние карточки анимируются, сама она должна следовать за курсором. */
-.homeworkListSorting .homeworkItemDragging {
+.recordsListSorting .recordsItemDragging {
   transition: none;
   animation: none;
   cursor: grabbing;
 }
 
-@keyframes homeworkWiggle {
+@keyframes recordsWiggle {
   from {
     transform: rotate(-0.4deg);
   }
@@ -124,7 +124,7 @@
 }
 
 /* Перетаскиваемая карточка приподнята над соседними и не сливается с ними */
-.homeworkItemDragging {
+.recordsItemDragging {
   z-index: 3;
   box-shadow: var(--mantine-shadow-lg);
   border-color: var(--mantine-color-blue-4);
@@ -132,7 +132,7 @@
 }
 
 /* Дедлайн под телом задания; год в нём выводится только для других лет */
-.homeworkDeadline {
+.recordsDeadline {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -145,7 +145,7 @@
 
 /* Дедлайн приходится на день следующей пары — пропустить его нельзя,
    поэтому акцентный (синий) фон, как у выбранного дня в расписании */
-.homeworkDeadlineUrgent {
+.recordsDeadlineUrgent {
   padding: 0 8px;
   border-radius: 999px;
   background: var(--mantine-color-blue-filled);
@@ -154,19 +154,19 @@
 }
 
 /* Двойной класс нужен, чтобы перебить margin: 0 у Mantine Text */
-.homeworkItem .homeworkCreatedDate {
+.recordsItem .recordsCreatedDate {
   margin-top: 4px;
   margin-left: 28px;
 }
 
-.homeworkArchivedIcon {
+.recordsArchivedIcon {
   flex-shrink: 0;
   margin-top: 3px;
   color: var(--mantine-color-dimmed);
 }
 
 /* Заметка без чекбокса: иконка занимает его место, чтобы тексты не съезжали */
-.homeworkNoteIcon {
+.recordsNoteIcon {
   flex-shrink: 0;
   margin-top: 3px;
   color: var(--mantine-color-dimmed);
@@ -174,7 +174,7 @@
 
 /* В архивных карточках долгое нажатие включает выделение, поэтому нативное
    выделение текста и меню долгого нажатия там только мешают */
-.homeworkItemSelectable {
+.recordsItemSelectable {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -182,7 +182,7 @@
 
 /* Режим выделения в архиве: кружок на месте иконки архива и подсветка
    выбранной карточки, как у выбранного дня в расписании */
-.homeworkSelectMark {
+.recordsSelectMark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -195,12 +195,12 @@
   color: var(--mantine-color-white);
 }
 
-.homeworkSelectMarkOn {
+.recordsSelectMarkOn {
   border-color: var(--mantine-color-blue-filled);
   background: var(--mantine-color-blue-filled);
 }
 
-.homeworkItemSelected {
+.recordsItemSelected {
   border-color: var(--mantine-color-blue-filled);
   background-color: var(--mantine-color-blue-light);
 }
@@ -209,13 +209,13 @@
    нижняя кнопка/панель уезжает за край), а делит высоту между шапкой,
    прокручиваемым содержимым и панелью внизу. Так включение выделения или
    появление кнопки не сдвигает карточки. */
-.homeworkPinnedContent.homeworkPinnedContent {
+.recordsPinnedContent.recordsPinnedContent {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.homeworkPinnedBody.homeworkPinnedBody {
+.recordsPinnedBody.recordsPinnedBody {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -223,7 +223,7 @@
   overflow: hidden;
 }
 
-.homeworkPinnedLayout {
+.recordsPinnedLayout {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -233,7 +233,7 @@
 
 /* Точка начального фокуса модалки: нулевая и абсолютная, чтобы не занимать
    место в раскладке и не открывать клавиатуру. */
-.homeworkEditorFocusAnchor {
+.recordsEditorFocusAnchor {
   position: absolute;
   width: 0;
   height: 0;
@@ -242,7 +242,7 @@
 
 /* Копия заголовка карточки во время перехода в редактор и обратно. Лежит поверх
    модалки, чтобы проявляющийся фон страницы не гасил её вместе с собой. */
-.homeworkEditorFlyTitle {
+.recordsEditorFlyTitle {
   position: fixed;
   z-index: 5000;
   overflow: hidden;
@@ -252,7 +252,7 @@
   pointer-events: none;
 }
 
-.homeworkPinnedScroll {
+.recordsPinnedScroll {
   flex: 1;
   min-height: 0;
   /* Перетаскиваемая карточка уезжает за границы translate'ом и расширяет область
@@ -264,26 +264,26 @@
 
 /* Кнопки «Удалить выделенные», «Удалить все», «Отмена» внизу экрана архива.
    Промежутки такие же, как между карточками и между кнопками и списком. */
-.homeworkSelectionActions {
+.recordsSelectionActions {
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-sm);
 }
 
-.homeworkItem .homeworkArchivedDate {
+.recordsItem .recordsArchivedDate {
   margin-top: 4px;
   margin-left: 28px;
 }
 
 /* Полоска трёхсекундной задержки перед отправкой в архив и кнопка отмены */
-.homeworkArchiveRow {
+.recordsArchiveRow {
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
   margin: 6px 0 0 28px;
 }
 
-.homeworkArchiveBar {
+.recordsArchiveBar {
   position: relative;
   flex: 1;
   height: 4px;
@@ -292,24 +292,24 @@
   overflow: hidden;
 }
 
-.homeworkArchiveBar::after {
+.recordsArchiveBar::after {
   content: '';
   position: absolute;
   inset: 0 auto 0 0;
   width: 0;
   border-radius: inherit;
   background: var(--mantine-color-blue-filled);
-  animation: homeworkArchiveFill 3s linear forwards;
+  animation: recordsArchiveFill 3s linear forwards;
 }
 
-@keyframes homeworkArchiveFill {
+@keyframes recordsArchiveFill {
   to {
     width: 100%;
   }
 }
 
 /* Заголовок и тело занимают всю ширину между чекбоксом и кнопками */
-.homeworkNoteContent {
+.recordsNoteContent {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -318,7 +318,7 @@
 }
 
 /* Свёрнутый текст без заголовка — две строки с многоточием */
-.homeworkExcerpt {
+.recordsExcerpt {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -327,7 +327,7 @@
 }
 
 /* Под заголовком тело — одна приглушённая строка-превью, как в заметках */
-.homeworkPreview {
+.recordsPreview {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
@@ -337,7 +337,7 @@
 
 /* Фото в тексте задания — маленький квадрат на отдельной строке: вложение
    никогда не разрывает абзац, а текст до и после остаётся читаемым. */
-.homeworkImage {
+.recordsImage {
   display: flex;
   width: 100px;
   height: 100px;
@@ -351,7 +351,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.homeworkImage img {
+.recordsImage img {
   display: block;
   width: 100%;
   height: 100%;
@@ -360,7 +360,7 @@
 
 /* Фото в карточке переносятся на новую строку, когда ряд не помещается:
    горизонтальный скролл резал крайнее фото и оставлял полосу прокрутки. */
-.homeworkPhotoStrip {
+.recordsPhotoStrip {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -368,13 +368,13 @@
   margin: 4px 0;
 }
 
-.homeworkPhotoStrip .homeworkImage {
+.recordsPhotoStrip .recordsImage {
   flex: 0 0 auto;
   margin: 0;
 }
 
 /* Файл в тексте: иконка и подпись отдельной строкой, как и фото */
-.homeworkInlineFile {
+.recordsInlineFile {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -394,16 +394,16 @@
 }
 
 /* Полноэкранный просмотр фото: тёмный фон, снимок по центру, крестик поверх */
-.homeworkViewerContent,
-.homeworkViewerBody {
+.recordsViewerContent,
+.recordsViewerBody {
   background: #000;
 }
 
-.homeworkViewerBody {
+.recordsViewerBody {
   padding: 0 !important;
 }
 
-.homeworkViewer {
+.recordsViewer {
   position: relative;
   display: flex;
   align-items: center;
@@ -415,7 +415,7 @@
 
 /* Сцена ловит жесты (щипок, двойной тап, перетаскивание), поэтому браузерные
    жесты прокрутки и зума на ней выключены: touch-action: none. */
-.homeworkViewerStage {
+.recordsViewerStage {
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -427,7 +427,7 @@
    большие сжимаются без обрезки.
    transform-origin в левом верхнем углу — тогда координаты жестов совпадают
    с координатами сцены, а сдвиг при зуме считается без поправки на центр. */
-.homeworkViewerImage {
+.recordsViewerImage {
   display: block;
   width: 100%;
   height: 100%;
@@ -441,20 +441,20 @@
 }
 
 /* Лупа без плюса — намёк, что двойной щелчок вернёт исходный масштаб */
-.homeworkViewerImageZoomed {
+.recordsViewerImageZoomed {
   cursor: zoom-out;
 }
 
 /* Пока жест идёт, картинка идёт за пальцем без инерции перехода */
-.homeworkViewerStageGesturing .homeworkViewerImage {
+.recordsViewerStageGesturing .recordsViewerImage {
   transition: none;
 }
 
-.homeworkViewerStageGesturing .homeworkViewerImageZoomed {
+.recordsViewerStageGesturing .recordsViewerImageZoomed {
   cursor: grabbing;
 }
 
-.homeworkViewerClose {
+.recordsViewerClose {
   position: fixed;
   top: 12px;
   right: 12px;
@@ -475,7 +475,7 @@
 
 /* Стрелки появляются только с той стороны, где есть соседнее фото: в задании
    с одним снимком просмотр остаётся чистым. */
-.homeworkViewerNav {
+.recordsViewerNav {
   position: fixed;
   top: 50%;
   z-index: 10;
@@ -494,17 +494,17 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.homeworkViewerPrev {
+.recordsViewerPrev {
   left: 12px;
 }
 
-.homeworkViewerNext {
+.recordsViewerNext {
   right: 12px;
 }
 
 /* Редактор — страница заметки: текст живёт прямо на фоне, а не в карточке,
    поэтому тело заполняет весь экран и тап по пустому месту ставит курсор. */
-.homeworkEditor {
+.recordsEditor {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -515,12 +515,12 @@
 
 /* Вид записи — компактный переключатель над заголовком, а не на всю ширину:
    страница остаётся похожей на заметки, где текст начинается сверху. */
-.homeworkEditorKind {
+.recordsEditorKind {
   align-self: flex-start;
   max-width: 100%;
 }
 
-.homeworkEditorTitle {
+.recordsEditorTitle {
   width: 100%;
   padding: 0;
   border: none;
@@ -532,23 +532,23 @@
   line-height: 1.25;
 }
 
-.homeworkEditorTitle::placeholder {
+.recordsEditorTitle::placeholder {
   color: var(--mantine-color-placeholder);
   font-weight: 400;
 }
 
-.homeworkEditorTitle:focus {
+.recordsEditorTitle:focus {
   outline: none;
 }
 
-.homeworkEditorDeadlineWrap {
+.recordsEditorDeadlineWrap {
   position: relative;
   display: inline-flex;
   align-self: flex-start;
   max-width: 100%;
 }
 
-.homeworkEditorDeadline {
+.recordsEditorDeadline {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -560,7 +560,7 @@
 
 /* Место под календарь резервируется сразу, а сам он проявляется только после
    клика по строке — без скачка текста влево-вправо. */
-.homeworkEditorDeadlineIcon {
+.recordsEditorDeadlineIcon {
   display: inline-flex;
   width: 14px;
   height: 14px;
@@ -568,11 +568,11 @@
   transition: opacity 0.12s ease;
 }
 
-.homeworkEditorDeadlineActive .homeworkEditorDeadlineIcon {
+.recordsEditorDeadlineActive .recordsEditorDeadlineIcon {
   opacity: 1;
 }
 
-.homeworkEditorDateInput {
+.recordsEditorDateInput {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -583,7 +583,7 @@
   cursor: pointer;
 }
 
-.homeworkEditorBody {
+.recordsEditorBody {
   flex: 1 1 auto;
   min-height: 72px;
   padding-top: var(--mantine-spacing-sm);
@@ -595,19 +595,19 @@
   outline: none;
 }
 
-.homeworkEditorBodyEmpty::before {
+.recordsEditorBodyEmpty::before {
   content: attr(data-placeholder);
   color: var(--mantine-color-placeholder);
   pointer-events: none;
 }
 
-.homeworkNewTaskBtn.homeworkNewTaskBtn {
+.recordsNewTaskBtn.recordsNewTaskBtn {
   border-radius: var(--mantine-radius-xl);
 }
 
 /* Скругление панели и её кнопок — как у «Нового задания»: мягкий прямоугольник,
    а не пилюля. Разделитель отделяет форматирование от вложений. */
-.homeworkEditorToolbar {
+.recordsEditorToolbar {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -618,11 +618,11 @@
   box-shadow: var(--mantine-shadow-sm);
 }
 
-[data-mantine-color-scheme='dark'] .homeworkEditorToolbar {
+[data-mantine-color-scheme='dark'] .recordsEditorToolbar {
   background-color: var(--mantine-color-dark-7);
 }
 
-.homeworkEditorTool {
+.recordsEditorTool {
   display: inline-flex;
   flex: 1;
   align-items: center;
@@ -641,12 +641,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.homeworkEditorToolIcon {
+.recordsEditorToolIcon {
   flex: 1 1 0;
   padding: 9px 0;
 }
 
-.homeworkEditorToolbarDivider {
+.recordsEditorToolbarDivider {
   flex: 0 0 auto;
   width: 1px;
   height: 24px;
@@ -654,27 +654,27 @@
   background-color: var(--mantine-color-default-border);
 }
 
-.homeworkEditorTool:hover {
+.recordsEditorTool:hover {
   background: var(--mantine-color-default-hover);
 }
 
 /* Кнопка показывает формат текущего выделения: вернувшись к уже жирному
    тексту, пользователь видит, что оно жирное, а не нажимает вслепую. */
-.homeworkEditorToolOn,
-.homeworkEditorToolOn:hover {
+.recordsEditorToolOn,
+.recordsEditorToolOn:hover {
   background-color: var(--mantine-color-blue-light);
   color: var(--mantine-color-blue-light-color);
 }
 
 /* Заголовок и чеклист внутри тела — инлайн-элементы: так строка остаётся
    строкой в потоке, а разметка переживает сохранение в html. */
-.homeworkEditorHeading {
+.recordsEditorHeading {
   font-size: 20px;
   font-weight: 700;
   line-height: 1.3;
 }
 
-.homeworkEditorCheck {
+.recordsEditorCheck {
   display: inline-block;
   width: 16px;
   height: 16px;
@@ -685,12 +685,12 @@
   cursor: pointer;
 }
 
-.homeworkEditorCheck[data-checked='true'] {
+.recordsEditorCheck[data-checked='true'] {
   border-color: var(--mantine-color-blue-6);
   background-color: var(--mantine-color-blue-6);
 }
 
-.homeworkEditorCheck[data-checked='true']::after {
+.recordsEditorCheck[data-checked='true']::after {
   content: '';
   display: block;
   width: 4px;
@@ -704,7 +704,7 @@
 /* Чипы вложений внутри contentEditable: фото 100×100 и файл с иконкой и именем.
    Это блоки, поэтому каждое вложение всегда начинается с новой строки; при
    перетаскивании чип можно ставить между абзацами и другими вложениями. */
-.homeworkEditorChip {
+.recordsEditorChip {
   display: flex;
   align-items: center;
   width: fit-content;
@@ -718,12 +718,12 @@
 }
 
 /* Пока идёт перенос, оригинал бледнеет, а за пальцем едет копия */
-.homeworkEditorChipGhost {
+.recordsEditorChipGhost {
   opacity: 0.25;
 }
 
 /* Двойной класс перебивает position: relative у фото-чипа */
-.homeworkEditorChip.homeworkEditorChipClone {
+.recordsEditorChip.recordsEditorChipClone {
   position: fixed;
   z-index: 4000;
   margin: 0;
@@ -733,7 +733,7 @@
   box-shadow: 0 6px 18px rgb(0 0 0 / 25%);
 }
 
-.homeworkEditorDropLine {
+.recordsEditorDropLine {
   position: fixed;
   z-index: 3999;
   height: 2px;
@@ -742,14 +742,14 @@
   pointer-events: none;
 }
 
-.homeworkEditorDragging,
-.homeworkEditorDragging * {
+.recordsEditorDragging,
+.recordsEditorDragging * {
   cursor: grabbing !important;
 }
 
 /* Фото — инлайн-блок: несколько фото подряд встают в ряд и переносятся
    на следующую строку только когда заканчивается ширина. */
-.homeworkEditorPhoto {
+.recordsEditorPhoto {
   position: relative;
   display: inline-flex;
   vertical-align: top;
@@ -761,14 +761,14 @@
   overflow: hidden;
 }
 
-.homeworkEditorPhoto img {
+.recordsEditorPhoto img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.homeworkEditorFile {
+.recordsEditorFile {
   gap: 4px;
   max-width: 220px;
   padding: 3px 4px 3px 6px;
@@ -778,21 +778,21 @@
   line-height: 16px;
 }
 
-.homeworkEditorFileIcon {
+.recordsEditorFileIcon {
   display: inline-flex;
   flex-shrink: 0;
   color: var(--mantine-color-dimmed);
 }
 
-.homeworkEditorChipName {
+.recordsEditorChipName {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.homeworkEditorPhotoRemove,
-.homeworkEditorChipRemove {
+.recordsEditorPhotoRemove,
+.recordsEditorChipRemove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -805,7 +805,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.homeworkEditorPhotoRemove {
+.recordsEditorPhotoRemove {
   position: absolute;
   top: 2px;
   right: 2px;
@@ -816,26 +816,26 @@
   color: #fff;
 }
 
-.homeworkEditorChipRemove {
+.recordsEditorChipRemove {
   width: 18px;
   height: 18px;
   color: var(--mantine-color-dimmed);
 }
 
-.homeworkEditorChipRemove:hover {
+.recordsEditorChipRemove:hover {
   color: var(--mantine-color-red-6);
 }
 
-.homeworkFileName {
+.recordsFileName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Шапка экрана ДЗ повторяет шапку главной (см. .appHeader в App.css), только без меню.
+/* Шапка экрана записей повторяет шапку главной (см. .appHeader в App.css), только без меню.
    Двойной класс — чтобы перебить дефолтные стили шапки модалки независимо от порядка
    подключения CSS: Mantine-стили могут оказаться ниже по каскаду. */
-.homeworkScreenHeader.homeworkScreenHeader {
+.recordsScreenHeader.recordsScreenHeader {
   height: 48px;
   min-height: 48px;
   padding: 0 var(--mantine-spacing-md);
@@ -843,30 +843,30 @@
   border-bottom: none;
 }
 
-[data-mantine-color-scheme='dark'] .homeworkScreenHeader.homeworkScreenHeader {
+[data-mantine-color-scheme='dark'] .recordsScreenHeader.recordsScreenHeader {
   background-color: var(--mantine-color-dark-7);
 }
 
 /* Фон экрана как у главной: серая подложка, а карточками стали сами задачи.
    Скроллит контент модалки (overflow-y: auto у Mantine), шапка залипает. */
-.homeworkScreenContent.homeworkScreenContent {
+.recordsScreenContent.recordsScreenContent {
   background-color: var(--mantine-color-gray-2);
 }
 
-[data-mantine-color-scheme='dark'] .homeworkScreenContent.homeworkScreenContent {
+[data-mantine-color-scheme='dark'] .recordsScreenContent.recordsScreenContent {
   background-color: var(--mantine-color-dark-7);
 }
 
 /* Отступ как у AppShell.Main (padding="sm") на главной — двойной padding
    шапки/тела модалки нам не нужен. */
-.homeworkScreenBody.homeworkScreenBody {
+.recordsScreenBody.recordsScreenBody {
   padding: var(--mantine-spacing-sm);
 }
 
 /* Страница редактирования привязана к видимой области: когда открывается
    клавиатура, visualViewport уменьшается, и окно сжимается вместе с ним —
    поля и кнопка «Сохранить» не прячутся под клавиатурой. */
-.homeworkEditorScreenContent.homeworkEditorScreenContent {
+.recordsEditorScreenContent.recordsEditorScreenContent {
   position: fixed;
   top: var(--sfedu-vv-top, 0);
   left: 0;
@@ -880,22 +880,22 @@
 
 /* В тёмной теме фон экрана задан правилом с атрибутом схемы — оно специфичнее,
    поэтому страницу переопределяем так же. */
-[data-mantine-color-scheme='dark'] .homeworkEditorScreenContent.homeworkEditorScreenContent {
+[data-mantine-color-scheme='dark'] .recordsEditorScreenContent.recordsEditorScreenContent {
   background-color: var(--mantine-color-default);
 }
 
 /* В редакторе шапка сливается со страницей записи: шва между ними быть не должно. */
-.homeworkEditorScreenContent .homeworkScreenHeader.homeworkScreenHeader {
+.recordsEditorScreenContent .recordsScreenHeader.recordsScreenHeader {
   background-color: var(--mantine-color-default);
 }
 
-[data-mantine-color-scheme='dark'] .homeworkEditorScreenContent .homeworkScreenHeader.homeworkScreenHeader {
+[data-mantine-color-scheme='dark'] .recordsEditorScreenContent .recordsScreenHeader.recordsScreenHeader {
   background-color: var(--mantine-color-default);
 }
 
 /* Заголовок карточки — визуально главный элемент: крупнее тела, жирный,
    не больше двух строк (дальше обрезаем, полный текст — в подсказке title). */
-.homeworkItem .homeworkTitle {
+.recordsItem .recordsTitle {
   font-size: 17px;
   line-height: 1.3;
   display: -webkit-box;
@@ -909,7 +909,7 @@
 
 /* Обёртка заголовка в шапке модалки по умолчанию не сжимается: без этого
    длинное название распирало бы шапку и обрезалось краем экрана, а не троеточием. */
-.homeworkScreenHeader .mantine-Modal-title {
+.recordsScreenHeader .mantine-Modal-title {
   flex: 1;
   min-width: 0;
 }
@@ -917,7 +917,7 @@
 /* Заголовок шапки с названием дисциплины: одна строка, длинное обрезаем троеточием.
    text-wrap перебиваем явно: Mantine Title задаёт его через переменную и иначе
    разрешает перенос, из-за чего text-overflow не срабатывает. */
-.homeworkScreenHeader .homeworkScreenTitle {
+.recordsScreenHeader .recordsScreenTitle {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -927,7 +927,7 @@
 }
 
 /* Длинный текст переносится, не распирая строку и не выталкивая корзину */
-.homeworkText {
+.recordsText {
   min-width: 0;
   overflow-wrap: break-word;
   word-break: break-word;
@@ -936,14 +936,14 @@
 }
 
 /* Форматирование из редактора в развёрнутой карточке: строка-заголовок и
-   чекбокс чеклиста. Разметку разбирает HomeworkRichText. */
-.homeworkCardHeading {
+   чекбокс чеклиста. Разметку разбирает RecordsRichText. */
+.recordsCardHeading {
   font-size: 17px;
   font-weight: 700;
   line-height: 1.35;
 }
 
-.homeworkCardCheck {
+.recordsCardCheck {
   display: inline-block;
   width: 14px;
   height: 14px;
@@ -953,12 +953,12 @@
   vertical-align: -2px;
 }
 
-.homeworkCardCheckOn {
+.recordsCardCheckOn {
   border-color: var(--mantine-color-blue-6);
   background-color: var(--mantine-color-blue-6);
 }
 
-.homeworkCardCheckOn::after {
+.recordsCardCheckOn::after {
   content: '';
   display: block;
   width: 3px;

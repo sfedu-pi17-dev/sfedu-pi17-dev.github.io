@@ -10,7 +10,7 @@ import {
   ITEM_KIND_NOTE,
   isArchiveRetention,
   isDateKey,
-} from './homework.js';
+} from './records.js';
 
 const STORAGE_KEY = 'sfedu.schedule';
 // Версия ФОРМАТА кэша (схема данных), а не сборки. Растёт только при изменении структуры
@@ -124,20 +124,21 @@ export function saveDisabledExtraDisciplines(names) {
 
 // Включены ли записи по дисциплинам. По умолчанию выключено; включается из меню настроек.
 // Отдельный ключ, без envelope — предпочтение пользователя.
-const HOMEWORK_ENABLED_KEY = 'sfedu.homeworkEnabled';
+// Имя ключа оставлено старым: смена строки потеряла бы настройку у пользователей.
+const RECORDS_ENABLED_KEY = 'sfedu.homeworkEnabled';
 
-export function loadHomeworkEnabled() {
+export function loadRecordsEnabled() {
   try {
-    return localStorage.getItem(HOMEWORK_ENABLED_KEY) === 'true';
+    return localStorage.getItem(RECORDS_ENABLED_KEY) === 'true';
   } catch {
     return false;
   }
 }
 
-export function saveHomeworkEnabled(enabled) {
+export function saveRecordsEnabled(enabled) {
   try {
-    if (enabled) localStorage.setItem(HOMEWORK_ENABLED_KEY, 'true');
-    else localStorage.removeItem(HOMEWORK_ENABLED_KEY);
+    if (enabled) localStorage.setItem(RECORDS_ENABLED_KEY, 'true');
+    else localStorage.removeItem(RECORDS_ENABLED_KEY);
   } catch {
     // приватный режим / переполнение хранилища — игнорируем
   }
@@ -145,11 +146,11 @@ export function saveHomeworkEnabled(enabled) {
 
 // Срок хранения выполненных заданий в архиве. Значение — ключ из ARCHIVE_RETENTION_MS;
 // по умолчанию месяц, поэтому отсутствующий или испорченный ключ не ломает настройку.
-const HOMEWORK_ARCHIVE_RETENTION_KEY = 'sfedu.homeworkArchiveRetention';
+const RECORDS_ARCHIVE_RETENTION_KEY = 'sfedu.homeworkArchiveRetention';
 
 export function loadArchiveRetention() {
   try {
-    const raw = localStorage.getItem(HOMEWORK_ARCHIVE_RETENTION_KEY);
+    const raw = localStorage.getItem(RECORDS_ARCHIVE_RETENTION_KEY);
     return isArchiveRetention(raw) ? raw : DEFAULT_ARCHIVE_RETENTION;
   } catch {
     return DEFAULT_ARCHIVE_RETENTION;
@@ -159,38 +160,39 @@ export function loadArchiveRetention() {
 export function saveArchiveRetention(value) {
   try {
     if (isArchiveRetention(value)) {
-      localStorage.setItem(HOMEWORK_ARCHIVE_RETENTION_KEY, value);
+      localStorage.setItem(RECORDS_ARCHIVE_RETENTION_KEY, value);
     } else {
-      localStorage.removeItem(HOMEWORK_ARCHIVE_RETENTION_KEY);
+      localStorage.removeItem(RECORDS_ARCHIVE_RETENTION_KEY);
     }
   } catch {
     // приватный режим / переполнение хранилища — игнорируем
   }
 }
 
-// Личные домашние задания по дисциплинам и прикреплённые к ним файлы — в IndexedDB:
+// Личные записи по дисциплинам и прикреплённые к ним файлы — в IndexedDB:
 // blob'ы не помещаются в localStorage (лимит ~5 МБ и только строки). Это пользовательские
 // данные, а не кэш расписания, поэтому своя БД и без envelope: SCHEMA_VERSION их не затрагивает.
 // Две таблицы в одной БД: disciplines (ключ — название дисциплины) и files (ключ — id вложения).
-const HOMEWORK_DB_NAME = 'sfedu.homework';
-const HOMEWORK_DB_VERSION = 1;
-const HOMEWORK_DISCIPLINES_STORE = 'disciplines';
-const HOMEWORK_FILES_STORE = 'files';
+// Имя БД оставлено старым: переименование создало бы новую пустую БД и потеряло записи.
+const RECORDS_DB_NAME = 'sfedu.homework';
+const RECORDS_DB_VERSION = 1;
+const RECORDS_DISCIPLINES_STORE = 'disciplines';
+const RECORDS_FILES_STORE = 'files';
 
-function openHomeworkDb() {
+function openRecordsDb() {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB is not available'));
       return;
     }
-    const request = indexedDB.open(HOMEWORK_DB_NAME, HOMEWORK_DB_VERSION);
+    const request = indexedDB.open(RECORDS_DB_NAME, RECORDS_DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(HOMEWORK_DISCIPLINES_STORE)) {
-        db.createObjectStore(HOMEWORK_DISCIPLINES_STORE, { keyPath: 'discipline' });
+      if (!db.objectStoreNames.contains(RECORDS_DISCIPLINES_STORE)) {
+        db.createObjectStore(RECORDS_DISCIPLINES_STORE, { keyPath: 'discipline' });
       }
-      if (!db.objectStoreNames.contains(HOMEWORK_FILES_STORE)) {
-        db.createObjectStore(HOMEWORK_FILES_STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(RECORDS_FILES_STORE)) {
+        db.createObjectStore(RECORDS_FILES_STORE, { keyPath: 'id' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -251,12 +253,12 @@ function sanitizeItem(raw) {
   return item;
 }
 
-export async function loadHomework() {
+export async function loadRecords() {
   try {
-    const db = await openHomeworkDb();
+    const db = await openRecordsDb();
     try {
-      const tx = db.transaction(HOMEWORK_DISCIPLINES_STORE, 'readonly');
-      const records = await requestResult(tx.objectStore(HOMEWORK_DISCIPLINES_STORE).getAll());
+      const tx = db.transaction(RECORDS_DISCIPLINES_STORE, 'readonly');
+      const records = await requestResult(tx.objectStore(RECORDS_DISCIPLINES_STORE).getAll());
       const result = {};
       for (const record of records) {
         const discipline = typeof record?.discipline === 'string' ? record.discipline.trim() : '';
@@ -275,13 +277,13 @@ export async function loadHomework() {
 
 // Сохранение целого map плюс blob'ов и удаление файлов — одной транзакцией,
 // чтобы задание никогда не ссылалось на ещё не записанный файл (и наоборот).
-export async function persistHomework(map, files = [], removedFileIds = []) {
+export async function persistRecords(map, files = [], removedFileIds = []) {
   try {
-    const db = await openHomeworkDb();
+    const db = await openRecordsDb();
     try {
-      const tx = db.transaction([HOMEWORK_DISCIPLINES_STORE, HOMEWORK_FILES_STORE], 'readwrite');
-      const disciplines = tx.objectStore(HOMEWORK_DISCIPLINES_STORE);
-      const fileStore = tx.objectStore(HOMEWORK_FILES_STORE);
+      const tx = db.transaction([RECORDS_DISCIPLINES_STORE, RECORDS_FILES_STORE], 'readwrite');
+      const disciplines = tx.objectStore(RECORDS_DISCIPLINES_STORE);
+      const fileStore = tx.objectStore(RECORDS_FILES_STORE);
       // Данных мало, поэтому список дисциплин переписываем целиком: так удалённые
       // дисциплины не остаются в БД.
       disciplines.clear();
@@ -299,12 +301,12 @@ export async function persistHomework(map, files = [], removedFileIds = []) {
   }
 }
 
-export async function loadHomeworkFile(id) {
+export async function loadRecordFile(id) {
   try {
-    const db = await openHomeworkDb();
+    const db = await openRecordsDb();
     try {
-      const tx = db.transaction(HOMEWORK_FILES_STORE, 'readonly');
-      return (await requestResult(tx.objectStore(HOMEWORK_FILES_STORE).get(id))) || null;
+      const tx = db.transaction(RECORDS_FILES_STORE, 'readonly');
+      return (await requestResult(tx.objectStore(RECORDS_FILES_STORE).get(id))) || null;
     } finally {
       db.close();
     }

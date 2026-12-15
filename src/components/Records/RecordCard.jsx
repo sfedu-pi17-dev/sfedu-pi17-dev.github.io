@@ -9,9 +9,9 @@ import {
   IconPaperclip,
   IconTrash,
 } from '@tabler/icons-react';
-import { attachmentsOf, isNote, noteSegments } from '@/pkg/homework.js';
-import HomeworkPhotoStrip from './HomeworkPhotoStrip.jsx';
-import HomeworkRichText from './HomeworkRichText.jsx';
+import { attachmentsOf, isNote, noteSegments } from '@/pkg/records.js';
+import RecordsPhotoStrip from './RecordsPhotoStrip.jsx';
+import RecordsRichText from './RecordsRichText.jsx';
 
 // Выполнение переносим в архив не мгновенно: три секунды видна полоска, и решение
 // можно отменить — на случай случайного тапа по чекбоксу.
@@ -43,14 +43,14 @@ function formatDeadline(value) {
 }
 
 // Старые задания без html: тело раскладывается на текст и вложения, а идущие
-// подряд фото собираются в карусель так же, как в HomeworkRichText.
+// подряд фото собираются в карусель так же, как в RecordsRichText.
 function renderSegments(segments, onOpenImage, onDownloadAttachment) {
   const output = [];
   let photos = [];
   const flushPhotos = () => {
     if (!photos.length) return;
     output.push(
-      <HomeworkPhotoStrip
+      <RecordsPhotoStrip
         key={`photos-${output.length}`}
         attachments={photos}
         onOpenImage={onOpenImage}
@@ -75,12 +75,12 @@ function renderSegments(segments, onOpenImage, onDownloadAttachment) {
       <button
         key={attachment.id}
         type="button"
-        className="homeworkInlineFile"
+        className="recordsInlineFile"
         title={attachment.name}
         onClick={() => onDownloadAttachment?.(attachment)}
       >
         <IconPaperclip size={12} />
-        <span className="homeworkFileName">{attachment.name}</span>
+        <span className="recordsFileName">{attachment.name}</span>
       </button>,
     );
   });
@@ -109,7 +109,7 @@ function photoAttachments(item, attachments) {
 // и одна строка-превью тела (без заголовка тело занимает две строки); полное тело
 // с вложениями раскрывается стрелкой. Тап по карточке открывает редактор; в архиве
 // вместо этого карточка либо ничего не делает, либо переключает выделение.
-export default function HomeworkNote({
+export default function RecordCard({
   item,
   archived = false,
   dragging = false,
@@ -314,14 +314,14 @@ export default function HomeworkNote({
   // строки без него). Активную карточку можно раскрыть всегда, архивную — когда
   // есть что показать сверх превью.
   const expandable = excerptOverflows || attachments.length > 0 || !archived;
-  let bodyClass = 'homeworkText';
-  if (!expanded) bodyClass += title ? ' homeworkPreview' : ' homeworkExcerpt';
+  let bodyClass = 'recordsText';
+  if (!expanded) bodyClass += title ? ' recordsPreview' : ' recordsExcerpt';
 
-  let itemClass = 'homeworkItem';
-  if (archiving) itemClass += ' homeworkItemArchiving';
-  if (dragging) itemClass += ' homeworkItemDragging';
-  if (selectionMode && selected) itemClass += ' homeworkItemSelected';
-  if (onLongPress || onSortStart) itemClass += ' homeworkItemSelectable';
+  let itemClass = 'recordsItem';
+  if (archiving) itemClass += ' recordsItemArchiving';
+  if (dragging) itemClass += ' recordsItemDragging';
+  if (selectionMode && selected) itemClass += ' recordsItemSelected';
+  if (onLongPress || onSortStart) itemClass += ' recordsItemSelectable';
 
   // Свободные карточки разъезжаются относительным top: он анимируется отдельно
   // от анимации покачивания, которая живёт в transform.
@@ -349,19 +349,19 @@ export default function HomeworkNote({
           selectionMode ? (
             <span
               className={
-                selected ? 'homeworkSelectMark homeworkSelectMarkOn' : 'homeworkSelectMark'
+                selected ? 'recordsSelectMark recordsSelectMarkOn' : 'recordsSelectMark'
               }
               aria-hidden="true"
             >
               {selected && <IconCheck size={12} />}
             </span>
           ) : (
-            <IconArchive size={16} className="homeworkArchivedIcon" />
+            <IconArchive size={16} className="recordsArchivedIcon" />
           )
         ) : isNote(item) ? (
           // У заметки нет выполнения: на месте чекбокса — иконка, чтобы тексты
           // карточек обоих видов начинались с одной вертикали.
-          <IconNote size={16} className="homeworkNoteIcon" aria-hidden="true" />
+          <IconNote size={16} className="recordsNoteIcon" aria-hidden="true" />
         ) : (
           <Checkbox
             checked={archiving}
@@ -372,15 +372,15 @@ export default function HomeworkNote({
             mt={2}
           />
         )}
-        <div className="homeworkNoteContent">
+        <div className="recordsNoteContent">
           {title && (
-            <Text fw={700} className="homeworkTitle" title={title}>
+            <Text fw={700} className="recordsTitle" title={title}>
               {title}
             </Text>
           )}
           {expanded && item.html ? (
             <Text size="sm" className={bodyClass}>
-              <HomeworkRichText
+              <RecordsRichText
                 html={item.html}
                 attachments={attachments}
                 onOpenImage={openPhoto}
@@ -423,7 +423,7 @@ export default function HomeworkNote({
             variant="subtle"
             color="gray"
             size="sm"
-            className="homeworkChevron"
+            className="recordsChevron"
             onClick={() => setExpanded((value) => !value)}
             disabled={archiving}
             aria-label={expanded ? 'Свернуть' : 'Развернуть'}
@@ -440,8 +440,8 @@ export default function HomeworkNote({
         <span
           className={
             dueOnNextPair
-              ? 'homeworkDeadline homeworkDeadlineUrgent'
-              : 'homeworkDeadline'
+              ? 'recordsDeadline recordsDeadlineUrgent'
+              : 'recordsDeadline'
           }
         >
           <IconCalendarEvent size={13} />
@@ -450,20 +450,20 @@ export default function HomeworkNote({
         </span>
       )}
       {archiving && (
-        <div className="homeworkArchiveRow">
-          <span className="homeworkArchiveBar" />
+        <div className="recordsArchiveRow">
+          <span className="recordsArchiveBar" />
           <Button variant="subtle" color="gray" size="compact-xs" onClick={cancelArchive}>
             Отменить
           </Button>
         </div>
       )}
       {expanded && item.createdAt > 0 && (
-        <Text size="xs" c="dimmed" className="homeworkCreatedDate">
+        <Text size="xs" c="dimmed" className="recordsCreatedDate">
           Создано {itemDateFormatter.format(new Date(item.createdAt))}
         </Text>
       )}
       {archived && item.archivedAt > 0 && (
-        <Text size="xs" c="dimmed" className="homeworkArchivedDate">
+        <Text size="xs" c="dimmed" className="recordsArchivedDate">
           Выполнено {itemDateFormatter.format(new Date(item.archivedAt))}
         </Text>
       )}

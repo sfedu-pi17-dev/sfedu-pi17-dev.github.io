@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '@mantine/core';
 import { IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react';
-import { loadHomeworkFile } from '@/pkg/storage.js';
-import HomeworkViewerImage from './HomeworkViewerImage.jsx';
+import { loadRecordFile } from '@/pkg/storage.js';
+import RecordsViewerImage from './RecordsViewerImage.jsx';
 
 // Фото на весь экран. Собственный object URL не переиспользуем: миниатюра в списке
 // живёт со своим и отзывается при размонтировании, а тут blob читается заново.
 // Стрелки листают остальные фото этого задания, поэтому просмотр получает их
 // список и помнит, какое открыто сейчас.
-export default function HomeworkImageViewer({ attachment, photos = [], onClose }) {
+export default function RecordsImageViewer({ attachment, photos = [], onClose }) {
   const [loaded, setLoaded] = useState({ id: null, url: null });
   // Куда ушёл пользователь стрелками — вместе с тем снимком, с которого начал.
   // Открытие другого фото приходит новым attachment, и выбор сбрасывается сам,
@@ -28,7 +28,7 @@ export default function HomeworkImageViewer({ attachment, photos = [], onClose }
     if (!current || previewUrl) return undefined;
     let cancelled = false;
     let objectUrl = null;
-    loadHomeworkFile(current.id).then((record) => {
+    loadRecordFile(current.id).then((record) => {
       if (cancelled || !record?.blob) return;
       objectUrl = URL.createObjectURL(record.blob);
       setLoaded({ id: current.id, url: objectUrl });
@@ -68,19 +68,19 @@ export default function HomeworkImageViewer({ attachment, photos = [], onClose }
       // Все модалки Mantine по умолчанию на 200, а редактор записи смонтирован в DOM
       // позже и перекрыл бы просмотр, открытый поверх него.
       zIndex={400}
-      classNames={{ content: 'homeworkViewerContent', body: 'homeworkViewerBody' }}
+      classNames={{ content: 'recordsViewerContent', body: 'recordsViewerBody' }}
     >
-      <div className="homeworkViewer">
-        <button type="button" className="homeworkViewerClose" aria-label="Закрыть" onClick={onClose}>
+      <div className="recordsViewer">
+        <button type="button" className="recordsViewerClose" aria-label="Закрыть" onClick={onClose}>
           <IconX size={22} />
         </button>
         {url && (
-          <HomeworkViewerImage key={current.id} url={url} alt={current.name} />
+          <RecordsViewerImage key={current.id} url={url} alt={current.name} />
         )}
         {previous && (
           <button
             type="button"
-            className="homeworkViewerNav homeworkViewerPrev"
+            className="recordsViewerNav recordsViewerPrev"
             aria-label="Предыдущее фото"
             onClick={() => setNavigated({ from: attachmentId, id: previous.id })}
           >
@@ -90,7 +90,7 @@ export default function HomeworkImageViewer({ attachment, photos = [], onClose }
         {next && (
           <button
             type="button"
-            className="homeworkViewerNav homeworkViewerNext"
+            className="recordsViewerNav recordsViewerNext"
             aria-label="Следующее фото"
             onClick={() => setNavigated({ from: attachmentId, id: next.id })}
           >

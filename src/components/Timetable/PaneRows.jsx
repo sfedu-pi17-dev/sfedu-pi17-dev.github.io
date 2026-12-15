@@ -9,7 +9,7 @@ import {
 } from '@/pkg/domain.js';
 import TimeRange from './TimeRange.jsx';
 import { ChangedDiscipline, ChangedAudience } from './DiffCells.jsx';
-import HomeworkButton from '@/components/Homework/HomeworkButton.jsx';
+import RecordsButton from '@/components/Records/RecordsButton.jsx';
 import { formatRemainingLabel, isNumericAudience } from './utils.js';
 
 // Ряды одного дня (6 пар) для одной панели карусели. highlight — состояние текущей/
@@ -27,16 +27,16 @@ export default function PaneRows({
   pairSel,
   gymSel,
   extraSel,
-  homeworkSel,
-  homeworkEnabled,
-  onOpenHomework,
+  recordsSel,
+  recordsEnabled,
+  onOpenRecords,
 }) {
   const { day, week, weekDayMap, dayDates, times } = pane;
   const { toggle, isActive, isInactive } = pairSel || { toggle: () => {}, isActive: () => true, isInactive: () => false };
   const { addGym, removeGym, isGym } = gymSel || { addGym: () => {}, removeGym: () => {}, isGym: () => false };
   const { toggleExtra, isExtraDisabled } = extraSel || { toggleExtra: () => {}, isExtraDisabled: () => false };
-  const { unfinishedFor, dueOn } = homeworkSel || { unfinishedFor: () => 0, dueOn: () => false };
-  const openHomework = onOpenHomework || (() => {});
+  const { unfinishedFor, dueOn } = recordsSel || { unfinishedFor: () => 0, dueOn: () => false };
+  const openRecords = onOpenRecords || (() => {});
   const weekChanges = changes[week] || {};
   const pairChange = (day, num) => weekChanges[day]?.[num] || null;
   const lectureRemaining = highlight ? formatRemainingLabel(highlight, now, times) : null;
@@ -57,12 +57,12 @@ export default function PaneRows({
     );
     // Записи привязываем к дисциплине; у физ-ры и в режиме diff непонятно, к какому
     // предмету относить список, поэтому там значка нет. Функционал можно выключить в настройках.
-    const homeworkDiscipline =
-      homeworkEnabled && !gym && !change && entry?.discipline ? entry.discipline : null;
+    const recordsDiscipline =
+      recordsEnabled && !gym && !change && entry?.discipline ? entry.discipline : null;
     // Синяя подсветка кнопки записей — только когда дедлайн незавершённого задания
     // приходится на дату именно этой пары; счётчик записей от дат не зависит.
-    const homeworkDue = homeworkDiscipline
-      ? dueOn(homeworkDiscipline, dateKey(dayDates[day]))
+    const recordsDue = recordsDiscipline
+      ? dueOn(recordsDiscipline, dateKey(dayDates[day]))
       : false;
     // «Поставить {дисциплину}» отменяет физ-ру: пара снова посещается, слой физ-ры убираем.
     const toggleAttendance = () => {
@@ -151,18 +151,18 @@ export default function PaneRows({
             </span>
           )}
         </div>
-        {(homeworkDiscipline || rowMenu) && (
+        {(recordsDiscipline || rowMenu) && (
           <div
             className="rowActions"
             // не даём клику по кнопкам начать свайп карусели (у неё pointer-обработчики выше)
             onPointerDown={(e) => e.stopPropagation()}
           >
-            {homeworkDiscipline && (
-              <HomeworkButton
-                count={unfinishedFor(homeworkDiscipline)}
+            {recordsDiscipline && (
+              <RecordsButton
+                count={unfinishedFor(recordsDiscipline)}
                 dimmed={dimmed}
-                due={homeworkDue}
-                onClick={() => openHomework(homeworkDiscipline)}
+                due={recordsDue}
+                onClick={() => openRecords(recordsDiscipline)}
               />
             )}
             {rowMenu && (

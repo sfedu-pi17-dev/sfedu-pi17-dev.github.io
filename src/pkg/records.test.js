@@ -33,7 +33,7 @@ import {
   removeItem,
   removeItems,
   formatFileSize,
-} from './homework.js';
+} from './records.js';
 
 describe('вид записи', () => {
   it('старые записи без kind считаются заданиями', () => {

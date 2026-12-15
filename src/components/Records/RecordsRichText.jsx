@@ -1,6 +1,7 @@
 import { Fragment, useMemo } from 'react';
 import { IconPaperclip } from '@tabler/icons-react';
-import HomeworkPhotoStrip from './HomeworkPhotoStrip.jsx';
+import RecordsPhotoStrip from './RecordsPhotoStrip.jsx';
+import { normalizeStoredHtml } from './legacyMarkup.js';
 
 const BOLD_TAGS = new Set(['B', 'STRONG']);
 const ITALIC_TAGS = new Set(['I', 'EM']);
@@ -17,7 +18,7 @@ function renderNodes(nodes, byId, onOpenImage, onDownloadAttachment) {
   const flushPhotos = () => {
     if (!photos.length) return;
     output.push(
-      <HomeworkPhotoStrip
+      <RecordsPhotoStrip
         key={`photos-${output.length}`}
         attachments={photos}
         onOpenImage={onOpenImage}
@@ -46,12 +47,12 @@ function renderNodes(nodes, byId, onOpenImage, onDownloadAttachment) {
         <button
           key={index}
           type="button"
-          className="homeworkInlineFile"
+          className="recordsInlineFile"
           title={attachment.name}
           onClick={() => onDownloadAttachment?.(attachment)}
         >
           <IconPaperclip size={12} />
-          <span className="homeworkFileName">{attachment.name}</span>
+          <span className="recordsFileName">{attachment.name}</span>
         </button>,
       );
       return;
@@ -62,20 +63,20 @@ function renderNodes(nodes, byId, onOpenImage, onDownloadAttachment) {
       output.push(<br key={index} />);
       return;
     }
-    if (node.classList?.contains('homeworkEditorCheck')) {
+    if (node.classList?.contains('recordsEditorCheck')) {
       const checked = node.dataset.checked === 'true';
       output.push(
         <span
           key={index}
-          className={checked ? 'homeworkCardCheck homeworkCardCheckOn' : 'homeworkCardCheck'}
+          className={checked ? 'recordsCardCheck recordsCardCheckOn' : 'recordsCardCheck'}
           aria-hidden="true"
         />,
       );
       return;
     }
-    if (node.classList?.contains('homeworkEditorHeading')) {
+    if (node.classList?.contains('recordsEditorHeading')) {
       output.push(
-        <span key={index} className="homeworkCardHeading">
+        <span key={index} className="recordsCardHeading">
           {children}
         </span>,
       );
@@ -95,7 +96,7 @@ function renderNodes(nodes, byId, onOpenImage, onDownloadAttachment) {
   return output;
 }
 
-export default function HomeworkRichText({
+export default function RecordsRichText({
   html,
   attachments = [],
   onOpenImage,
@@ -103,7 +104,7 @@ export default function HomeworkRichText({
 }) {
   const content = useMemo(() => {
     if (!html) return null;
-    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const doc = new DOMParser().parseFromString(normalizeStoredHtml(html), 'text/html');
     const byId = new Map(attachments.map((attachment) => [attachment.id, attachment]));
     return renderNodes(doc.body.childNodes, byId, onOpenImage, onDownloadAttachment);
   }, [html, attachments, onOpenImage, onDownloadAttachment]);

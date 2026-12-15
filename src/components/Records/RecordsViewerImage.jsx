@@ -38,7 +38,7 @@ function startPinch(base, a, b, rect) {
 // в точку нажатия или вернуть исходный масштаб, одним пальцем в увеличенном
 // виде фото можно двигать. transform-origin: 0 0 у картинки — тогда все
 // координаты жестов совпадают с координатами сцены без поправок на центр.
-export default function HomeworkViewerImage({ url, alt }) {
+export default function RecordsViewerImage({ url, alt }) {
   const stageRef = useRef(null);
   const viewRef = useRef(INITIAL_VIEW);
   const pointersRef = useRef(new Map());
@@ -217,10 +217,10 @@ export default function HomeworkViewerImage({ url, alt }) {
   };
 
   const zoomed = view.scale > 1;
-  let stageClass = 'homeworkViewerStage';
-  if (gesturing) stageClass += ' homeworkViewerStageGesturing';
-  let imageClass = 'homeworkViewerImage';
-  if (zoomed) imageClass += ' homeworkViewerImageZoomed';
+  let stageClass = 'recordsViewerStage';
+  if (gesturing) stageClass += ' recordsViewerStageGesturing';
+  let imageClass = 'recordsViewerImage';
+  if (zoomed) imageClass += ' recordsViewerImageZoomed';
 
   return (
     <div

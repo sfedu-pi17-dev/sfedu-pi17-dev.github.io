@@ -12,22 +12,23 @@ import {
   IconPaperclip,
   IconPhoto,
 } from '@tabler/icons-react';
-import { loadHomeworkFile } from '@/pkg/storage.js';
+import { loadRecordFile } from '@/pkg/storage.js';
 import {
   ITEM_KIND_NOTE,
   ITEM_KIND_TASK,
   attachmentsOf,
   itemKind,
   noteSegments,
-} from '@/pkg/homework.js';
+} from '@/pkg/records.js';
+import { normalizeStoredHtml } from './legacyMarkup.js';
 
 // Невидимый символ после чипа: без него в конце пустого блока некуда поставить
 // курсор, чтобы продолжить печатать после вложения. При сохранении он вырезается.
 const CARET_PAD = '\u200B';
 
-// Классы разметки, которую понимает и редактор, и карточка (HomeworkRichText).
-const HEADING_CLASS = 'homeworkEditorHeading';
-const CHECK_CLASS = 'homeworkEditorCheck';
+// Классы разметки, которую понимает и редактор, и карточка (RecordsRichText).
+const HEADING_CLASS = 'recordsEditorHeading';
+const CHECK_CLASS = 'recordsEditorCheck';
 
 // На телефоне движение пальца по чипу — это прокрутка, поэтому перенос
 // начинается с удержания; на десктопе достаточно сдвинуть мышь.
@@ -73,7 +74,7 @@ function prefersReducedMotion() {
 }
 
 function findEditorContent(body) {
-  return body?.closest('.homeworkEditorScreenContent') || null;
+  return body?.closest('.recordsEditorScreenContent') || null;
 }
 
 function elementRect(element) {
@@ -87,12 +88,12 @@ function elementRect(element) {
 function cardTitleElement(id, text) {
   if (id) {
     const card = document.querySelector(`[data-note-id="${id}"]`);
-    const element = card?.querySelector('.homeworkTitle, .homeworkText');
+    const element = card?.querySelector('.recordsTitle, .recordsText');
     if (element) return element;
   }
   if (!text) return null;
   for (const card of document.querySelectorAll('[data-note-id]')) {
-    const element = card.querySelector('.homeworkTitle, .homeworkText');
+    const element = card.querySelector('.recordsTitle, .recordsText');
     if (element && element.textContent.trim() === text) return element;
   }
   return null;
@@ -131,7 +132,7 @@ function animateFly(clone, dx, dy, { duration, delay = 0, hold, fadeAt, scale = 
 // в body поверх модалки: фон страницы проявляется отдельно и не гасит её.
 function makeFlyTitle(rect, text, style) {
   const element = document.createElement('div');
-  element.className = 'homeworkEditorFlyTitle';
+  element.className = 'recordsEditorFlyTitle';
   element.textContent = text;
   element.style.left = `${rect.left}px`;
   element.style.top = `${rect.top}px`;
@@ -165,8 +166,8 @@ function createAttachmentElement(record) {
   element.dataset.attachmentId = metadata.id;
   element.contentEditable = 'false';
   element.className = image
-    ? 'homeworkEditorChip homeworkEditorPhoto'
-    : 'homeworkEditorChip homeworkEditorFile';
+    ? 'recordsEditorChip recordsEditorPhoto'
+    : 'recordsEditorChip recordsEditorFile';
   if (image) {
     const img = document.createElement('img');
     img.alt = metadata.name;
@@ -174,20 +175,20 @@ function createAttachmentElement(record) {
     if (url) img.src = url;
     element.appendChild(img);
     element.appendChild(
-      createRemoveButton('homeworkEditorPhotoRemove', `Удалить фото ${metadata.name}`),
+      createRemoveButton('recordsEditorPhotoRemove', `Удалить фото ${metadata.name}`),
     );
     return element;
   }
   const icon = document.createElement('span');
-  icon.className = 'homeworkEditorFileIcon';
+  icon.className = 'recordsEditorFileIcon';
   icon.innerHTML = PAPERCLIP_ICON;
   element.appendChild(icon);
   const name = document.createElement('span');
-  name.className = 'homeworkEditorChipName';
+  name.className = 'recordsEditorChipName';
   name.textContent = metadata.name;
   element.appendChild(name);
   element.appendChild(
-    createRemoveButton('homeworkEditorChipRemove', `Удалить файл ${metadata.name}`),
+    createRemoveButton('recordsEditorChipRemove', `Удалить файл ${metadata.name}`),
   );
   return element;
 }
@@ -197,7 +198,7 @@ function syncBodyState(body) {
   const hasText = Boolean(body.textContent.replaceAll(CARET_PAD, '').trim());
   const hasAttachments = Boolean(body.querySelector('[data-attachment-id]'));
   const hasChecks = Boolean(body.querySelector(`.${CHECK_CLASS}`));
-  body.classList.toggle('homeworkEditorBodyEmpty', !hasText && !hasAttachments && !hasChecks);
+  body.classList.toggle('recordsEditorBodyEmpty', !hasText && !hasAttachments && !hasChecks);
   return hasText;
 }
 
@@ -270,7 +271,7 @@ function checkElement(checked) {
 }
 
 function applyStoredBody(body, html, attachments, store) {
-  body.innerHTML = html;
+  body.innerHTML = normalizeStoredHtml(html);
   sanitizeStoredBody(body);
   const byId = new Map((attachments || []).map((attachment) => [attachment.id, attachment]));
   for (const placeholder of [...body.querySelectorAll('[data-attachment-id]')]) {
@@ -482,7 +483,7 @@ function formatsAt(body, range) {
 function loadAttachmentImages(body, store, urls) {
   for (const [id, record] of store) {
     if (!isImageAttachment(record.metadata)) continue;
-    loadHomeworkFile(id).then((file) => {
+    loadRecordFile(id).then((file) => {
       if (!file?.blob || store.get(id) !== record || !body.isConnected) return;
       const url = URL.createObjectURL(file.blob);
       record.url = url;
@@ -651,7 +652,7 @@ function rangeLine(range, body) {
 
 // Редактор задания — страница как в заметках: крупный заголовок, мета-строка
 // дедлайна и тело прямо на фоне, без карточки и подписей-полей.
-export default function HomeworkNoteEditor({
+export default function RecordEditor({
   opened,
   item,
   defaultKind = ITEM_KIND_TASK,
@@ -851,7 +852,7 @@ export default function HomeworkNoteEditor({
     // Фон накрывает список быстрее, чем копия начинает таять: заголовок должен
     // исчезать уже в цвете страницы, а не на фоне ещё просвечивающих карточек.
     animate(content, [{ opacity: 0 }, { opacity: 1 }], { duration: 70, easing: 'ease-out' });
-    animate(content.querySelector('.homeworkScreenHeader'), [{ opacity: 0 }, { opacity: 1 }], {
+    animate(content.querySelector('.recordsScreenHeader'), [{ opacity: 0 }, { opacity: 1 }], {
       duration: 70,
       easing: 'ease-out',
     });
@@ -863,7 +864,7 @@ export default function HomeworkNoteEditor({
       easing: 'ease-out',
     });
     animate(
-      content.querySelector('.homeworkEditorDeadlineWrap'),
+      content.querySelector('.recordsEditorDeadlineWrap'),
       [
         { opacity: 0, transform: 'translateY(14px)' },
         { opacity: 1, transform: 'translateY(0)' },
@@ -879,7 +880,7 @@ export default function HomeworkNoteEditor({
       easing: 'ease-out',
     });
     animate(
-      content.querySelector('.homeworkEditorToolbar'),
+      content.querySelector('.recordsEditorToolbar'),
       [
         { opacity: 0, transform: 'translateY(24px)' },
         { opacity: 1, transform: 'translateY(0)' },
@@ -1023,7 +1024,7 @@ export default function HomeworkNoteEditor({
 
   useEffect(
     () => () => {
-      document.querySelectorAll('.homeworkEditorFlyTitle').forEach((node) => node.remove());
+      document.querySelectorAll('.recordsEditorFlyTitle').forEach((node) => node.remove());
     },
     [],
   );
@@ -1234,8 +1235,8 @@ export default function HomeworkNoteEditor({
     clearTimeout(drag.timer);
     drag.clone?.remove();
     drag.line?.remove();
-    drag.chip?.classList.remove('homeworkEditorChipGhost');
-    bodyRef.current?.classList.remove('homeworkEditorDragging');
+    drag.chip?.classList.remove('recordsEditorChipGhost');
+    bodyRef.current?.classList.remove('recordsEditorDragging');
     dragRef.current = null;
   };
 
@@ -1279,19 +1280,19 @@ export default function HomeworkNoteEditor({
     drag.offsetX = rect.width / 2;
     drag.offsetY = rect.height / 2;
     const clone = chip.cloneNode(true);
-    clone.classList.add('homeworkEditorChipClone');
+    clone.classList.add('recordsEditorChipClone');
     clone.setAttribute('aria-hidden', 'true');
     for (const button of clone.querySelectorAll('[data-attachment-remove]')) button.remove();
     clone.style.width = `${rect.width}px`;
     clone.style.height = `${rect.height}px`;
     document.body.appendChild(clone);
     drag.clone = clone;
-    chip.classList.add('homeworkEditorChipGhost');
+    chip.classList.add('recordsEditorChipGhost');
     const line = document.createElement('div');
-    line.className = 'homeworkEditorDropLine';
+    line.className = 'recordsEditorDropLine';
     document.body.appendChild(line);
     drag.line = line;
-    body.classList.add('homeworkEditorDragging');
+    body.classList.add('recordsEditorDragging');
     try {
       body.setPointerCapture(drag.pointerId);
     } catch {
@@ -1464,8 +1465,8 @@ export default function HomeworkNoteEditor({
       clearTimeout(drag.timer);
       drag.clone?.remove();
       drag.line?.remove();
-      drag.chip?.classList.remove('homeworkEditorChipGhost');
-      bodyRef.current?.classList.remove('homeworkEditorDragging');
+      drag.chip?.classList.remove('recordsEditorChipGhost');
+      bodyRef.current?.classList.remove('recordsEditorDragging');
       dragRef.current = null;
     },
     [],
@@ -1703,20 +1704,20 @@ export default function HomeworkNoteEditor({
         </Group>
       }
       classNames={{
-        content: 'homeworkScreenContent homeworkPinnedContent homeworkEditorScreenContent',
-        header: 'homeworkScreenHeader',
-        body: 'homeworkScreenBody homeworkPinnedBody',
+        content: 'recordsScreenContent recordsPinnedContent recordsEditorScreenContent',
+        header: 'recordsScreenHeader',
+        body: 'recordsScreenBody recordsPinnedBody',
       }}
     >
-      <div className="homeworkPinnedLayout">
+      <div className="recordsPinnedLayout">
         {/* Mantine фокусит первый элемент модалки. Якорь с tabIndex=-1 принимает
             этот автофокус вместо поля: клавиатура не всплывает сама, а «Enter»
             не срабатывает на кнопке «Назад». */}
-        <div className="homeworkEditorFocusAnchor" data-autofocus tabIndex={-1} />
-        <div className="homeworkPinnedScroll">
-          <div className="homeworkEditor">
+        <div className="recordsEditorFocusAnchor" data-autofocus tabIndex={-1} />
+        <div className="recordsPinnedScroll">
+          <div className="recordsEditor">
             <SegmentedControl
-              className="homeworkEditorKind"
+              className="recordsEditorKind"
               withItemsBorders={false}
               size="xs"
               radius="xl"
@@ -1730,7 +1731,7 @@ export default function HomeworkNoteEditor({
             />
             <input
               ref={titleInputRef}
-              className="homeworkEditorTitle"
+              className="recordsEditorTitle"
               placeholder="Заголовок"
               value={title}
               onChange={handleTitleChange}
@@ -1742,17 +1743,17 @@ export default function HomeworkNoteEditor({
               <div
                 className={
                   deadline || deadlineFocused
-                    ? 'homeworkEditorDeadlineWrap homeworkEditorDeadlineActive'
-                    : 'homeworkEditorDeadlineWrap'
+                    ? 'recordsEditorDeadlineWrap recordsEditorDeadlineActive'
+                    : 'recordsEditorDeadlineWrap'
                 }
               >
                 {/* Место под иконку зарезервировано всегда: при появлении календаря
                     строка не дёргается и не смещается. */}
-                <span className="homeworkEditorDeadline">
+                <span className="recordsEditorDeadline">
                   <span>
                     {deadline ? `Дедлайн: ${formatDeadlineShort(deadline)}` : 'Дедлайн: дд.мм.гг'}
                   </span>
-                  <span className="homeworkEditorDeadlineIcon" aria-hidden="true">
+                  <span className="recordsEditorDeadlineIcon" aria-hidden="true">
                     <IconCalendarEvent size={14} />
                   </span>
                 </span>
@@ -1760,7 +1761,7 @@ export default function HomeworkNoteEditor({
                     открывает системный календарь, своего пикера не держим. */}
                 <input
                   type="date"
-                  className="homeworkEditorDateInput"
+                  className="recordsEditorDateInput"
                   value={deadline}
                   onChange={handleDeadlineChange}
                   onFocus={() => setDeadlineFocused(true)}
@@ -1771,7 +1772,7 @@ export default function HomeworkNoteEditor({
             )}
             <div
               ref={attachBody}
-              className="homeworkEditorBody"
+              className="recordsEditorBody"
               contentEditable
               suppressContentEditableWarning
               role="textbox"
@@ -1794,13 +1795,13 @@ export default function HomeworkNoteEditor({
             поэтому панель остаётся видимой при вводе. Все кнопки — иконки
             одинакового размера: с подписями шесть кнопок не помещаются по ширине.
             preventDefault на mousedown не даёт кнопке отобрать выделение у тела. */}
-        <div className="homeworkEditorToolbar">
+        <div className="recordsEditorToolbar">
           <button
             type="button"
             className={
               formats.bold
-                ? 'homeworkEditorTool homeworkEditorToolIcon homeworkEditorToolOn'
-                : 'homeworkEditorTool homeworkEditorToolIcon'
+                ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
+                : 'recordsEditorTool recordsEditorToolIcon'
             }
             aria-pressed={formats.bold}
             onMouseDown={(event) => event.preventDefault()}
@@ -1814,8 +1815,8 @@ export default function HomeworkNoteEditor({
             type="button"
             className={
               formats.italic
-                ? 'homeworkEditorTool homeworkEditorToolIcon homeworkEditorToolOn'
-                : 'homeworkEditorTool homeworkEditorToolIcon'
+                ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
+                : 'recordsEditorTool recordsEditorToolIcon'
             }
             aria-pressed={formats.italic}
             onMouseDown={(event) => event.preventDefault()}
@@ -1829,8 +1830,8 @@ export default function HomeworkNoteEditor({
             type="button"
             className={
               formats.heading
-                ? 'homeworkEditorTool homeworkEditorToolIcon homeworkEditorToolOn'
-                : 'homeworkEditorTool homeworkEditorToolIcon'
+                ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
+                : 'recordsEditorTool recordsEditorToolIcon'
             }
             aria-pressed={formats.heading}
             onMouseDown={(event) => event.preventDefault()}
@@ -1844,8 +1845,8 @@ export default function HomeworkNoteEditor({
             type="button"
             className={
               formats.check
-                ? 'homeworkEditorTool homeworkEditorToolIcon homeworkEditorToolOn'
-                : 'homeworkEditorTool homeworkEditorToolIcon'
+                ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
+                : 'recordsEditorTool recordsEditorToolIcon'
             }
             aria-pressed={formats.check}
             onMouseDown={(event) => event.preventDefault()}
@@ -1855,10 +1856,10 @@ export default function HomeworkNoteEditor({
           >
             <IconChecklist size={20} />
           </button>
-          <span className="homeworkEditorToolbarDivider" aria-hidden="true" />
+          <span className="recordsEditorToolbarDivider" aria-hidden="true" />
           <button
             type="button"
-            className="homeworkEditorTool homeworkEditorToolIcon"
+            className="recordsEditorTool recordsEditorToolIcon"
             onClick={() => pickFiles(photoInputRef.current)}
             aria-label="Добавить фото"
             title="Добавить фото"
@@ -1867,7 +1868,7 @@ export default function HomeworkNoteEditor({
           </button>
           <button
             type="button"
-            className="homeworkEditorTool homeworkEditorToolIcon"
+            className="recordsEditorTool recordsEditorToolIcon"
             onClick={() => pickFiles(fileInputRef.current)}
             aria-label="Добавить файл"
             title="Добавить файл"

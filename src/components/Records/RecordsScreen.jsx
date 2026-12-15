@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Text, ActionIcon, Button, Group, SegmentedControl, Title } from '@mantine/core';
 import { IconArchive, IconArrowLeft, IconListCheck, IconPlus, IconX } from '@tabler/icons-react';
-import { loadHomeworkFile } from '@/pkg/storage.js';
+import { loadRecordFile } from '@/pkg/storage.js';
 import {
   ITEM_FILTER_ALL,
   ITEM_KIND_NOTE,
@@ -9,14 +9,14 @@ import {
   activeItems,
   filterItems,
   kindCounts,
-} from '@/pkg/homework.js';
+} from '@/pkg/records.js';
 import { useBackScreen } from '@/hooks/useBackScreen.js';
-import HomeworkNote from './HomeworkNote.jsx';
-import HomeworkNoteEditor from './HomeworkNoteEditor.jsx';
-import HomeworkImageViewer from './HomeworkImageViewer.jsx';
-import HomeworkConfirmDialog from './HomeworkConfirmDialog.jsx';
+import RecordCard from './RecordCard.jsx';
+import RecordEditor from './RecordEditor.jsx';
+import RecordsImageViewer from './RecordsImageViewer.jsx';
+import RecordsConfirmDialog from './RecordsConfirmDialog.jsx';
 import ArchiveRetentionMenu from './ArchiveRetentionMenu.jsx';
-import './Homework.css';
+import './Records.css';
 
 // Индекс вставки — число чужих карточек, чья видимая середина выше пальца;
 // так он сразу совпадает с позицией в массиве активных записей (0..n-1).
@@ -32,7 +32,7 @@ function findSortTarget(list, id, y) {
 
 // Один экран на всё приложение: открыт, пока выбрана дисциплина.
 // Автофокус не ставим — на мобилке это каждый раз вытягивает клавиатуру.
-export default function HomeworkScreen({
+export default function RecordsScreen({
   discipline,
   items,
   archivedItems,
@@ -135,7 +135,7 @@ export default function HomeworkScreen({
 
   const startEdit = (id) => {
     const card = document.querySelector(`[data-note-id="${id}"]`);
-    const titleEl = card?.querySelector('.homeworkTitle, .homeworkText');
+    const titleEl = card?.querySelector('.recordsTitle, .recordsText');
     const rect = titleEl?.getBoundingClientRect();
     const style = titleEl ? getComputedStyle(titleEl) : null;
     setEditorOrigin(
@@ -254,7 +254,7 @@ export default function HomeworkScreen({
   };
 
   // Возврат пачкой: операции применяются к последнему состоянию (mapRef в
-  // useHomework), поэтому последовательные вызовы не затирают друг друга.
+  // useRecords), поэтому последовательные вызовы не затирают друг друга.
   const restoreSelected = () => {
     if (!selectedIds.length) return;
     const ids = selectedIds;
@@ -286,7 +286,7 @@ export default function HomeworkScreen({
   };
 
   const downloadAttachment = async (attachment) => {
-    const record = await loadHomeworkFile(attachment.id);
+    const record = await loadRecordFile(attachment.id);
     if (!record?.blob) return;
     const url = URL.createObjectURL(record.blob);
     const link = document.createElement('a');
@@ -355,21 +355,21 @@ export default function HomeworkScreen({
             >
               <IconArrowLeft size={22} />
             </ActionIcon>
-            <Title order={3} className="homeworkScreenTitle" title={discipline || ''}>
+            <Title order={3} className="recordsScreenTitle" title={discipline || ''}>
               {discipline || ''}
             </Title>
           </Group>
         }
         classNames={{
-          content: 'homeworkScreenContent homeworkPinnedContent',
-          header: 'homeworkScreenHeader',
-          body: 'homeworkScreenBody homeworkPinnedBody',
+          content: 'recordsScreenContent recordsPinnedContent',
+          header: 'recordsScreenHeader',
+          body: 'recordsScreenBody recordsPinnedBody',
         }}
       >
         {discipline && (
           <>
-            <div className="homeworkPinnedLayout">
-              <div className="homeworkPinnedScroll">
+            <div className="recordsPinnedLayout">
+              <div className="recordsPinnedScroll">
                 {archivedItems.length > 0 && (
                   <Button
                     variant="subtle"
@@ -387,7 +387,7 @@ export default function HomeworkScreen({
                 )}
                 {showFilter && (
                   <SegmentedControl
-                    className="homeworkFilter"
+                    className="recordsFilter"
                     fullWidth
                     withItemsBorders={false}
                     size="xs"
@@ -401,11 +401,11 @@ export default function HomeworkScreen({
                 {/* Список без внешнего контейнера: каждая запись — своя карточка */}
                 {visible.length ? (
                   <div
-                    className={sort ? 'homeworkList homeworkListSorting' : 'homeworkList'}
+                    className={sort ? 'recordsList recordsListSorting' : 'recordsList'}
                     ref={listRef}
                   >
                     {visible.map((item, index) => (
-                      <HomeworkNote
+                      <RecordCard
                         key={item.id}
                         item={item}
                         dragging={sort?.id === item.id}
@@ -432,14 +432,14 @@ export default function HomeworkScreen({
               <Button
                 variant="default"
                 fullWidth
-                className="homeworkNewTaskBtn"
+                className="recordsNewTaskBtn"
                 leftSection={<IconPlus size={16} />}
                 onClick={openNewNote}
               >
                 Добавить
               </Button>
             </div>
-            <HomeworkNoteEditor
+            <RecordEditor
               opened={Boolean(editorOpen)}
               item={editingItem}
               defaultKind={newKind}
@@ -482,7 +482,7 @@ export default function HomeworkScreen({
                 <IconArrowLeft size={22} />
               </ActionIcon>
             )}
-            <Title order={3} className="homeworkScreenTitle">
+            <Title order={3} className="recordsScreenTitle">
               Архив
             </Title>
             {/* Пока идёт выбор, настройки не нужны: на их месте — «отметить все» */}
@@ -505,17 +505,17 @@ export default function HomeworkScreen({
           </Group>
         }
         classNames={{
-          content: 'homeworkScreenContent homeworkPinnedContent',
-          header: 'homeworkScreenHeader',
-          body: 'homeworkScreenBody homeworkPinnedBody',
+          content: 'recordsScreenContent recordsPinnedContent',
+          header: 'recordsScreenHeader',
+          body: 'recordsScreenBody recordsPinnedBody',
         }}
       >
-        <div className="homeworkPinnedLayout">
-          <div className="homeworkPinnedScroll">
+        <div className="recordsPinnedLayout">
+          <div className="recordsPinnedScroll">
             {archivedItems.length ? (
-              <div className="homeworkList">
+              <div className="recordsList">
                 {archivedItems.map((item) => (
-                  <HomeworkNote
+                  <RecordCard
                     key={item.id}
                     item={item}
                     archived
@@ -536,7 +536,7 @@ export default function HomeworkScreen({
             )}
           </div>
           {selectionMode && (
-            <div className="homeworkSelectionActions">
+            <div className="recordsSelectionActions">
               <Group grow gap="sm">
                 <Button
                   variant="default"
@@ -559,13 +559,13 @@ export default function HomeworkScreen({
         </div>
       </Modal>
 
-      <HomeworkImageViewer
+      <RecordsImageViewer
         attachment={viewedPhoto?.attachment}
         photos={viewedPhoto?.photos}
         onClose={closePhoto}
       />
 
-      <HomeworkConfirmDialog
+      <RecordsConfirmDialog
         request={deleteRequest}
         onConfirm={confirmRemove}
         onCancel={closeDeleteConfirm}

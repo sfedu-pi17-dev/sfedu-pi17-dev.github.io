@@ -20,7 +20,7 @@ import { usePairSelection } from '@/hooks/usePairSelection.js';
 import { useGymPairs } from '@/hooks/useGymPairs.js';
 import { useExtraPairs } from '@/hooks/useExtraPairs.js';
 import { useBackScreen } from '@/hooks/useBackScreen.js';
-import HomeworkScreen from '@/components/Homework/HomeworkScreen.jsx';
+import RecordsScreen from '@/components/Records/RecordsScreen.jsx';
 import { useScheduleSource } from './useScheduleSource.js';
 import { useDayCarousel } from './useDayCarousel.js';
 import { weekForOffset } from './utils.js';
@@ -31,7 +31,7 @@ import PaneRows from './PaneRows.jsx';
 import ScheduleError from './ScheduleError.jsx';
 import './Timetable.css';
 
-export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
+export default function Timetable({ recordsEnabled = false, recordsSel }) {
   // Данные (кэш + фоновая догрузка CSV + diff) и индикаторы загрузки/ошибки — в хуке.
   const {
     schedule,
@@ -53,7 +53,7 @@ export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
   // Состояние записей приходит из App (оно же нужно меню настроек); здесь — только
   // открытая дисциплина. useBackScreen добавляет запись в историю: системный жест
   // «назад» (Android/iOS) закрывает экран, а не уводит со страницы.
-  const [homeworkDiscipline, openHomework, closeHomework] = useBackScreen();
+  const [recordsDiscipline, openRecords, closeRecords] = useBackScreen();
 
   // Обновление свайпом вниз: нативный pull-to-refresh отключён из-за overscroll-behavior: none,
   // поэтому делаем свой. Свайп из любого места (но только сверху прокрутки). Вместо сдвига
@@ -220,10 +220,10 @@ export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
   // подсвечиваются на странице дисциплины. now в зависимостях — к следующему дню список
   // должен пересчитаться сам.
   const nextPairKey = useMemo(() => {
-    if (!homeworkDiscipline) return null;
-    const nextPair = getNextDisciplinePairDate(schedule, homeworkDiscipline, now);
+    if (!recordsDiscipline) return null;
+    const nextPair = getNextDisciplinePairDate(schedule, recordsDiscipline, now);
     return nextPair ? dateKey(nextPair) : null;
-  }, [schedule, homeworkDiscipline, now]);
+  }, [schedule, recordsDiscipline, now]);
 
   // Нет ни кэша, ни свежих данных и произошла ошибка — показываем сообщение о сбое.
   if (!schedule.length && error) {
@@ -308,13 +308,13 @@ export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
               }}
             >
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[0]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} homeworkEnabled={homeworkEnabled} onOpenHomework={openHomework} />
+                <PaneRows pane={panes[0]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} recordsSel={recordsSel} recordsEnabled={recordsEnabled} onOpenRecords={openRecords} />
               </div>
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[1]} changes={changes} now={now} highlight={lectureState} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} homeworkEnabled={homeworkEnabled} onOpenHomework={openHomework} />
+                <PaneRows pane={panes[1]} changes={changes} now={now} highlight={lectureState} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} recordsSel={recordsSel} recordsEnabled={recordsEnabled} onOpenRecords={openRecords} />
               </div>
               <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[2]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} homeworkSel={homeworkSel} homeworkEnabled={homeworkEnabled} onOpenHomework={openHomework} />
+                <PaneRows pane={panes[2]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} recordsSel={recordsSel} recordsEnabled={recordsEnabled} onOpenRecords={openRecords} />
               </div>
             </div>
           </div>
@@ -362,25 +362,25 @@ export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
         </div>
       </div>
 
-      {homeworkEnabled && <HomeworkScreen
-        discipline={homeworkDiscipline}
-        items={homeworkDiscipline ? homeworkSel.itemsFor(homeworkDiscipline) : []}
+      {recordsEnabled && <RecordsScreen
+        discipline={recordsDiscipline}
+        items={recordsDiscipline ? recordsSel.itemsFor(recordsDiscipline) : []}
         archivedItems={
-          homeworkDiscipline ? homeworkSel.archivedFor(homeworkDiscipline) : []
+          recordsDiscipline ? recordsSel.archivedFor(recordsDiscipline) : []
         }
         nextPairKey={nextPairKey}
-        archiveRetention={homeworkSel.retention}
-        onChangeArchiveRetention={homeworkSel.setRetention}
-        onAdd={(note, files) => homeworkSel.add(homeworkDiscipline, note, files)}
+        archiveRetention={recordsSel.retention}
+        onChangeArchiveRetention={recordsSel.setRetention}
+        onAdd={(note, files) => recordsSel.add(recordsDiscipline, note, files)}
         onUpdate={(id, note, files, removedFileIds) =>
-          homeworkSel.update(homeworkDiscipline, id, note, files, removedFileIds)
+          recordsSel.update(recordsDiscipline, id, note, files, removedFileIds)
         }
-        onReorder={(id, toIndex) => homeworkSel.reorder(homeworkDiscipline, id, toIndex)}
-        onArchive={(id) => homeworkSel.archive(homeworkDiscipline, id)}
-        onRestore={(id) => homeworkSel.restore(homeworkDiscipline, id)}
-        onRemove={(id) => homeworkSel.remove(homeworkDiscipline, id)}
-        onRemoveMany={(ids) => homeworkSel.removeMany(homeworkDiscipline, ids)}
-        onClose={closeHomework}
+        onReorder={(id, toIndex) => recordsSel.reorder(recordsDiscipline, id, toIndex)}
+        onArchive={(id) => recordsSel.archive(recordsDiscipline, id)}
+        onRestore={(id) => recordsSel.restore(recordsDiscipline, id)}
+        onRemove={(id) => recordsSel.remove(recordsDiscipline, id)}
+        onRemoveMany={(ids) => recordsSel.removeMany(recordsDiscipline, ids)}
+        onClose={closeRecords}
       />}
 
       {/* Всплывающее уведомление об ошибке обновления — скрывается через 10 секунд */}

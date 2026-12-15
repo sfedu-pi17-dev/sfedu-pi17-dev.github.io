@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  loadHomework,
-  persistHomework,
+  loadRecords,
+  persistRecords,
   loadArchiveRetention,
   saveArchiveRetention,
 } from '@/pkg/storage.js';
@@ -20,7 +20,7 @@ import {
   removeItem,
   removeItems,
   attachmentsOf,
-} from '@/pkg/homework.js';
+} from '@/pkg/records.js';
 
 function makeId() {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
@@ -47,7 +47,7 @@ function removedAttachmentIds(prev, next) {
 // Загрузка асинхронная; до её завершения список пуст, а операции применяются к
 // уже загруженному состоянию. commit сравнивает результат по ссылке: невалидные
 // операции возвращают тот же map, и мы не пишем зря.
-export function useHomework() {
+export function useRecords() {
   const [map, setMap] = useState(() => ({}));
   // Источник истины для операций: у отложенных действий (архивация с трёхсекундной
   // полоской) замыкание может быть из старого рендера, и два таких действия,
@@ -64,13 +64,13 @@ export function useHomework() {
 
   useEffect(() => {
     let cancelled = false;
-    loadHomework().then((loadedMap) => {
+    loadRecords().then((loadedMap) => {
       if (cancelled) return;
       const pruned = pruneArchive(loadedMap, retentionRef.current);
       mapRef.current = pruned;
       setMap(pruned);
       if (pruned !== loadedMap) {
-        void persistHomework(pruned, [], removedAttachmentIds(loadedMap, pruned));
+        void persistRecords(pruned, [], removedAttachmentIds(loadedMap, pruned));
       }
     });
     return () => {
@@ -82,7 +82,7 @@ export function useHomework() {
     if (next === mapRef.current) return;
     mapRef.current = next;
     setMap(next);
-    void persistHomework(next, files, removedFileIds);
+    void persistRecords(next, files, removedFileIds);
   };
 
   // Срок меняется только из меню, поэтому чистим архив прямо в обработчике,
@@ -96,7 +96,7 @@ export function useHomework() {
     if (pruned !== current) {
       mapRef.current = pruned;
       setMap(pruned);
-      void persistHomework(pruned, [], removedAttachmentIds(current, pruned));
+      void persistRecords(pruned, [], removedAttachmentIds(current, pruned));
     }
   };
 

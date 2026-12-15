@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AppShell, Group, Title } from '@mantine/core';
-import { loadHomeworkEnabled, saveHomeworkEnabled } from '@/pkg/storage.js';
-import { useHomework } from '@/hooks/useHomework.js';
+import { loadRecordsEnabled, saveRecordsEnabled } from '@/pkg/storage.js';
+import { useRecords } from '@/hooks/useRecords.js';
 import ThemeMenu from '@/components/ThemeMenu';
 import Timetable from '@/components/Timetable/index.jsx';
 import WhatsNewModal from '@/components/WhatsNewModal.jsx';
@@ -21,15 +21,15 @@ export default function App() {
   // Записи по дисциплинам включаются из меню настроек; состояние нужно и шапке
   // (переключатель), и расписанию (значки у пар), поэтому живёт на уровне App
   // и сохраняется в localStorage.
-  const [homeworkEnabled, setHomeworkEnabled] = useState(loadHomeworkEnabled);
-  const toggleHomework = () => {
-    const next = !homeworkEnabled;
-    saveHomeworkEnabled(next);
-    setHomeworkEnabled(next);
+  const [recordsEnabled, setRecordsEnabled] = useState(loadRecordsEnabled);
+  const toggleRecords = () => {
+    const next = !recordsEnabled;
+    saveRecordsEnabled(next);
+    setRecordsEnabled(next);
   };
   // Записи и срок автоочистки архива нужны и меню настроек, и расписанию, поэтому
   // состояние живёт здесь, а вниз уходит уже готовый набор операций.
-  const homeworkSel = useHomework();
+  const recordsSel = useRecords();
   // Вместо голубой крутилки в хедере показываем «Соединение…» при любом обновлении:
   // либо нет сети, либо идёт фоновая догрузка расписания (isRefreshing из источника данных).
   // По завершении возвращаем исходный заголовок «Расписание».
@@ -43,15 +43,15 @@ export default function App() {
               {isConnecting ? <ConnectingText /> : <Title order={3}>Расписание</Title>}
             </Group>
             <ThemeMenu
-              homeworkEnabled={homeworkEnabled}
-              onToggleHomework={toggleHomework}
-              archiveRetention={homeworkSel.retention}
-              onChangeArchiveRetention={homeworkSel.setRetention}
+              recordsEnabled={recordsEnabled}
+              onToggleRecords={toggleRecords}
+              archiveRetention={recordsSel.retention}
+              onChangeArchiveRetention={recordsSel.setRetention}
             />
           </Group>
         </AppShell.Header>
         <AppShell.Main className="appMain">
-          <Timetable homeworkEnabled={homeworkEnabled} homeworkSel={homeworkSel} />
+          <Timetable recordsEnabled={recordsEnabled} recordsSel={recordsSel} />
         </AppShell.Main>
       </AppShell>
       <WhatsNewModal />
