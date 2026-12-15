@@ -7,7 +7,6 @@ import {
   IconNote,
   IconPaperclip,
   IconShare,
-  IconTrash,
 } from '@tabler/icons-react';
 import {
   type CSSProperties,
@@ -146,7 +145,6 @@ type RecordCardProps = {
   onSortEnd?: (point: SortPoint | null) => void;
   onSelectToggle?: (id: string) => void;
   onArchive?: (id: string) => void;
-  onRemove?: (id: string) => void;
   onShare?: (id: string) => void;
   onEdit?: (id: string) => void;
   onOpenImage?: (attachment: Attachment, photos: Attachment[]) => void;
@@ -168,7 +166,6 @@ export default function RecordCard({
   onSortEnd,
   onSelectToggle,
   onArchive,
-  onRemove,
   onShare,
   onEdit,
   onOpenImage,
@@ -467,15 +464,15 @@ export default function RecordCard({
         {!archived && expanded && (
           <ActionIcon
             variant="subtle"
-            color="red"
+            color="gray"
             size="sm"
             className="recordsDeleteBtn"
-            onClick={() => onRemove?.(item.id)}
+            onClick={() => onArchive?.(item.id)}
             disabled={archiving}
-            aria-label="Удалить задание"
+            aria-label="Перенести в архив"
             mt={2}
           >
-            <IconTrash size={16} />
+            <IconArchive size={16} />
           </ActionIcon>
         )}
         {/* Стрелка раскрытия всегда крайняя справа, корзина — перед ней */}

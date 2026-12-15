@@ -324,15 +324,13 @@ export default function RecordsScreen({
     setSelectedIds([]);
   };
 
-  const requestRemove = (id: string) => openDeleteConfirm({ ids: [id] });
-
   const requestRemoveSelected = () => {
     if (!selectedIds.length) return;
     openDeleteConfirm({ ids: selectedIds });
   };
 
-  // Спрашиваем до удаления: корзина стоит рядом с чекбоксом, и промах пальцем
-  // не должен стирать задание без возможности вернуть его.
+  // В архиве удаление необратимо, а режим выделения включается долгим нажатием,
+  // поэтому стирание пачки всегда подтверждаем отдельным диалогом.
   const confirmRemove = () => {
     const ids = deleteRequest?.ids;
     closeDeleteConfirm();
@@ -561,7 +559,6 @@ export default function RecordsScreen({
             onSortMove={paneSortable ? (x, y) => moveSort(item.id, x, y) : undefined}
             onSortEnd={paneSortable ? (pointer) => endSort(item.id, pointer) : undefined}
             onArchive={onArchive}
-            onRemove={requestRemove}
             onShare={shareItemById}
             onEdit={startEdit}
             onOpenImage={openImage}
@@ -772,7 +769,6 @@ export default function RecordsScreen({
                     selected={selectedIds.includes(item.id)}
                     onLongPress={startSelection}
                     onSelectToggle={toggleSelection}
-                    onRemove={requestRemove}
                     onOpenImage={openImage}
                     onDownloadAttachment={downloadAttachment}
                   />

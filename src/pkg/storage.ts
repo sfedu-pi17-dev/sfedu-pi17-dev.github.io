@@ -176,6 +176,31 @@ export function saveDataMemoryEnabled(enabled: boolean): void {
   }
 }
 
+// Сколько раз пользователь закрыл баннер «Установить приложение». После трёх
+// закрытий больше не предлагаем — счётчик живёт в localStorage и переживает
+// перезагрузки; сбрасывается только очисткой данных сайта.
+const INSTALL_PROMPT_DISMISSED_KEY = 'sfedu.installPromptDismissed';
+
+export const INSTALL_PROMPT_MAX_DISMISSALS = 3;
+
+export function loadInstallPromptDismissals(): number {
+  try {
+    const raw = Number(localStorage.getItem(INSTALL_PROMPT_DISMISSED_KEY));
+    return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveInstallPromptDismissals(count: number): void {
+  try {
+    if (count > 0) localStorage.setItem(INSTALL_PROMPT_DISMISSED_KEY, String(count));
+    else localStorage.removeItem(INSTALL_PROMPT_DISMISSED_KEY);
+  } catch {
+    // приватный режим / переполнение хранилища — игнорируем
+  }
+}
+
 // Срок хранения выполненных заданий в архиве. Значение — ключ из ARCHIVE_RETENTION_MS;
 // по умолчанию месяц, поэтому отсутствующий или испорченный ключ не ломает настройку.
 const RECORDS_ARCHIVE_RETENTION_KEY = 'sfedu.homeworkArchiveRetention';

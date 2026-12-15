@@ -23,7 +23,6 @@ import {
 
 import { useBackScreen } from '@/hooks/useBackScreen';
 import type { BackupController } from '@/hooks/useBackup';
-import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import type { ArchiveRetention, ColorSchemeValue } from '@/pkg/types';
 
 import MemoryScreen from './MemoryScreen';
@@ -34,6 +33,8 @@ type SettingsMenuProps = {
   onToggleRecords: () => void;
   dataMemoryEnabled: boolean;
   onToggleDataMemory: () => void;
+  canInstall: boolean;
+  onInstall: () => void;
   archiveRetention: ArchiveRetention;
   onChangeArchiveRetention: (value: ArchiveRetention) => void;
   backup: BackupController;
@@ -56,6 +57,8 @@ export default function SettingsMenu({
   onToggleRecords,
   dataMemoryEnabled,
   onToggleDataMemory,
+  canInstall,
+  onInstall,
   archiveRetention,
   onChangeArchiveRetention,
   backup,
@@ -66,7 +69,6 @@ export default function SettingsMenu({
   const [memoryOpen, openMemory, closeMemory] = useBackScreen<boolean>();
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const isLight = useComputedColorScheme('light') === 'light';
-  const { canInstall, promptInstall } = useInstallPrompt();
 
   const close = () => {
     closeMenu();
@@ -180,7 +182,7 @@ export default function SettingsMenu({
                     icon={<IconDownload size={20} />}
                     title="Установить app"
                     description="Быстрый запуск и офлайн-режим"
-                    onClick={() => void promptInstall()}
+                    onClick={onInstall}
                   />
                 </div>
               </section>

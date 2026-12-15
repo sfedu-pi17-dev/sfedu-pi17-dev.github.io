@@ -6,18 +6,23 @@ import { useState } from 'react';
 
 import BackupImportDialog from '@/components/BackupImportDialog';
 import ConnectingText from '@/components/ConnectingText';
+import InstallPrompt from '@/components/InstallPrompt';
 import SettingsMenu from '@/components/SettingsMenu';
 import Timetable from '@/components/Timetable/index';
 import WhatsNewModal from '@/components/WhatsNewModal';
 import { useBackup } from '@/hooks/useBackup';
+import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { useIsOnline } from '@/hooks/useIsOnline';
 import { useRecords } from '@/hooks/useRecords';
 import { useScheduleStatus } from '@/hooks/useScheduleStatus';
 import { useVisualViewport } from '@/hooks/useVisualViewport';
 import {
+  INSTALL_PROMPT_MAX_DISMISSALS,
   loadDataMemoryEnabled,
+  loadInstallPromptDismissals,
   loadRecordsEnabled,
   saveDataMemoryEnabled,
+  saveInstallPromptDismissals,
   saveRecordsEnabled,
 } from '@/pkg/storage';
 
@@ -37,13 +42,26 @@ export default function App() {
     setRecordsEnabled(next);
   };
   // Экран «Данные и память» тоже экспериментальный: его можно скрыть из меню,
-  // не стирая данные. По умолчанию показывается.
+  // не стирая данные. По умолчанию выключен, как и записи.
   const [dataMemoryEnabled, setDataMemoryEnabled] = useState(loadDataMemoryEnabled);
   const toggleDataMemory = () => {
     const next = !dataMemoryEnabled;
     saveDataMemoryEnabled(next);
     setDataMemoryEnabled(next);
   };
+  // Баннер установки показываем при каждом открытии, пока пользователь не закроет
+  // его три раза; в пределах сессии после закрытия больше не всплывает.
+  const { canInstall, promptInstall } = useInstallPrompt();
+  const [installDismissals, setInstallDismissals] = useState(loadInstallPromptDismissals);
+  const [installDismissedHere, setInstallDismissedHere] = useState(false);
+  const dismissInstall = () => {
+    const next = Math.min(installDismissals + 1, INSTALL_PROMPT_MAX_DISMISSALS);
+    saveInstallPromptDismissals(next);
+    setInstallDismissals(next);
+    setInstallDismissedHere(true);
+  };
+  const showInstallPrompt =
+    canInstall && !installDismissedHere && installDismissals < INSTALL_PROMPT_MAX_DISMISSALS;
   // Записи и срок автоочистки архива нужны и меню настроек, и расписанию, поэтому
   // состояние живёт здесь, а вниз уходит уже готовый набор операций.
   const recordsSel = useRecords();
@@ -74,6 +92,8 @@ export default function App() {
               onToggleRecords={toggleRecords}
               dataMemoryEnabled={dataMemoryEnabled}
               onToggleDataMemory={toggleDataMemory}
+              canInstall={canInstall}
+              onInstall={() => void promptInstall()}
               archiveRetention={recordsSel.retention}
               onChangeArchiveRetention={recordsSel.setRetention}
               backup={backup}
@@ -98,6 +118,9 @@ export default function App() {
         </Paper>
       )}
       <WhatsNewModal />
+      {showInstallPrompt && (
+        <InstallPrompt onInstall={() => void promptInstall()} onDismiss={dismissInstall} />
+      )}
     </>
   );
 }

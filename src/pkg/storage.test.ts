@@ -23,6 +23,7 @@ import {
   loadDisabledExtraDisciplines,
   loadGymPairs,
   loadHomeworkFiles,
+  loadInstallPromptDismissals,
   loadRecordFile,
   loadRecords,
   loadRecordsEnabled,
@@ -35,6 +36,7 @@ import {
   saveDeselectedPairs,
   saveDisabledExtraDisciplines,
   saveGymPairs,
+  saveInstallPromptDismissals,
   saveRecordsEnabled,
   saveScheduleCache,
 } from './storage';
@@ -203,6 +205,30 @@ describe('настройка «Данные и память»', () => {
     saveDataMemoryEnabled(false);
     expect(loadDataMemoryEnabled()).toBe(false);
     expect(localStorage.getItem('sfedu.dataMemoryEnabled')).toBeNull();
+  });
+});
+
+describe('закрытия баннера установки', () => {
+  it('по умолчанию счётчик пуст', () => {
+    expect(loadInstallPromptDismissals()).toBe(0);
+  });
+
+  it('счётчик переживает перезапуск', () => {
+    saveInstallPromptDismissals(2);
+    expect(loadInstallPromptDismissals()).toBe(2);
+    expect(localStorage.getItem('sfedu.installPromptDismissed')).toBe('2');
+  });
+
+  it('испорченное значение считается нулём', () => {
+    localStorage.setItem('sfedu.installPromptDismissed', 'abc');
+    expect(loadInstallPromptDismissals()).toBe(0);
+  });
+
+  it('ноль убирает ключ', () => {
+    saveInstallPromptDismissals(1);
+    saveInstallPromptDismissals(0);
+    expect(loadInstallPromptDismissals()).toBe(0);
+    expect(localStorage.getItem('sfedu.installPromptDismissed')).toBeNull();
   });
 });
 

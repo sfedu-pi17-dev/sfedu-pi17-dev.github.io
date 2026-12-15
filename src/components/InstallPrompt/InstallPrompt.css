@@ -1,0 +1,12 @@
+/* Баннер — отдельный слой поверх расписания, как модалка: контент под ним не
+   сжимается и не съезжает. Модалки приложения выше по z-index и закрывают его. */
+.installPrompt {
+  position: fixed;
+  top: calc(var(--app-shell-header-offset, 3rem) + 8px);
+  right: 8px;
+  left: 8px;
+  z-index: 150;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 12px;
+}
