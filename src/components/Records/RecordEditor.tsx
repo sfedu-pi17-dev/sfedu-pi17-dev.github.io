@@ -149,6 +149,8 @@ function createRemoveButton(className: string, label: string) {
   button.className = className;
   button.dataset.attachmentRemove = '';
   button.setAttribute('aria-label', label);
+  // CROSS_ICON — статический литерал в этом файле, внешних данных в нём нет.
+  // eslint-disable-next-line no-unsanitized/property
   button.innerHTML = CROSS_ICON;
   return button;
 }
@@ -177,6 +179,8 @@ function createAttachmentElement(record: AttachmentRecord) {
   }
   const icon = document.createElement('span');
   icon.className = 'recordsEditorFileIcon';
+  // PAPERCLIP_ICON — статический литерал в этом файле, внешних данных в нём нет.
+  // eslint-disable-next-line no-unsanitized/property
   icon.innerHTML = PAPERCLIP_ICON;
   element.appendChild(icon);
   const name = document.createElement('span');
@@ -273,6 +277,9 @@ function applyStoredBody(
   attachments: Attachment[],
   store: AttachmentStore,
 ) {
+  // Разметку генерирует сам редактор и хранит в IndexedDB; сразу после вставки
+  // sanitizeStoredBody вырезает всё, чего нет в ALLOWED_BODY_TAGS.
+  // eslint-disable-next-line no-unsanitized/property
   body.innerHTML = normalizeStoredHtml(html);
   sanitizeStoredBody(body);
   const byId = new Map((attachments || []).map((attachment) => [attachment.id, attachment]));

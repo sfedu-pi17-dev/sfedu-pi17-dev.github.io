@@ -20,13 +20,14 @@
 ### Проверки
 
 - `npm run dev` — дев-сервер; `npm run build` — сборка; `npm run preview` — просмотр сборки.
-- `npm run lint` — ESLint (React-правила, сортировка импортов, type-aware правила для `.ts`/`.tsx`).
+- `npm run lint` — ESLint (React-правила, сортировка импортов, type-aware правила для `.ts`/`.tsx`, границы слоёв `app` → `components` → `hooks` → `pkg`, запрет небезопасного `innerHTML`).
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm test` — Vitest; `npm run test:watch` — в режиме наблюдения.
 - `npm run type-coverage` — доля типизированных идентификаторов (порог 97%, на 15.12.2026 после перехода на TS — 99,66%); исключений из проверки нет.
 - `npm run format` / `npm run format:check` — Prettier.
 - `npm run check` — формат, линт, типы и тесты; `npm run check:full` — плюс `type-coverage` и `test:coverage`.
 - Pre-commit (husky + lint-staged) гоняет `eslint --fix` и `prettier` только по изменённым файлам. Полный набор проверок — вручную и в CI: на `pull_request` (`.github/workflows/ci.yml`) и перед сборкой деплоя.
+- Безопасность: Dependabot обновляет `npm` и Actions раз в неделю (`.github/dependabot.yml`); в CI OSV-Scanner ищет уязвимости, добавленные в PR, а gitleaks сканирует историю на секреты.
 
 ### Поток данных (`src/components/Timetable/index.tsx`, useEffect на монтировании)
 

@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import eslintReact from '@eslint-react/eslint-plugin';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import eslintConfigPrettier from 'eslint-config-prettier';
+import noUnsanitized from 'eslint-plugin-no-unsanitized';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import simpleImportSort from 'eslint-plugin-simple-import-sort';
@@ -55,6 +56,72 @@ export default defineConfig([
       // Сегменты тела позиционные — у текста и разметки нет своего id, а список
       // строится заново из DOM в том же порядке, поэтому индекс здесь стабилен.
       '@eslint-react/no-array-index-key': 'off',
+    },
+  },
+  {
+    files: ['src/pkg/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@/components',
+                '@/components/**',
+                '@/hooks',
+                '@/hooks/**',
+                '@/app',
+                '@/app/**',
+              ],
+              message: 'pkg — чистая логика без UI и хуков',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/hooks/**/*.ts'],
+    ignores: ['**/*.test.ts', 'src/test/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/components', '@/components/**', '@/app', '@/app/**'],
+              message: 'хуки не зависят от компонентов и точки входа',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/components/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/app', '@/app/**'],
+              message: 'компоненты не зависят от app',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    plugins: { 'no-unsanitized': noUnsanitized },
+    rules: {
+      'no-unsanitized/method': 'error',
+      'no-unsanitized/property': 'error',
     },
   },
   {
