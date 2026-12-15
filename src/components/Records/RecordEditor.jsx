@@ -344,7 +344,10 @@ function edgeLeaf(node, direction) {
     }
     if (current.nodeType === Node.ELEMENT_NODE && current.nodeName !== 'BR') {
       if (current.hasAttribute('data-attachment-id')) return current;
-      const inner = edgeLeaf(direction === 'backward' ? current.lastChild : current.firstChild, direction);
+      const inner = edgeLeaf(
+        direction === 'backward' ? current.lastChild : current.firstChild,
+        direction,
+      );
       if (inner) return inner;
     }
     current = direction === 'backward' ? current.previousSibling : current.nextSibling;
@@ -373,14 +376,19 @@ function deletionHitsAttachment(body, range, direction) {
         // Курсор внутри слова удаляет букву, до вложения дело не дойдёт.
         if (!atEdge) return false;
       }
-      leaf = edgeLeaf(direction === 'backward' ? node.previousSibling : node.nextSibling, direction);
+      leaf = edgeLeaf(
+        direction === 'backward' ? node.previousSibling : node.nextSibling,
+        direction,
+      );
     } else {
       const index = direction === 'backward' ? offset - 1 : offset;
       leaf = edgeLeaf(node.childNodes[index], direction);
     }
     if (leaf) return isAttachment(leaf);
     if (node === body) return false;
-    offset = Array.prototype.indexOf.call(node.parentNode.childNodes, node) + (direction === 'backward' ? 0 : 1);
+    offset =
+      Array.prototype.indexOf.call(node.parentNode.childNodes, node) +
+      (direction === 'backward' ? 0 : 1);
     node = node.parentNode;
   }
   return false;
@@ -389,7 +397,9 @@ function deletionHitsAttachment(body, range, direction) {
 const EMPTY_FORMATS = { bold: false, italic: false, heading: false, check: false };
 
 function sameFormats(a, b) {
-  return a.bold === b.bold && a.italic === b.italic && a.heading === b.heading && a.check === b.check;
+  return (
+    a.bold === b.bold && a.italic === b.italic && a.heading === b.heading && a.check === b.check
+  );
 }
 
 // Состояние панели форматирования определяем по разметке вокруг начала
@@ -893,7 +903,11 @@ export default function RecordEditor({
         return record?.isNew && record.blob ? { ...attachment, blob: record.blob } : null;
       })
       .filter(Boolean);
-    onSave({ kind, title: trimmedTitle, text, deadline, attachments, html }, newFiles, removedFileIds);
+    onSave(
+      { kind, title: trimmedTitle, text, deadline, attachments, html },
+      newFiles,
+      removedFileIds,
+    );
   }, [deadline, item, kind, onSave, title]);
 
   // Закрытие идёт в обратном порядке шаг за шагом: сначала гаснет контент
@@ -926,15 +940,11 @@ export default function RecordEditor({
     // копия начинает путь к карточке.
     let clone = null;
     if (titleRect && titleStyle && text) {
-      clone = transition.flyTitle(
-        titleRect,
-        text,
-        {
-          fontSize: parseFloat(titleStyle.fontSize) || 24,
-          fontWeight: titleStyle.fontWeight || '700',
-          lineHeight: titleStyle.lineHeight,
-        },
-      );
+      clone = transition.flyTitle(titleRect, text, {
+        fontSize: parseFloat(titleStyle.fontSize) || 24,
+        fontWeight: titleStyle.fontWeight || '700',
+        lineHeight: titleStyle.lineHeight,
+      });
       animate(titleElement, [{ opacity: 1 }, { opacity: 0 }], {
         duration: SWAP_MS,
         easing: 'linear',
@@ -1510,8 +1520,7 @@ export default function RecordEditor({
     body.focus({ preventScroll: true });
     // Вставка внутри чипа разорвала бы его; в таком случае дописываем в конец.
     const anchor = range?.startContainer;
-    const anchorElement =
-      anchor?.nodeType === Node.ELEMENT_NODE ? anchor : anchor?.parentElement;
+    const anchorElement = anchor?.nodeType === Node.ELEMENT_NODE ? anchor : anchor?.parentElement;
     if (anchorElement?.closest('[data-attachment-id]')) range = null;
     if (!range) {
       range = document.createRange();
@@ -1637,7 +1646,6 @@ export default function RecordEditor({
     refreshBody();
   };
 
-
   const handleBodyKeyDown = (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
@@ -1645,7 +1653,8 @@ export default function RecordEditor({
     // Enter внутри заголовка даёт обычную строку: перенос ставим за пределами
     // span, иначе следующая строка тоже окажется крупной.
     const body = bodyRef.current;
-    const heading = body && closestInBody(currentRange()?.startContainer, `.${HEADING_CLASS}`, body);
+    const heading =
+      body && closestInBody(currentRange()?.startContainer, `.${HEADING_CLASS}`, body);
     if (heading) {
       const after = document.createRange();
       after.setStartAfter(heading);
@@ -1708,13 +1717,7 @@ export default function RecordEditor({
       overlayProps={{ backgroundOpacity: 0 }}
       title={
         <Group justify="space-between" wrap="nowrap" w="100%">
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size={36}
-            onClick={onClose}
-            aria-label="Назад"
-          >
+          <ActionIcon variant="subtle" color="gray" size={36} onClick={onClose} aria-label="Назад">
             <IconArrowLeft size={22} />
           </ActionIcon>
           <Group gap={2} wrap="nowrap">

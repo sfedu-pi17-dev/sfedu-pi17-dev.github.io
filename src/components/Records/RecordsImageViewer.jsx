@@ -74,9 +74,7 @@ export default function RecordsImageViewer({ attachment, photos = [], onClose })
         <button type="button" className="recordsViewerClose" aria-label="Закрыть" onClick={onClose}>
           <IconX size={22} />
         </button>
-        {url && (
-          <RecordsViewerImage key={current.id} url={url} alt={current.name} />
-        )}
+        {url && <RecordsViewerImage key={current.id} url={url} alt={current.name} />}
         {previous && (
           <button
             type="button"

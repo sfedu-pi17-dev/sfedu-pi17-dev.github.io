@@ -54,7 +54,11 @@ function parseCsv(text) {
 
 // Флаги в CSV могут прийти как «TRUE»/«true», «1», «да» или пусто — привести к boolean.
 function parseBool(raw) {
-  return ['true', '1', 'yes', 'да', 'y'].includes(String(raw ?? '').trim().toLowerCase());
+  return ['true', '1', 'yes', 'да', 'y'].includes(
+    String(raw ?? '')
+      .trim()
+      .toLowerCase(),
+  );
 }
 
 // Привести запись к единому виду и нормализовать типы.

@@ -50,7 +50,13 @@ export default function RecordsPrototype() {
               data={VARIANTS}
               aria-label="Вариант прототипа"
             />
-            <ActionIcon variant="subtle" color="gray" size={32} onClick={close} aria-label="Закрыть прототип">
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size={32}
+              onClick={close}
+              aria-label="Закрыть прототип"
+            >
               <IconX size={18} />
             </ActionIcon>
           </Group>

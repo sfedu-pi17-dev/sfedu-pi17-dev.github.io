@@ -78,7 +78,9 @@
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   background-color: var(--mantine-color-default-hover);
@@ -191,7 +193,6 @@
 .scheduleRow:not(:last-child) {
   border-bottom: 1px solid var(--mantine-color-default-border);
 }
-
 
 /* Растягиваем таблицу и убираем прокрутку у карточки, чтобы строки заполнили экран */
 .timetableContainer {
@@ -404,11 +405,19 @@
    перекрывался заливкой отдельных колонок. */
 .scheduleRow.currentLecture {
   /* Приглушённый голубой: разбавляем primary-1 фоном, чтобы не был ярким */
-  background-color: color-mix(in srgb, var(--mantine-color-primary-1) 60%, var(--mantine-color-body));
+  background-color: color-mix(
+    in srgb,
+    var(--mantine-color-primary-1) 60%,
+    var(--mantine-color-body)
+  );
 }
 [data-mantine-color-scheme='dark'] .scheduleRow.currentLecture {
   /* В тёмной теме свой приглушённый оттенок: тёмно-синий, чтобы строка была заметна */
-  background-color: color-mix(in srgb, var(--mantine-color-primary-4) 15%, var(--mantine-color-body));
+  background-color: color-mix(
+    in srgb,
+    var(--mantine-color-primary-4) 15%,
+    var(--mantine-color-body)
+  );
 }
 
 /* Изменившаяся пара — жёлтая подсветка (перекрывает текущую пару) */
@@ -601,7 +610,7 @@
     line-height: 1.1;
     text-align: left;
   }
-    .scheduleHead > .colAud,
+  .scheduleHead > .colAud,
   .scheduleRow > .colAud {
     font-size: 11px;
   }
@@ -637,4 +646,3 @@
   display: flex;
   flex-direction: column;
 }
-

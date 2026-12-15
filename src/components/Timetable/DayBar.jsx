@@ -4,7 +4,14 @@ import { DAY_LABELS, formatDayDate } from './utils.js';
 
 // Ряд кнопок-чипов с выбором дня недели; сегодняшний день подсвечен отдельно,
 // изменённые дни — жёлтым, выбранный — обводкой.
-export default function DayBar({ todayDay, selectedDay, isCurrentWeek, dayDates, dayChanged, onSelectDay }) {
+export default function DayBar({
+  todayDay,
+  selectedDay,
+  isCurrentWeek,
+  dayDates,
+  dayChanged,
+  onSelectDay,
+}) {
   return (
     <Group gap={6} className="dayBar">
       {DAY_ORDER.map((day) => {

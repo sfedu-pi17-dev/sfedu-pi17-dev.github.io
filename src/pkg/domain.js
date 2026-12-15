@@ -29,7 +29,10 @@ function addMinutes(hhmm, mins) {
 export function normalizeOverrideTime(raw) {
   const value = String(raw ?? '').trim();
   if (!value) return null;
-  const times = value.split(/\s*[-–—]\s*/).map((part) => part.trim()).filter(Boolean);
+  const times = value
+    .split(/\s*[-–—]\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
   const start = times[0];
   if (!start) return null;
   const end = times.length > 1 ? times[1] : addMinutes(start, 95);
@@ -110,7 +113,9 @@ export function parseDiscipline(raw) {
 // «Каплицкий Иван Олегович» -> «Каплицкий И. О.», «Каплицкий И.О.» -> «Каплицкий И. О.».
 // Если имени нет (или в поле не человек, например «индивидуально») — возвращаем как есть.
 export function formatTeacher(raw) {
-  const name = String(raw ?? '').replace(/\s+/g, ' ').trim();
+  const name = String(raw ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!name) return '';
   const parts = name.split(' ');
   const surname = parts[0];
@@ -181,7 +186,7 @@ export function getDayDates(offset, date = new Date()) {
       const d = new Date(monday);
       d.setDate(monday.getDate() + i);
       return [day, d];
-    })
+    }),
   );
 }
 
@@ -284,7 +289,11 @@ export function getCurrentLectureNumber(date = new Date(), times = LECTURE_TIMES
 // она; times — карта «номер пары -> время» для учёта переопределения. Пустые и
 // отменённые пары пропускаем: если сейчас время отменённой пары или перемена,
 // показываем следующую актуальную (upcoming) и подсвечиваем её начало.
-export function getLectureTimeState(date = new Date(), isAvailable = () => true, times = LECTURE_TIMES) {
+export function getLectureTimeState(
+  date = new Date(),
+  isAvailable = () => true,
+  times = LECTURE_TIMES,
+) {
   const mins = date.getHours() * 60 + date.getMinutes();
   const found = buildRanges(times).find((r) => isAvailable(r.num) && mins < r.end);
   if (!found) return null;

@@ -17,7 +17,15 @@ export function useDayCarousel({ isReviewing, selectedDay, weekOffset, onCommit 
     if (isReviewing || settling) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const width = viewportRef.current?.getBoundingClientRect().width || 0;
-    gestureRef.current = { startX: e.clientX, startY: e.clientY, axis: null, dir: null, pointerId: e.pointerId, lastDx: 0, width };
+    gestureRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      axis: null,
+      dir: null,
+      pointerId: e.pointerId,
+      lastDx: 0,
+      width,
+    };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 

@@ -943,7 +943,9 @@
   background-color: var(--mantine-color-default);
 }
 
-[data-mantine-color-scheme='dark'] .recordsEditorScreenContent .recordsScreenHeader.recordsScreenHeader {
+[data-mantine-color-scheme='dark']
+  .recordsEditorScreenContent
+  .recordsScreenHeader.recordsScreenHeader {
   background-color: var(--mantine-color-default);
 }
 

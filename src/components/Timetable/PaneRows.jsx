@@ -33,9 +33,20 @@ export default function PaneRows({
   onOpenRecords,
 }) {
   const { day, week, weekDayMap, dayDates, times } = pane;
-  const { toggle, isActive, isInactive } = pairSel || { toggle: () => {}, isActive: () => true, isInactive: () => false };
-  const { addGym, removeGym, isGym } = gymSel || { addGym: () => {}, removeGym: () => {}, isGym: () => false };
-  const { toggleExtra, isExtraDisabled } = extraSel || { toggleExtra: () => {}, isExtraDisabled: () => false };
+  const { toggle, isActive, isInactive } = pairSel || {
+    toggle: () => {},
+    isActive: () => true,
+    isInactive: () => false,
+  };
+  const { addGym, removeGym, isGym } = gymSel || {
+    addGym: () => {},
+    removeGym: () => {},
+    isGym: () => false,
+  };
+  const { toggleExtra, isExtraDisabled } = extraSel || {
+    toggleExtra: () => {},
+    isExtraDisabled: () => false,
+  };
   const { unfinishedFor, dueOn } = recordsSel || { unfinishedFor: () => 0, dueOn: () => false };
   const openRecords = onOpenRecords || (() => {});
   const weekChanges = changes[week] || {};
@@ -52,24 +63,36 @@ export default function PaneRows({
     // Состояние слота (пустой/«не ходить»/физ-ра/добор/посещаемая) и доступные действия меню —
     // чистая функция в domain.js. Тут только читаем результат и дергаем выбранные ходы:
     // toggle() для «не ходить», removeGym()/addGym() для физ-ры, toggleExtra() для добора.
-    const { slot, sel, extra, active, gym, rowMenu, showGymItem, gymItemLabel, showExtraItem, extraItemLabel, dimmed } = getSlotState(
-      entry,
-      { week, day, lectureNumber: number, isActive, isInactive, isGym, isExtraDisabled },
-    );
+    const {
+      slot,
+      sel,
+      extra,
+      active,
+      gym,
+      rowMenu,
+      showGymItem,
+      gymItemLabel,
+      showExtraItem,
+      extraItemLabel,
+      dimmed,
+    } = getSlotState(entry, {
+      week,
+      day,
+      lectureNumber: number,
+      isActive,
+      isInactive,
+      isGym,
+      isExtraDisabled,
+    });
     // Записи привязываем к дисциплине; у физ-ры дисциплины из CSV нет, поэтому
     // её список живёт под постоянной подписью. В режиме diff непонятно, к какому
     // предмету относить список, поэтому там значка нет. Функционал можно
     // выключить в настройках.
-    const recordsDiscipline = recordsEnabled && !change
-      ? gym
-        ? GYM_DISCIPLINE
-        : entry?.discipline || null
-      : null;
+    const recordsDiscipline =
+      recordsEnabled && !change ? (gym ? GYM_DISCIPLINE : entry?.discipline || null) : null;
     // Синяя подсветка кнопки записей — только когда дедлайн незавершённого задания
     // приходится на дату именно этой пары; счётчик записей от дат не зависит.
-    const recordsDue = recordsDiscipline
-      ? dueOn(recordsDiscipline, dateKey(dayDates[day]))
-      : false;
+    const recordsDue = recordsDiscipline ? dueOn(recordsDiscipline, dateKey(dayDates[day])) : false;
     // «Поставить {дисциплину}» отменяет физ-ру: пара снова посещается, слой физ-ры убираем.
     const toggleAttendance = () => {
       toggle(slot);
@@ -93,11 +116,7 @@ export default function PaneRows({
           <TimeRange
             value={lectureTime}
             highlight={
-              highlight?.num === number
-                ? highlight.status === 'ongoing'
-                  ? 'end'
-                  : 'start'
-                : null
+              highlight?.num === number ? (highlight.status === 'ongoing' ? 'end' : 'start') : null
             }
             breakTime={highlight?.num === number ? lectureRemaining?.breakLabel || null : null}
           />
@@ -135,7 +154,9 @@ export default function PaneRows({
                     )}
                     {entry.subgroup && <span className="subgroupText">{entry.subgroup}</span>}
                   </div>
-                  {entry.teacher && <div className="subjectTeacher">{formatTeacher(entry.teacher)}</div>}
+                  {entry.teacher && (
+                    <div className="subjectTeacher">{formatTeacher(entry.teacher)}</div>
+                  )}
                 </>
               ) : (
                 <Text size="sm" c="dimmed">
@@ -172,7 +193,12 @@ export default function PaneRows({
               />
             )}
             {rowMenu && (
-              <Menu position="top-end" shadow="md" width={230} classNames={{ dropdown: 'pairMenu' }}>
+              <Menu
+                position="top-end"
+                shadow="md"
+                width={230}
+                classNames={{ dropdown: 'pairMenu' }}
+              >
                 <Menu.Target>
                   <button type="button" className="groupMenuBtn" aria-label="Действия пары">
                     <IconDotsVertical size={16} />

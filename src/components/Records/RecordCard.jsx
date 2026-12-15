@@ -291,9 +291,7 @@ export default function RecordCard({
     skipNextClick();
     // У pointercancel координаты могут быть нулевыми — тогда доверяем
     // последней позиции из pointermove, а не пересчитываем по точке (0, 0).
-    onSortEnd?.(
-      event.type === 'pointercancel' ? null : { x: event.clientX, y: event.clientY },
-    );
+    onSortEnd?.(event.type === 'pointercancel' ? null : { x: event.clientX, y: event.clientY });
   };
 
   const handleCardClick = (event) => {
@@ -348,9 +346,7 @@ export default function RecordCard({
         {archived ? (
           selectionMode ? (
             <span
-              className={
-                selected ? 'recordsSelectMark recordsSelectMarkOn' : 'recordsSelectMark'
-              }
+              className={selected ? 'recordsSelectMark recordsSelectMarkOn' : 'recordsSelectMark'}
               aria-hidden="true"
             >
               {selected && <IconCheck size={12} />}
@@ -439,11 +435,7 @@ export default function RecordCard({
       </Group>
       {item.deadline && (
         <span
-          className={
-            dueOnNextPair
-              ? 'recordsDeadline recordsDeadlineUrgent'
-              : 'recordsDeadline'
-          }
+          className={dueOnNextPair ? 'recordsDeadline recordsDeadlineUrgent' : 'recordsDeadline'}
         >
           <IconCalendarEvent size={13} />
           Дедлайн: {formatDeadline(item.deadline)}

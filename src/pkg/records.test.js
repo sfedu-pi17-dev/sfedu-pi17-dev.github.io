@@ -171,8 +171,9 @@ describe('addItem', () => {
     const html = 'Строка<br><b>жирный</b>';
     const next = addItem({}, 'Физика', { text: 'Строка\nжирный', html }, id, undefined, now);
     expect(next.Физика[0].html).toBe(html);
-    expect(addItem({}, 'Физика', { text: 'Лаба', html: '   ' }, id, undefined, now).Физика[0].html)
-      .toBeUndefined();
+    expect(
+      addItem({}, 'Физика', { text: 'Лаба', html: '   ' }, id, undefined, now).Физика[0].html,
+    ).toBeUndefined();
   });
 
   it('заметка хранит вид, но не дедлайн', () => {
@@ -659,7 +660,12 @@ describe('hasUnfinishedDeadlineOn', () => {
   });
 
   it('архивные задания не считаются', () => {
-    expect(hasUnfinishedDeadlineOn([{ id: '1', text: 'a', deadline: '2026-12-15', archivedAt: 1 }], '2026-12-15')).toBe(false);
+    expect(
+      hasUnfinishedDeadlineOn(
+        [{ id: '1', text: 'a', deadline: '2026-12-15', archivedAt: 1 }],
+        '2026-12-15',
+      ),
+    ).toBe(false);
   });
 
   it('заметки подсветку не включают', () => {

@@ -78,8 +78,12 @@ describe('getCurrentWeekType', () => {
   // следующий понедельник, а не на только что закончившуюся. Поэтому тип недели у
   // воскресенья совпадает с типом следующего за ним понедельника.
   it('воскресенье принадлежит следующей неделе', () => {
-    expect(getCurrentWeekType(new Date(2026, 8, 13))).toBe(getCurrentWeekType(new Date(2026, 8, 14)));
-    expect(getCurrentWeekType(new Date(2026, 8, 20))).toBe(getCurrentWeekType(new Date(2026, 8, 21)));
+    expect(getCurrentWeekType(new Date(2026, 8, 13))).toBe(
+      getCurrentWeekType(new Date(2026, 8, 14)),
+    );
+    expect(getCurrentWeekType(new Date(2026, 8, 20))).toBe(
+      getCurrentWeekType(new Date(2026, 8, 21)),
+    );
   });
 });
 
@@ -172,11 +176,20 @@ describe('getLectureTimeState', () => {
 
   it('пропускает недоступные пары (нет записи или отменены)', () => {
     // время 1-й пары, но она отменена -> следующая доступная 2-я ещё не началась
-    expect(getLectureTimeState(at('08:30'), (n) => n !== 1)).toEqual({ num: 2, status: 'upcoming' });
+    expect(getLectureTimeState(at('08:30'), (n) => n !== 1)).toEqual({
+      num: 2,
+      status: 'upcoming',
+    });
     // время 2-й пары, но она отменена -> показываем 3-ю как upcoming
-    expect(getLectureTimeState(at('10:00'), (n) => n !== 2)).toEqual({ num: 3, status: 'upcoming' });
+    expect(getLectureTimeState(at('10:00'), (n) => n !== 2)).toEqual({
+      num: 3,
+      status: 'upcoming',
+    });
     // перерыв после 1-й, пара 2 отменена -> 3-я upcoming
-    expect(getLectureTimeState(at('09:36'), (n) => n !== 2)).toEqual({ num: 3, status: 'upcoming' });
+    expect(getLectureTimeState(at('09:36'), (n) => n !== 2)).toEqual({
+      num: 3,
+      status: 'upcoming',
+    });
   });
 
   it('когда после недоступной пары нет других доступных -> null', () => {
@@ -188,7 +201,10 @@ describe('getLectureTimeState', () => {
     // подсвечиваем именно её, а не «проскакиваем» на следующую
     expect(getLectureTimeState(at('14:00'), (n) => n === 4)).toEqual({ num: 4, status: 'ongoing' });
     // перемена после 3-й (13:30), физ-ра на 4-й ещё не началась -> upcoming
-    expect(getLectureTimeState(at('13:30'), (n) => n === 4)).toEqual({ num: 4, status: 'upcoming' });
+    expect(getLectureTimeState(at('13:30'), (n) => n === 4)).toEqual({
+      num: 4,
+      status: 'upcoming',
+    });
   });
 });
 
@@ -226,13 +242,22 @@ describe('getPairBreakInfo', () => {
 
   it('перерыв идущей пары — через 45 мин от начала', () => {
     // 1-я пара 8:00-9:35, перерыв в 8:45; в 8:20 до него 25 минут.
-    expect(getPairBreakInfo({ num: 1, status: 'ongoing' }, at('08:20'))).toEqual({ time: '08:45', remaining: 25 });
+    expect(getPairBreakInfo({ num: 1, status: 'ongoing' }, at('08:20'))).toEqual({
+      time: '08:45',
+      remaining: 25,
+    });
     // 4-я пара 13:45-15:20, перерыв в 14:30.
-    expect(getPairBreakInfo({ num: 4, status: 'ongoing' }, at('14:00'))).toEqual({ time: '14:30', remaining: 30 });
+    expect(getPairBreakInfo({ num: 4, status: 'ongoing' }, at('14:00'))).toEqual({
+      time: '14:30',
+      remaining: 30,
+    });
   });
 
   it('после перерыва remaining <= 0', () => {
-    expect(getPairBreakInfo({ num: 1, status: 'ongoing' }, at('09:00'))).toEqual({ time: '08:45', remaining: -15 });
+    expect(getPairBreakInfo({ num: 1, status: 'ongoing' }, at('09:00'))).toEqual({
+      time: '08:45',
+      remaining: -15,
+    });
   });
 
   it('не идущая пара -> null', () => {
@@ -270,12 +295,18 @@ describe('getLectureTimeState с переопределением', () => {
   const times = { 1: '8:00 - 9:35', 2: '17:00 - 18:35', 3: '11:55 - 13:30' };
 
   it('время переопределённой пары -> ongoing', () => {
-    expect(getLectureTimeState(at('17:30'), (n) => n === 2, times)).toEqual({ num: 2, status: 'ongoing' });
+    expect(getLectureTimeState(at('17:30'), (n) => n === 2, times)).toEqual({
+      num: 2,
+      status: 'ongoing',
+    });
   });
 
   it('до переопределённой пары — первая доступная как upcoming', () => {
     // 16:00 — первая пара ещё идёт, 2-я переопределена на 17:00, обе доступны
-    expect(getLectureTimeState(at('16:00'), (n) => [1, 2].includes(n), times)).toEqual({ num: 2, status: 'upcoming' });
+    expect(getLectureTimeState(at('16:00'), (n) => [1, 2].includes(n), times)).toEqual({
+      num: 2,
+      status: 'upcoming',
+    });
   });
 
   it('getMinutesRemaining берёт время переопределённой пары', () => {
@@ -426,9 +457,27 @@ describe('shiftDay', () => {
 });
 
 describe('выбор пары', () => {
-  const eng = { week: 'upper', day: 'пн', lectureNumber: 1, discipline: 'Иностранный язык', isSelectable: true };
-  const prog = { week: 'upper', day: 'ср', lectureNumber: 2, discipline: 'Программирование', isSelectable: true };
-  const math = { week: 'upper', day: 'вт', lectureNumber: 3, discipline: 'Матанализ', isSelectable: false };
+  const eng = {
+    week: 'upper',
+    day: 'пн',
+    lectureNumber: 1,
+    discipline: 'Иностранный язык',
+    isSelectable: true,
+  };
+  const prog = {
+    week: 'upper',
+    day: 'ср',
+    lectureNumber: 2,
+    discipline: 'Программирование',
+    isSelectable: true,
+  };
+  const math = {
+    week: 'upper',
+    day: 'вт',
+    lectureNumber: 3,
+    discipline: 'Матанализ',
+    isSelectable: false,
+  };
 
   it('isSelectable отмечает пары, которые можно выбрать', () => {
     expect(isSelectableRecord(eng)).toBe(true);
@@ -456,8 +505,20 @@ describe('выбор пары', () => {
 });
 
 describe('состояние слота', () => {
-  const eng = { week: 'upper', day: 'пн', lectureNumber: 1, discipline: 'Иностранный язык', isSelectable: true };
-  const math = { week: 'upper', day: 'вт', lectureNumber: 2, discipline: 'Матанализ', isSelectable: false };
+  const eng = {
+    week: 'upper',
+    day: 'пн',
+    lectureNumber: 1,
+    discipline: 'Иностранный язык',
+    isSelectable: true,
+  };
+  const math = {
+    week: 'upper',
+    day: 'вт',
+    lectureNumber: 2,
+    discipline: 'Матанализ',
+    isSelectable: false,
+  };
   const empty = { week: 'upper', day: 'ср', lectureNumber: 3 };
   // Предикаты-заглушки: getSlotState прокидывает слот, но для логики важны только флаги.
   const preds = ({ inactive = false, gym = false } = {}) => ({
@@ -478,7 +539,12 @@ describe('состояние слота', () => {
   });
 
   it('«не ходить»: затемнение + возможность поставить физ-ру', () => {
-    const s = getSlotState(eng, { week: 'upper', day: 'пн', lectureNumber: 1, ...preds({ inactive: true }) });
+    const s = getSlotState(eng, {
+      week: 'upper',
+      day: 'пн',
+      lectureNumber: 1,
+      ...preds({ inactive: true }),
+    });
     expect(s.active).toBe(false);
     expect(s.dimmed).toBe(true);
     expect(s.showGymItem).toBe(true);
@@ -494,7 +560,12 @@ describe('состояние слота', () => {
   });
 
   it('физ-ра поверх «не ходить»: не затемняется, пункт «Убрать физ-ру»', () => {
-    const s = getSlotState(eng, { week: 'upper', day: 'пн', lectureNumber: 1, ...preds({ inactive: true, gym: true }) });
+    const s = getSlotState(eng, {
+      week: 'upper',
+      day: 'пн',
+      lectureNumber: 1,
+      ...preds({ inactive: true, gym: true }),
+    });
     expect(s.gym).toBe(true);
     expect(s.dimmed).toBe(false);
     expect(s.showGymItem).toBe(true);
@@ -509,7 +580,12 @@ describe('состояние слота', () => {
   });
 
   it('пустая пара с физ-рой: меню остаётся, действие — убрать', () => {
-    const s = getSlotState(empty, { week: 'upper', day: 'ср', lectureNumber: 3, ...preds({ gym: true }) });
+    const s = getSlotState(empty, {
+      week: 'upper',
+      day: 'ср',
+      lectureNumber: 3,
+      ...preds({ gym: true }),
+    });
     expect(s.gym).toBe(true);
     expect(s.rowMenu).toBe(true);
     expect(s.showGymItem).toBe(true);
@@ -568,7 +644,13 @@ describe('состояние доборной пары', () => {
   });
 
   it('обычная пара не получает пункт добора', () => {
-    const math = { week: 'upper', day: 'вт', lectureNumber: 2, discipline: 'Матанализ', isExtra: false };
+    const math = {
+      week: 'upper',
+      day: 'вт',
+      lectureNumber: 2,
+      discipline: 'Матанализ',
+      isExtra: false,
+    };
     const s = getSlotState(math, { week: 'upper', day: 'вт', lectureNumber: 2, ...preds() });
     expect(s.extra).toBe(false);
     expect(s.showExtraItem).toBe(false);
@@ -597,9 +679,9 @@ describe('getNextDisciplinePairDate', () => {
   });
 
   it('находит пару сегодня и возвращает начало суток', () => {
-    expect(getNextDisciplinePairDate([pair('пн')], 'Физика', new Date(2026, 11, 14, 23, 30))).toEqual(
-      new Date(2026, 11, 14),
-    );
+    expect(
+      getNextDisciplinePairDate([pair('пн')], 'Физика', new Date(2026, 11, 14, 23, 30)),
+    ).toEqual(new Date(2026, 11, 14));
   });
 
   it('переносит на следующий день недели, если сегодня пары нет', () => {
@@ -611,13 +693,9 @@ describe('getNextDisciplinePairDate', () => {
   it('учитывает чередование недель: пара на другой неделе — следующая, не эта', () => {
     const other = week === 'upper' ? 'lower' : 'upper';
     const nextWeekDay = new Date(2026, 11, 21);
-    expect(
-      getNextDisciplinePairDate(
-        [pair('пн', { week: other })],
-        'Физика',
-        monday,
-      ),
-    ).toEqual(new Date(nextWeekDay.getFullYear(), nextWeekDay.getMonth(), nextWeekDay.getDate()));
+    expect(getNextDisciplinePairDate([pair('пн', { week: other })], 'Физика', monday)).toEqual(
+      new Date(nextWeekDay.getFullYear(), nextWeekDay.getMonth(), nextWeekDay.getDate()),
+    );
   });
 
   it('пропускает отменённую по дате пару', () => {

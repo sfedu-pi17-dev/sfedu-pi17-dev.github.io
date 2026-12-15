@@ -34,15 +34,8 @@ import './Timetable.css';
 
 export default function Timetable({ recordsEnabled = false, recordsSel }) {
   // Данные (кэш + фоновая догрузка CSV + diff) и индикаторы загрузки/ошибки — в хуке.
-  const {
-    schedule,
-    error,
-    toastVisible,
-    changes,
-    showNotif,
-    refresh,
-    commitChanges,
-  } = useScheduleSource();
+  const { schedule, error, toastVisible, changes, showNotif, refresh, commitChanges } =
+    useScheduleSource();
   // Текущее время: тикает каждую минуту и при возврате к приложению.
   const [now, refreshNow] = useNow();
   // Выбранные пары, на которые ходим (из стора); выбрать можно сколько угодно.
@@ -116,8 +109,16 @@ export default function Timetable({ recordsEnabled = false, recordsSel }) {
     setSelectedDay(day);
     setWeekOffset(off);
   }, []);
-  const { viewportRef, drag, settling, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onTransitionEnd } =
-    useDayCarousel({ isReviewing, selectedDay, weekOffset, onCommit: onCommitDay });
+  const {
+    viewportRef,
+    drag,
+    settling,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onTransitionEnd,
+  } = useDayCarousel({ isReviewing, selectedDay, weekOffset, onCommit: onCommitDay });
 
   // Записи текущей недели, сгруппированные по дню и номеру пары.
   const weekDayMap = useMemo(() => groupByWeekDay(schedule, week), [schedule, week]);
@@ -132,11 +133,22 @@ export default function Timetable({ recordsEnabled = false, recordsSel }) {
     const mk = (day, off) => {
       const w = weekForOffset(off, currentWeek);
       const dayMap = groupByWeekDay(schedule, w);
-      return { day, weekOffset: off, week: w, weekDayMap: dayMap, dayDates: getDayDates(off), times: buildDayTimes(dayMap[day]) };
+      return {
+        day,
+        weekOffset: off,
+        week: w,
+        weekDayMap: dayMap,
+        dayDates: getDayDates(off),
+        times: buildDayTimes(dayMap[day]),
+      };
     };
     const prev = shiftDay(selectedDay, weekOffset, -1);
     const next = shiftDay(selectedDay, weekOffset, +1);
-    return [mk(prev.day, prev.weekOffset), mk(selectedDay, weekOffset), mk(next.day, next.weekOffset)];
+    return [
+      mk(prev.day, prev.weekOffset),
+      mk(selectedDay, weekOffset),
+      mk(next.day, next.weekOffset),
+    ];
   }, [schedule, currentWeek, selectedDay, weekOffset]);
 
   // Пара доступна, если на этот день есть запись и она не отменена; пустые и
@@ -243,108 +255,141 @@ export default function Timetable({ recordsEnabled = false, recordsSel }) {
           className="timetableCard"
           {...pullToRefresh.handlers}
         >
-        {/* Уведомление об изменениях в расписании */}
-        {showNotif && (
-          <ChangesBanner
-            isReviewing={isReviewing}
-            hasNextChangedDay={hasNextChangedDay}
-            onShow={startReview}
-            onNext={nextDay}
-            onDismiss={dismissChanges}
+          {/* Уведомление об изменениях в расписании */}
+          {showNotif && (
+            <ChangesBanner
+              isReviewing={isReviewing}
+              hasNextChangedDay={hasNextChangedDay}
+              onShow={startReview}
+              onNext={nextDay}
+              onDismiss={dismissChanges}
+            />
+          )}
+
+          {/* Шапка: неделя по центру, «Сегодня» в правом углу */}
+          <WeekHeader
+            isUpper={isUpper}
+            isPrevDisabled={isPrevDisabled}
+            onPrevWeek={prevWeek}
+            onNextWeek={nextWeek}
+            isTodayView={isTodayView}
+            onGoToday={goToday}
           />
-        )}
 
-        {/* Шапка: неделя по центру, «Сегодня» в правом углу */}
-        <WeekHeader
-          isUpper={isUpper}
-          isPrevDisabled={isPrevDisabled}
-          onPrevWeek={prevWeek}
-          onNextWeek={nextWeek}
-          isTodayView={isTodayView}
-          onGoToday={goToday}
-        />
+          {/* Выбор дня недели; сегодняшний день подсвечен отдельно, изменённые — жёлтым */}
+          <DayBar
+            todayDay={todayDay}
+            selectedDay={selectedDay}
+            isCurrentWeek={isCurrentWeek}
+            dayDates={dayDates}
+            dayChanged={dayChanged}
+            onSelectDay={setSelectedDay}
+          />
 
-        {/* Выбор дня недели; сегодняшний день подсвечен отдельно, изменённые — жёлтым */}
-        <DayBar
-          todayDay={todayDay}
-          selectedDay={selectedDay}
-          isCurrentWeek={isCurrentWeek}
-          dayDates={dayDates}
-          dayChanged={dayChanged}
-          onSelectDay={setSelectedDay}
-        />
-
-        {/* Расписание на выбранный день: grid-разметка (вместо table) */}
-        <div className="scheduleTable" role="table">
-          <div className="scheduleHead" role="row">
-            <div role="columnheader" className="colNumTime">
-              <span className="headNum">№</span>
-              <span className="headTime">Время</span>
+          {/* Расписание на выбранный день: grid-разметка (вместо table) */}
+          <div className="scheduleTable" role="table">
+            <div className="scheduleHead" role="row">
+              <div role="columnheader" className="colNumTime">
+                <span className="headNum">№</span>
+                <span className="headTime">Время</span>
+              </div>
+              <div role="columnheader" className="subjectCell">
+                Дисциплина
+              </div>
+              <div role="columnheader" className="colAud">
+                <span className="audFull">Аудитория</span>
+                <span className="audShort">Ауд.</span>
+              </div>
             </div>
-            <div role="columnheader" className="subjectCell">Дисциплина</div>
-            <div role="columnheader" className="colAud">
-              <span className="audFull">Аудитория</span>
-              <span className="audShort">Ауд.</span>
-            </div>
-          </div>
-          {/* Вьюпорт строк: свайпается на соседний день, шапка над ним остаётся на месте */}
-          <div
-            className="scheduleRows"
-            role="rowgroup"
-            ref={viewportRef}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerCancel}
-          >
+            {/* Вьюпорт строк: свайпается на соседний день, шапка над ним остаётся на месте */}
             <div
-              className={`scheduleTrack${!settling && drag.x === 0 ? ' isResting' : ''}${settling ? ' isSettling' : ''}`}
+              className="scheduleRows"
               role="rowgroup"
-              onTransitionEnd={onTransitionEnd}
-              style={{
-                // Покой показывает среднюю панель (текущий день): базовый сдвиг -100%
-                // (на ширину одной панели), палец поверх добавляет drag.x в пикселях.
-                transform: `translateX(calc(-100% + ${drag.x}px))`,
-                transitionDuration: settling ? undefined : '0ms',
-              }}
+              ref={viewportRef}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerCancel}
             >
-              <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[0]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} recordsSel={recordsSel} recordsEnabled={recordsEnabled} onOpenRecords={openRecords} />
-              </div>
-              <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[1]} changes={changes} now={now} highlight={lectureState} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} recordsSel={recordsSel} recordsEnabled={recordsEnabled} onOpenRecords={openRecords} />
-              </div>
-              <div role="rowgroup" className="schedulePane">
-                <PaneRows pane={panes[2]} changes={changes} now={now} pairSel={pairSel} gymSel={gymSel} extraSel={extraSel} recordsSel={recordsSel} recordsEnabled={recordsEnabled} onOpenRecords={openRecords} />
+              <div
+                className={`scheduleTrack${!settling && drag.x === 0 ? ' isResting' : ''}${settling ? ' isSettling' : ''}`}
+                role="rowgroup"
+                onTransitionEnd={onTransitionEnd}
+                style={{
+                  // Покой показывает среднюю панель (текущий день): базовый сдвиг -100%
+                  // (на ширину одной панели), палец поверх добавляет drag.x в пикселях.
+                  transform: `translateX(calc(-100% + ${drag.x}px))`,
+                  transitionDuration: settling ? undefined : '0ms',
+                }}
+              >
+                <div role="rowgroup" className="schedulePane">
+                  <PaneRows
+                    pane={panes[0]}
+                    changes={changes}
+                    now={now}
+                    pairSel={pairSel}
+                    gymSel={gymSel}
+                    extraSel={extraSel}
+                    recordsSel={recordsSel}
+                    recordsEnabled={recordsEnabled}
+                    onOpenRecords={openRecords}
+                  />
+                </div>
+                <div role="rowgroup" className="schedulePane">
+                  <PaneRows
+                    pane={panes[1]}
+                    changes={changes}
+                    now={now}
+                    highlight={lectureState}
+                    pairSel={pairSel}
+                    gymSel={gymSel}
+                    extraSel={extraSel}
+                    recordsSel={recordsSel}
+                    recordsEnabled={recordsEnabled}
+                    onOpenRecords={openRecords}
+                  />
+                </div>
+                <div role="rowgroup" className="schedulePane">
+                  <PaneRows
+                    pane={panes[2]}
+                    changes={changes}
+                    now={now}
+                    pairSel={pairSel}
+                    gymSel={gymSel}
+                    extraSel={extraSel}
+                    recordsSel={recordsSel}
+                    recordsEnabled={recordsEnabled}
+                    onOpenRecords={openRecords}
+                  />
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </Card>
+        </Card>
 
         <PullToRefreshSpinner {...pullToRefresh} />
       </div>
 
-      {recordsEnabled && <RecordsScreen
-        discipline={recordsDiscipline}
-        items={recordsDiscipline ? recordsSel.itemsFor(recordsDiscipline) : []}
-        archivedItems={
-          recordsDiscipline ? recordsSel.archivedFor(recordsDiscipline) : []
-        }
-        nextPairKey={nextPairKey}
-        archiveRetention={recordsSel.retention}
-        onChangeArchiveRetention={recordsSel.setRetention}
-        onAdd={(note, files) => recordsSel.add(recordsDiscipline, note, files)}
-        onUpdate={(id, note, files, removedFileIds) =>
-          recordsSel.update(recordsDiscipline, id, note, files, removedFileIds)
-        }
-        onReorder={(id, toIndex) => recordsSel.reorder(recordsDiscipline, id, toIndex)}
-        onArchive={(id) => recordsSel.archive(recordsDiscipline, id)}
-        onRestore={(id) => recordsSel.restore(recordsDiscipline, id)}
-        onRemove={(id) => recordsSel.remove(recordsDiscipline, id)}
-        onRemoveMany={(ids) => recordsSel.removeMany(recordsDiscipline, ids)}
-        onClose={closeRecords}
-      />}
+      {recordsEnabled && (
+        <RecordsScreen
+          discipline={recordsDiscipline}
+          items={recordsDiscipline ? recordsSel.itemsFor(recordsDiscipline) : []}
+          archivedItems={recordsDiscipline ? recordsSel.archivedFor(recordsDiscipline) : []}
+          nextPairKey={nextPairKey}
+          archiveRetention={recordsSel.retention}
+          onChangeArchiveRetention={recordsSel.setRetention}
+          onAdd={(note, files) => recordsSel.add(recordsDiscipline, note, files)}
+          onUpdate={(id, note, files, removedFileIds) =>
+            recordsSel.update(recordsDiscipline, id, note, files, removedFileIds)
+          }
+          onReorder={(id, toIndex) => recordsSel.reorder(recordsDiscipline, id, toIndex)}
+          onArchive={(id) => recordsSel.archive(recordsDiscipline, id)}
+          onRestore={(id) => recordsSel.restore(recordsDiscipline, id)}
+          onRemove={(id) => recordsSel.remove(recordsDiscipline, id)}
+          onRemoveMany={(ids) => recordsSel.removeMany(recordsDiscipline, ids)}
+          onClose={closeRecords}
+        />
+      )}
 
       {/* Всплывающее уведомление об ошибке обновления — скрывается через 10 секунд */}
       {toastVisible && (

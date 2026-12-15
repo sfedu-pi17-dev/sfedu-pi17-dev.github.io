@@ -29,7 +29,8 @@ export const formatRemainingLabel = (state, date, times = LECTURE_TIMES) => {
   const label = state.status === 'ongoing' ? 'до конца' : 'до начала';
   const breakInfo = getPairBreakInfo(state, date, times);
   return {
-    label, time: parts.join(' '),
+    label,
+    time: parts.join(' '),
     breakLabel: breakInfo && breakInfo.remaining > 0 ? breakInfo.time : null,
   };
 };

@@ -84,9 +84,7 @@ export default function ThemeMenu({
               {ARCHIVE_RETENTION_OPTIONS.map((option) => (
                 <Menu.Item
                   key={option.value}
-                  rightSection={
-                    archiveRetention === option.value ? <IconCheck size={14} /> : null
-                  }
+                  rightSection={archiveRetention === option.value ? <IconCheck size={14} /> : null}
                   color={archiveRetention === option.value ? 'blue' : undefined}
                   onClick={() => onChangeArchiveRetention(option.value)}
                 >

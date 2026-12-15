@@ -225,9 +225,7 @@ export default function RecordsScreen({
     // позицию ещё раз по точке отпускания, иначе быстрый жест ничего не меняет.
     const list = listRef.current;
     const releasedTarget =
-      list && Number.isFinite(pointer?.y)
-        ? findSortTarget(list, current.id, pointer.y)
-        : null;
+      list && Number.isFinite(pointer?.y) ? findSortTarget(list, current.id, pointer.y) : null;
     const targetIndex = releasedTarget ?? current.targetIndex;
     applySort(null);
     if (targetIndex !== current.fromIndex) onReorder(current.id, targetIndex);
@@ -570,11 +568,7 @@ export default function RecordsScreen({
           {selectionMode && (
             <div className="recordsSelectionActions">
               <Group grow gap="sm">
-                <Button
-                  variant="default"
-                  disabled={!selectedIds.length}
-                  onClick={restoreSelected}
-                >
+                <Button variant="default" disabled={!selectedIds.length} onClick={restoreSelected}>
                   Восстановить
                 </Button>
                 <Button

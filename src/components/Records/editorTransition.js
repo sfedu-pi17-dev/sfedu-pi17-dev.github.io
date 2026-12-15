@@ -172,15 +172,7 @@ export function createTransition() {
   // прыгает. clampHeight подрезает копию по высоте, как карточка: 'natural' —
   // раскрыться до полной высоты текста, 'box' — сжаться до высоты видимого
   // заголовка карточки.
-  const flyTo = (
-    clone,
-    from,
-    to,
-    fromStyle,
-    toStyle,
-    delay,
-    { clampHeight = null } = {},
-  ) => {
+  const flyTo = (clone, from, to, fromStyle, toStyle, delay, { clampHeight = null } = {}) => {
     const endHeight =
       clampHeight === 'natural'
         ? naturalHeightAt(clone, to.width, toStyle)

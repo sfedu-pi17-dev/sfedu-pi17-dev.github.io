@@ -126,15 +126,11 @@ export function hasUnfinishedDeadlineOn(items, date) {
 }
 
 export function activeItems(items) {
-  return items.some((item) => item.archivedAt)
-    ? items.filter((item) => !item.archivedAt)
-    : items;
+  return items.some((item) => item.archivedAt) ? items.filter((item) => !item.archivedAt) : items;
 }
 
 export function archivedItems(items) {
-  return items
-    .filter((item) => item.archivedAt)
-    .sort((a, b) => b.archivedAt - a.archivedAt);
+  return items.filter((item) => item.archivedAt).sort((a, b) => b.archivedAt - a.archivedAt);
 }
 
 // note = { kind?, title?, text, deadline?, html? }. Достаточно заполнить заголовок
@@ -248,7 +244,9 @@ export function noteSegments(item) {
   if (!attachments.length) return text ? [{ type: 'text', text }] : EMPTY_SEGMENTS;
   const ordered = attachments
     .map((attachment, index) => {
-      const rawOffset = Number.isFinite(attachment?.offset) ? Math.trunc(attachment.offset) : text.length;
+      const rawOffset = Number.isFinite(attachment?.offset)
+        ? Math.trunc(attachment.offset)
+        : text.length;
       return {
         attachment,
         index,

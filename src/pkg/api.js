@@ -1,6 +1,7 @@
 // Работа с API: загрузка расписания из Google Sheets.
 
-const PUB_ID = '2PACX-1vRSIJwnvklsU8oP6GROruCJvfCSy_duAmcGwJ0uwHj5e7X69EAJTU49QUW-ndqeLA2gkhhL2i0Xfcph';
+const PUB_ID =
+  '2PACX-1vRSIJwnvklsU8oP6GROruCJvfCSy_duAmcGwJ0uwHj5e7X69EAJTU49QUW-ndqeLA2gkhhL2i0Xfcph';
 const DEFAULT_GID = 1227335714;
 const LOCAL_GID = 800775781;
 

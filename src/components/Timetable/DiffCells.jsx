@@ -35,7 +35,11 @@ export function ChangedDiscipline({ change }) {
     const ov = o?.[key] ?? '';
     const nv = n?.[key] ?? '';
     if (ov === nv) {
-      return nv ? <div key={key} className={cls}>{fmt ? fmt(nv) : nv}</div> : null;
+      return nv ? (
+        <div key={key} className={cls}>
+          {fmt ? fmt(nv) : nv}
+        </div>
+      ) : null;
     }
     return (
       <div key={key} className={cls}>

@@ -7,6 +7,7 @@ export const ScheduleStatusContext = createContext(null);
 
 export function useScheduleStatus() {
   const ctx = useContext(ScheduleStatusContext);
-  if (!ctx) throw new Error('useScheduleStatus должен использоваться внутри ScheduleStatusProvider');
+  if (!ctx)
+    throw new Error('useScheduleStatus должен использоваться внутри ScheduleStatusProvider');
   return ctx;
 }

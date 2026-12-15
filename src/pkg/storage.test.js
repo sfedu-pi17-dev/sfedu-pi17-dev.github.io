@@ -84,7 +84,10 @@ describe('кэш в localStorage', () => {
   });
 
   it('кэш старого формата (голый массив) распознаётся как несовместимый и очищается', () => {
-    localStorage.setItem('sfedu.schedule', JSON.stringify([{ week: 'upper', day: 'пн', lectureNumber: 1 }]));
+    localStorage.setItem(
+      'sfedu.schedule',
+      JSON.stringify([{ week: 'upper', day: 'пн', lectureNumber: 1 }]),
+    );
     expect(loadScheduleCache()).toEqual([]);
     expect(localStorage.getItem('sfedu.schedule')).toBeNull();
   });
