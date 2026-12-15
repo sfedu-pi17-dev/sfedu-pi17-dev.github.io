@@ -16,7 +16,7 @@ export default function ArchiveRetentionMenu({
   onChangeRetention,
 }: ArchiveRetentionMenuProps) {
   return (
-    <Menu shadow="md" width={230} position="bottom-end">
+    <Menu width={230} position="bottom-end">
       <Menu.Target>
         <ActionIcon
           variant="subtle"

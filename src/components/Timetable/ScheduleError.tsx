@@ -6,7 +6,7 @@ import { IconAlertCircle } from '@tabler/icons-react';
 export default function ScheduleError() {
   return (
     <Container size="md" mt="md" px="0">
-      <Card shadow="lg" withBorder radius="md" p="xl">
+      <Card withBorder radius="md" p="xl">
         <Group justify="center" gap="sm">
           <IconAlertCircle size={28} color="var(--mantine-color-red-6)" />
           <Text c="red" fw={600}>

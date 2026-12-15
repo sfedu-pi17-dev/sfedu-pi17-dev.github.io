@@ -36,7 +36,7 @@ export default function ThemeMenu({
   const { canInstall, promptInstall } = useInstallPrompt();
 
   return (
-    <Menu shadow="md" width={200}>
+    <Menu width={200}>
       <Menu.Target>
         <ActionIcon
           size="xl"

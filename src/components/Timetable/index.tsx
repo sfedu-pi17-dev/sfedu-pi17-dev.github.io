@@ -259,7 +259,6 @@ export default function Timetable({ recordsEnabled = false, recordsSel }: Timeta
     <Container size="md" px="0" className="timetableContainer">
       <div className="ptrWrap">
         <Card
-          shadow="lg"
           withBorder
           radius="xl"
           py="sm"

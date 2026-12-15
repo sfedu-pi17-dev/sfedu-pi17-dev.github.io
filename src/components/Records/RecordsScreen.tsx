@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import PullToRefreshSpinner from '@/components/PullToRefresh';
 import { useBackScreen } from '@/hooks/useBackScreen';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
+import { useSwipeTabs } from '@/hooks/useSwipeTabs';
 import {
   activeItems,
   filterItems,
@@ -30,7 +31,7 @@ import ArchiveRetentionMenu from './ArchiveRetentionMenu';
 import RecordCard from './RecordCard';
 import RecordEditor from './RecordEditor';
 import RecordsConfirmDialog from './RecordsConfirmDialog';
-import RecordsImageViewer from './RecordsImageViewer.jsx';
+import RecordsImageViewer from './RecordsImageViewer';
 
 type SortPoint = { x: number; y: number };
 
@@ -400,6 +401,38 @@ export default function RecordsScreen({
     ];
   }, [showFilter]);
 
+  // Порядок вкладок для свайпа совпадает с порядком сегментов в переключателе.
+  const filterOrder: ItemFilter[] = [ITEM_FILTER_ALL, ITEM_KIND_TASK, ITEM_KIND_NOTE];
+  const filterIndex = filterOrder.indexOf(filterValue);
+  const swipeDirectionIndex = (direction: 'next' | 'prev') =>
+    filterIndex + (direction === 'next' ? 1 : -1);
+  const {
+    trackRef: swipeTrackRef,
+    drag: swipeDrag,
+    settling: swipeSettling,
+    handlers: swipeHandlers,
+    onTransitionEnd: onSwipeTransitionEnd,
+  } = useSwipeTabs({
+    enabled: showFilter && !sort,
+    isBlocked: () => sortRef.current !== null,
+    canSwipe: (direction) => {
+      const next = swipeDirectionIndex(direction);
+      return next >= 0 && next < filterOrder.length;
+    },
+    onSwipe: (direction) => {
+      const next = filterOrder[swipeDirectionIndex(direction)];
+      if (next) setFilter(next);
+    },
+  });
+
+  // Соседние вкладки монтируем только на время свайпа: лента должна быть
+  // заполнена с обеих сторон, иначе уезжающая панель обрезалась бы рамкой.
+  const swipeActive = swipeDrag.x !== 0 || swipeSettling;
+  const firstPane = swipeActive ? Math.max(0, filterIndex - 1) : filterIndex;
+  const lastPane = swipeActive ? Math.min(filterOrder.length - 1, filterIndex + 1) : filterIndex;
+  const swipePanes = filterOrder.slice(firstPane, lastPane + 1);
+  const trackShift = filterIndex - firstPane;
+
   const editingItem = editingId ? items.find((item) => item.id === editingId) || null : null;
 
   // На сколько освободить место каждой карточке: при движении вниз карточки
@@ -436,6 +469,47 @@ export default function RecordsScreen({
       </span>
     ) : null;
 
+  // Содержимое одной панели ленты. Сортируются только карточки активной
+  // вкладки «Все»: у отфильтрованных панелей порядок со скрытыми записями не совпал бы.
+  const renderPaneList = (paneFilter: ItemFilter) => {
+    const paneItems = paneFilter === filterValue ? visible : filterItems(active, paneFilter);
+    if (!paneItems.length) {
+      return (
+        <Text size="sm" c="dimmed" ta="center" py="md">
+          Пока записей нет
+        </Text>
+      );
+    }
+    const paneSortable = paneFilter === filterValue && canSort;
+    return (
+      <div
+        className={paneSortable && sort ? 'recordsList recordsListSorting' : 'recordsList'}
+        ref={paneFilter === filterValue ? listRef : undefined}
+      >
+        {paneItems.map((item, index) => (
+          <RecordCard
+            key={item.id}
+            item={item}
+            dragging={Boolean(paneSortable && sort && sort.id === item.id)}
+            sortOffset={
+              paneSortable && sort && sort.id === item.id ? { dx: sort.dx, dy: sort.dy } : null
+            }
+            sortShift={paneSortable ? sortShiftFor(index) : 0}
+            dueOnNextPair={Boolean(item.deadline && item.deadline === nextPairKey)}
+            onSortStart={paneSortable ? (pointer) => startSort(item.id, pointer) : undefined}
+            onSortMove={paneSortable ? (x, y) => moveSort(item.id, x, y) : undefined}
+            onSortEnd={paneSortable ? (pointer) => endSort(item.id, pointer) : undefined}
+            onArchive={onArchive}
+            onRemove={requestRemove}
+            onEdit={startEdit}
+            onOpenImage={openImage}
+            onDownloadAttachment={downloadAttachment}
+          />
+        ))}
+      </div>
+    );
+  };
+
   return (
     <>
       <Modal
@@ -470,16 +544,20 @@ export default function RecordsScreen({
       >
         {discipline && (
           <>
-            <div className="recordsPinnedLayout">
+            {/* Свайп вкладок ловим на всём экране, а не только на списке: тянуть
+                можно и с пустого места, и с нижней кнопки, и с самой строки табов. */}
+            <div className="recordsPinnedLayout recordsSwipeArea" {...swipeHandlers}>
               <PullToRefreshSpinner {...listPull} />
               {/* Во время сортировки жест принадлежит перетаскиваемой карточке:
                   иначе тяга вниз у верхнего края запускала бы обновление. */}
-              <div className="recordsPinnedScroll" {...(sort ? {} : listPull.handlers)}>
+              <div
+                className="recordsPinnedScroll recordsSwipeScroll"
+                {...(sort ? {} : listPull.handlers)}
+              >
                 {showFilter && (
                   <div className="recordsFilterRow">
                     <SegmentedControl
                       className="recordsFilter"
-                      fullWidth
                       withItemsBorders={false}
                       size="xs"
                       radius="xl"
@@ -491,36 +569,33 @@ export default function RecordsScreen({
                     {archiveButton}
                   </div>
                 )}
-                {/* Список без внешнего контейнера: каждая запись — своя карточка */}
-                {visible.length ? (
-                  <div
-                    className={sort ? 'recordsList recordsListSorting' : 'recordsList'}
-                    ref={listRef}
-                  >
-                    {visible.map((item, index) => (
-                      <RecordCard
-                        key={item.id}
-                        item={item}
-                        dragging={sort?.id === item.id}
-                        sortOffset={sort?.id === item.id ? { dx: sort.dx, dy: sort.dy } : null}
-                        sortShift={sortShiftFor(index)}
-                        dueOnNextPair={Boolean(item.deadline && item.deadline === nextPairKey)}
-                        onSortStart={canSort ? (pointer) => startSort(item.id, pointer) : undefined}
-                        onSortMove={canSort ? (x, y) => moveSort(item.id, x, y) : undefined}
-                        onSortEnd={canSort ? (pointer) => endSort(item.id, pointer) : undefined}
-                        onArchive={onArchive}
-                        onRemove={requestRemove}
-                        onEdit={startEdit}
-                        onOpenImage={openImage}
-                        onDownloadAttachment={downloadAttachment}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <Text size="sm" c="dimmed" ta="center" py="md">
-                    Пока записей нет
-                  </Text>
-                )}
+                {/* Лента вкладок: активная панель и, пока идёт свайп, соседние —
+                    тогда уезжающая панель не оставляет пустоту у рамки экрана. */}
+                <div
+                  ref={swipeTrackRef}
+                  className={`recordsSwipeTrack${
+                    swipeActive ? ' recordsSwipeTrackDragging' : ''
+                  }${swipeSettling ? ' recordsSwipeTrackSettling' : ''}`}
+                  style={{
+                    // Соседняя панель стоит на один отступ экрана ближе ширины
+                    // ленты: половину отступа даёт сама лента, половину — список.
+                    transform:
+                      trackShift === 0
+                        ? `translateX(${swipeDrag.x}px)`
+                        : `translateX(calc(-100% + var(--mantine-spacing-sm) + ${swipeDrag.x}px))`,
+                  }}
+                  onTransitionEnd={onSwipeTransitionEnd}
+                >
+                  {swipePanes.map((paneFilter) => (
+                    <div
+                      key={paneFilter}
+                      className="recordsSwipePane"
+                      aria-hidden={paneFilter !== filterValue || undefined}
+                    >
+                      {renderPaneList(paneFilter)}
+                    </div>
+                  ))}
+                </div>
               </div>
               <Button
                 variant="default"
