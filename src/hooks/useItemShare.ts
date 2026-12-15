@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { attachmentsOf } from '@/pkg/records';
 import {
@@ -54,6 +54,15 @@ async function collectFiles(
   return files;
 }
 
+// canShare в некоторых браузерах сам бросает исключение на незнакомый тип файла.
+function canShareFile(file: File): boolean {
+  try {
+    return typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
+}
+
 function download(file: File): void {
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
@@ -72,40 +81,58 @@ export function useItemShare(): UseItemShareResult {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
+  const errorTimerRef = useRef<number | undefined>(undefined);
 
-  const dismissError = useCallback(() => setError(null), []);
+  useEffect(() => () => window.clearTimeout(errorTimerRef.current), []);
+
+  const showError = useCallback((message: string) => {
+    setError(message);
+    window.clearTimeout(errorTimerRef.current);
+    errorTimerRef.current = window.setTimeout(() => setError(null), 6000);
+  }, []);
+
+  const dismissError = useCallback(() => {
+    window.clearTimeout(errorTimerRef.current);
+    setError(null);
+  }, []);
 
   const share = useCallback(
     async (note: ItemNote, createdAt: number, newFiles: RecordFile[] = [], id?: string) => {
       if (busyRef.current) return;
       busyRef.current = true;
       setBusy(true);
-      setError(null);
+      dismissError();
       try {
         const files = await collectFiles(attachmentsOf(note), newFiles);
         const envelope = await buildItemShare(note, createdAt, files, id);
         const file = new File([serializeItemShare(envelope)], itemShareFileName(note), {
           type: ITEM_SHARE_MIME,
         });
-        const canShareFiles =
-          typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+        const canShareFiles = canShareFile(file);
         if (canShareFiles && typeof navigator.share === 'function') {
-          await navigator.share({
-            files: [file],
-            title: note.title || 'Задание',
-          });
+          try {
+            await navigator.share({
+              files: [file],
+              title: note.title || 'Задание',
+            });
+          } catch (cause) {
+            if (cause instanceof DOMException && cause.name === 'AbortError') return;
+            // Браузер может знать navigator.share, но не принять файл с нашим
+            // расширением — тогда просто скачиваем его.
+            download(file);
+          }
         } else {
           download(file);
         }
       } catch (cause) {
         const message = errorMessage(cause);
-        if (message) setError(message);
+        if (message) showError(message);
       } finally {
         busyRef.current = false;
         setBusy(false);
       }
     },
-    [],
+    [dismissError, showError],
   );
 
   const shareItem = useCallback(
@@ -134,23 +161,26 @@ export function useItemShare(): UseItemShareResult {
     [share],
   );
 
-  const readItemFile = useCallback(async (file: File): Promise<SharedItem | null> => {
-    if (file.size > MAX_ITEM_SHARE_BYTES) {
-      setError('Файл больше 100 МБ.');
-      return null;
-    }
-    try {
-      const result = parseItemShare(await file.text());
-      if (!result.ok) {
-        setError(result.error);
+  const readItemFile = useCallback(
+    async (file: File): Promise<SharedItem | null> => {
+      if (file.size > MAX_ITEM_SHARE_BYTES) {
+        showError('Файл больше 100 МБ.');
         return null;
       }
-      return result.shared;
-    } catch {
-      setError('Не удалось прочитать файл.');
-      return null;
-    }
-  }, []);
+      try {
+        const result = parseItemShare(await file.text());
+        if (!result.ok) {
+          showError(result.error);
+          return null;
+        }
+        return result.shared;
+      } catch {
+        showError('Не удалось прочитать файл.');
+        return null;
+      }
+    },
+    [showError],
+  );
 
   return { busy, error, dismissError, shareItem, shareDraft, readItemFile };
 }

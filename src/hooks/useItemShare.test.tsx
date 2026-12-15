@@ -43,6 +43,22 @@ function resetShare(): void {
   Reflect.deleteProperty(navigator, 'canShare');
 }
 
+// jsdom не умеет object URL, а скачивание без него падает.
+function stubObjectUrl(): { revoke: ReturnType<typeof vi.fn> } {
+  const revoke = vi.fn();
+  Object.defineProperty(URL, 'createObjectURL', {
+    value: vi.fn(() => 'blob:item'),
+    configurable: true,
+    writable: true,
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    value: revoke,
+    configurable: true,
+    writable: true,
+  });
+  return { revoke };
+}
+
 afterEach(() => {
   resetShare();
   storageMocks.loadRecordFile.mockReset();
@@ -71,25 +87,46 @@ describe('useItemShare', () => {
   it('без Web Share скачивает файл', async () => {
     storageMocks.loadRecordFile.mockResolvedValue(FILE);
     setShare(undefined, undefined);
-    const createObjectURL = vi.fn(() => 'blob:item');
-    const revokeObjectURL = vi.fn();
-    Object.defineProperty(URL, 'createObjectURL', {
-      value: createObjectURL,
-      configurable: true,
-      writable: true,
-    });
-    Object.defineProperty(URL, 'revokeObjectURL', {
-      value: revokeObjectURL,
-      configurable: true,
-      writable: true,
-    });
+    const { revoke } = stubObjectUrl();
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     const { result } = renderHook(() => useItemShare());
 
     await act(() => result.current.shareItem(ITEM));
 
     expect(click).toHaveBeenCalledTimes(1);
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:item');
+    expect(revoke).toHaveBeenCalledWith('blob:item');
+    expect(result.current.error).toBeNull();
+    click.mockRestore();
+  });
+
+  it('скачивает файл, если системное меню не приняло его', async () => {
+    const denied = new DOMException('denied', 'NotAllowedError');
+    setShare(vi.fn().mockRejectedValue(denied));
+    stubObjectUrl();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const { result } = renderHook(() => useItemShare());
+
+    await act(() => result.current.shareItem(ITEM));
+
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toBeNull();
+    click.mockRestore();
+  });
+
+  it('скачивает файл, если canShare бросает исключение', async () => {
+    setShare(
+      vi.fn(),
+      vi.fn(() => {
+        throw new TypeError('unsupported');
+      }),
+    );
+    stubObjectUrl();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const { result } = renderHook(() => useItemShare());
+
+    await act(() => result.current.shareItem(ITEM));
+
+    expect(click).toHaveBeenCalledTimes(1);
     expect(result.current.error).toBeNull();
     click.mockRestore();
   });
@@ -113,6 +150,22 @@ describe('useItemShare', () => {
     expect(result.current.error).toBe('В задании нет текста.');
     act(() => result.current.dismissError());
     expect(result.current.error).toBeNull();
+  });
+
+  it('сам скрывает сообщение об ошибке', async () => {
+    vi.useFakeTimers();
+    try {
+      setShare(undefined, undefined);
+      const { result } = renderHook(() => useItemShare());
+
+      await act(() => result.current.shareItem({ id: 'i4', text: '   ' }));
+      expect(result.current.error).toBe('В задании нет текста.');
+
+      await act(() => vi.advanceTimersByTimeAsync(6000));
+      expect(result.current.error).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('новые вложения не читает из IndexedDB', async () => {

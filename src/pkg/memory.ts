@@ -50,7 +50,7 @@ export const MEMORY_CATEGORY_META: Readonly<Record<MemoryCategoryId, MemoryCateg
   Object.freeze({
     scheduleCache: {
       label: 'Кэш расписания',
-      description: 'Можно удалить: загрузится заново из Google Sheets',
+      description: 'Можно удалить: загрузится заново из расписания',
       safe: true,
       color: 'var(--memory-series-cache)',
     },

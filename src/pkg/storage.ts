@@ -155,21 +155,22 @@ export function saveRecordsEnabled(enabled: boolean): void {
 }
 
 // Включён ли экран «Данные и память» (экспериментальная настройка).
-// По умолчанию включён, поэтому храним только выключенное состояние.
+// По умолчанию выключен, как и записи: экспериментальные функции пользователь
+// включает сам.
 const DATA_MEMORY_ENABLED_KEY = 'sfedu.dataMemoryEnabled';
 
 export function loadDataMemoryEnabled(): boolean {
   try {
-    return localStorage.getItem(DATA_MEMORY_ENABLED_KEY) !== 'false';
+    return localStorage.getItem(DATA_MEMORY_ENABLED_KEY) === 'true';
   } catch {
-    return true;
+    return false;
   }
 }
 
 export function saveDataMemoryEnabled(enabled: boolean): void {
   try {
-    if (enabled) localStorage.removeItem(DATA_MEMORY_ENABLED_KEY);
-    else localStorage.setItem(DATA_MEMORY_ENABLED_KEY, 'false');
+    if (enabled) localStorage.setItem(DATA_MEMORY_ENABLED_KEY, 'true');
+    else localStorage.removeItem(DATA_MEMORY_ENABLED_KEY);
   } catch {
     // приватный режим / переполнение хранилища — игнорируем
   }

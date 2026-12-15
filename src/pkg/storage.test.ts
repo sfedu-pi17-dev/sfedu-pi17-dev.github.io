@@ -188,20 +188,20 @@ describe('настройка «Записи по дисциплинам»', () =
 });
 
 describe('настройка «Данные и память»', () => {
-  it('по умолчанию включена', () => {
-    expect(loadDataMemoryEnabled()).toBe(true);
-  });
-
-  it('выключение переживает перезапуск', () => {
-    saveDataMemoryEnabled(false);
+  it('по умолчанию выключена', () => {
     expect(loadDataMemoryEnabled()).toBe(false);
-    expect(localStorage.getItem('sfedu.dataMemoryEnabled')).toBe('false');
   });
 
-  it('включение убирает ключ', () => {
-    saveDataMemoryEnabled(false);
+  it('включение переживает перезапуск', () => {
     saveDataMemoryEnabled(true);
     expect(loadDataMemoryEnabled()).toBe(true);
+    expect(localStorage.getItem('sfedu.dataMemoryEnabled')).toBe('true');
+  });
+
+  it('выключение убирает ключ', () => {
+    saveDataMemoryEnabled(true);
+    saveDataMemoryEnabled(false);
+    expect(loadDataMemoryEnabled()).toBe(false);
     expect(localStorage.getItem('sfedu.dataMemoryEnabled')).toBeNull();
   });
 });
