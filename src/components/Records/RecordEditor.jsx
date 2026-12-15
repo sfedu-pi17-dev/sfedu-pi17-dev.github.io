@@ -42,7 +42,7 @@ const HISTORY_COALESCE_MS = 700;
 
 // Отладка перехода: множитель для всех длительностей и задержек. 1 — обычная
 // скорость, 10 — замедление в 10 раз, чтобы разобрать движение по кадрам.
-const ANIMATION_SLOWDOWN = 10;
+const ANIMATION_SLOWDOWN = 1;
 
 // Тайминги перехода (мс, до умножения на замедление). Фазы идут строго друг за
 // другом, поэтому задержки складываются из длительностей предыдущих шагов.
@@ -998,10 +998,11 @@ export default function RecordEditor({
     onSave({ kind, title: trimmedTitle, text, deadline, attachments, html }, newFiles, removedFileIds);
   }, [deadline, item, kind, onSave, title]);
 
-  // Закрытие идёт в обратном порядке: сначала гаснет контент страницы, затем
-  // белая страница уходит и обнажает список, и только потом копия заголовка
-  // летит к карточке. useBackScreen ждёт этот promise, поэтому слой не пропадёт
-  // раньше времени (работает и при системном «назад»).
+  // Закрытие идёт в обратном порядке шаг за шагом: сначала гаснет контент
+  // страницы, затем копия заголовка летит к карточке, после этого проявляется
+  // список, и в конце заголовки меняются местами. useBackScreen ждёт этот
+  // promise, поэтому слой не пропадёт раньше времени (работает и при системном
+  // «назад»).
   const playClose = useCallback(() => {
     // Любой выход — это сохранение: отдельной галочки в шапке больше нет.
     saveNote();
@@ -1030,7 +1031,8 @@ export default function RecordEditor({
 
     // Фаза 1: заголовок редактора меняется местами с копией без движения —
     // обе прозрачности идут навстречу коротким шагом. Затем контент страницы
-    // гаснет первым и быстрее фона, от страницы остаются фон и копия заголовка.
+    // гаснет, остаются фон редактора и копия заголовка, и только после этого
+    // копия начинает путь к карточке.
     let clone = null;
     if (titleRect && titleStyle && text) {
       clone = makeFlyTitle(titleRect, text, {
@@ -1059,10 +1061,9 @@ export default function RecordEditor({
     fadeContent(bodyRef.current);
     fadeContent(content.querySelector('.recordsEditorToolbar'));
 
-    // Копия летит к карточке одновременно с угасанием контента и долетает
-    // позже: когда контент уже исчез, в кадре остаются белая страница и копия
-    // на месте будущего заголовка в списке.
-    const flyStart = SWAP_MS;
+    // Копия трогается с места только после того, как контент погас: сначала
+    // страница пустеет, и лишь затем заголовок отправляется в карточку.
+    const flyStart = SWAP_MS + CONTENT_FADE_MS;
     const flyEnd = flyStart + MOVE_MS;
     if (clone && titleRect && titleStyle) {
       const dx = target ? target.left - titleRect.left : 0;
@@ -1100,7 +1101,7 @@ export default function RecordEditor({
       element?.getAnimations().forEach((animation) => animation.cancel());
     }
     // z-index модалки держит не root (он static), а внутренний слой — поднимаем
-    // именно его, иначе список останется под белой страницей редактора.
+    // именно его, иначе список останется под страницей редактора.
     const listInner = listPaper?.closest('.mantine-Modal-inner');
     const editorInner = content.closest('.mantine-Modal-inner');
     const overlay = listPaper?.closest('.mantine-Modal-root')?.querySelector('.mantine-Modal-overlay');
