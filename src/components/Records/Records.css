@@ -73,12 +73,32 @@
   min-width: 0;
 }
 
-/* Подложка активной вкладки — это фон с отступом от рамки контрола; 3px вместо
-   штатных 4px делают её чуть тоньше, не меняя размер текста. Тень у подложки
-   убираем: на плоском фоне списка она читалась как лишний объём. */
+/* Цвета инвертированы относительно редактора: белый корень на серой странице и
+   серая подложка активной вкладки. Тень убираем — на плоском фоне списка она
+   читалась как лишний объём. */
 .recordsFilter.recordsFilter {
-  padding: 3px;
+  background-color: var(--mantine-color-default);
+  --sc-color: var(--mantine-color-gray-2);
   --sc-shadow: none;
+}
+
+/* Весь переключатель крупнее штатного размера xs примерно на четверть: кегль
+   12px -> 15px. Подписи даём запас по бокам от текста, чтобы активная подложка
+   не липла к буквам. В редакторе те же размеры, иначе одинаковые переключатели
+   различались бы по высоте. */
+.recordsFilter.recordsFilter,
+.recordsEditorKind.recordsEditorKind {
+  padding: 2.5px;
+}
+
+.recordsFilter .mantine-SegmentedControl-label,
+.recordsEditorKind .mantine-SegmentedControl-label {
+  padding: 2.5px 8px;
+  font-size: 15px;
+}
+
+[data-mantine-color-scheme='dark'] .recordsFilter.recordsFilter {
+  --sc-color: var(--mantine-color-dark-7);
 }
 
 /* Горизонталь экрана обрабатываем сами, вертикальный скролл и pull-to-refresh
@@ -710,7 +730,10 @@
   pointer-events: none;
 }
 
+/* На 20% выше стандартной кнопки размера sm (2.25rem): крупная цель внизу
+   экрана. Ту же высоту держит панель инструментов редактора. */
 .recordsNewTaskBtn.recordsNewTaskBtn {
+  height: calc(2.7rem * var(--mantine-scale));
   border-radius: var(--mantine-radius-xl);
 }
 
@@ -718,8 +741,8 @@
    а не пилюля. Разделитель отделяет форматирование от вложений. */
 .recordsEditorToolbar {
   display: flex;
-  /* Высота как у кнопки «Добавить» в списке: Mantine-кнопка размера sm */
-  height: calc(2.25rem * var(--mantine-scale));
+  /* Высота как у кнопки «Добавить» в списке */
+  height: calc(2.7rem * var(--mantine-scale));
   align-items: center;
   gap: 2px;
   padding: 0 4px;
