@@ -4,7 +4,7 @@ import { IconSparkles } from '@tabler/icons-react';
 import { useState } from 'react';
 
 import { loadSeenVersion, saveSeenVersion } from '@/pkg/storage.js';
-import { latestVersion, unseenChanges, WHATS_NEW } from '@/pkg/whatsnew.js';
+import { latestVersion, unseenChanges, WHATS_NEW } from '@/pkg/whatsnew';
 
 // Модалка «Что нового»: на старте считаем релизы, которые пользователь ещё не видел
 // (версия новее подтверждённой в localStorage), показываем их списком. Закрыть можно

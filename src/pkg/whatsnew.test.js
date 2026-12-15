@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { latestVersion, unseenChanges, WHATS_NEW } from './whatsnew.js';
+import { latestVersion, unseenChanges, WHATS_NEW } from './whatsnew';
 
 describe('unseenChanges', () => {
   it('при пустой подтверждённой версии показывает всё', () => {

@@ -4,7 +4,12 @@
 // чья версия выше подтверждённой им (в localStorage), и после «ОК» записываем самую
 // свежую версию. Дата-версия сравнивается как строка: ISO-формат сортируется
 // лексикографически, поэтому `>`/`<` дают хронологический порядок.
-export const WHATS_NEW = [
+export type WhatsNewEntry = {
+  version: string;
+  changes: string[];
+};
+
+export const WHATS_NEW: WhatsNewEntry[] = [
   {
     version: '2026-10-19',
     changes: [
@@ -26,14 +31,14 @@ export const WHATS_NEW = [
 ];
 
 // Самая свежая версия (последний добавленный релиз) — её и записываем после «ОК».
-export function latestVersion(list = WHATS_NEW) {
+export function latestVersion(list: WhatsNewEntry[] = WHATS_NEW): string | null {
   const last = list[list.length - 1];
   return last ? last.version : null;
 }
 
 // Изменения всех релизов, которые пользователь ещё не видел: версия выше lastSeen.
 // Отсутствие lastSeen (первый заход) — значит ничего не подтверждено, показываем всё.
-export function unseenChanges(list, lastSeen) {
+export function unseenChanges(list: WhatsNewEntry[], lastSeen: string | null): string[] {
   if (!lastSeen) return list.flatMap((entry) => entry.changes);
   return list.filter((entry) => entry.version > lastSeen).flatMap((entry) => entry.changes);
 }
