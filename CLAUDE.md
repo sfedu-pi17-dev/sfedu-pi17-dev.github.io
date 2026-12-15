@@ -25,7 +25,8 @@
 - `npm test` — Vitest; `npm run test:watch` — в режиме наблюдения.
 - `npm run type-coverage` — доля типизированных идентификаторов (порог 97%, базовый замер на 15.12.2026 — 97,61%); файлы `src/components/**/*.jsx` пока исключены.
 - `npm run format` / `npm run format:check` — Prettier.
-- Перед коммитом прогонять `format:check`, `lint`, `typecheck`, `test`, `build` — по отдельности или полным набором (см. `check`/`check:full`).
+- `npm run check` — формат, линт, типы и тесты; `npm run check:full` — плюс `type-coverage` и `test:coverage`.
+- Pre-commit (husky + lint-staged) гоняет `eslint --fix` и `prettier` только по изменённым файлам. Полный набор проверок — вручную и в CI: на `pull_request` (`.github/workflows/ci.yml`) и перед сборкой деплоя.
 
 ### Поток данных (`src/components/Timetable/index.tsx`, useEffect на монтировании)
 
