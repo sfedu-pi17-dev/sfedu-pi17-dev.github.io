@@ -15,6 +15,10 @@ export const EMPTY_ATTACHMENTS = Object.freeze([]);
 export const ITEM_KIND_TASK = 'task';
 export const ITEM_KIND_NOTE = 'note';
 export const ITEM_FILTER_ALL = 'all';
+
+// Физ-ра ставится поверх расписания и не приходит из CSV, поэтому у её записей
+// нет названия дисциплины-ключа — используем постоянную подпись.
+export const GYM_DISCIPLINE = 'Физ-ра';
 const EMPTY_SEGMENTS = Object.freeze([]);
 
 const DAY_MS = 24 * 60 * 60 * 1000;

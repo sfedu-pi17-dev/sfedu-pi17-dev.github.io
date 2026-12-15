@@ -10,6 +10,7 @@ import {
 import TimeRange from './TimeRange.jsx';
 import { ChangedDiscipline, ChangedAudience } from './DiffCells.jsx';
 import RecordsButton from '@/components/Records/RecordsButton.jsx';
+import { GYM_DISCIPLINE } from '@/pkg/records.js';
 import { formatRemainingLabel, isNumericAudience } from './utils.js';
 
 // Ряды одного дня (6 пар) для одной панели карусели. highlight — состояние текущей/
@@ -55,10 +56,15 @@ export default function PaneRows({
       entry,
       { week, day, lectureNumber: number, isActive, isInactive, isGym, isExtraDisabled },
     );
-    // Записи привязываем к дисциплине; у физ-ры и в режиме diff непонятно, к какому
-    // предмету относить список, поэтому там значка нет. Функционал можно выключить в настройках.
-    const recordsDiscipline =
-      recordsEnabled && !gym && !change && entry?.discipline ? entry.discipline : null;
+    // Записи привязываем к дисциплине; у физ-ры дисциплины из CSV нет, поэтому
+    // её список живёт под постоянной подписью. В режиме diff непонятно, к какому
+    // предмету относить список, поэтому там значка нет. Функционал можно
+    // выключить в настройках.
+    const recordsDiscipline = recordsEnabled && !change
+      ? gym
+        ? GYM_DISCIPLINE
+        : entry?.discipline || null
+      : null;
     // Синяя подсветка кнопки записей — только когда дедлайн незавершённого задания
     // приходится на дату именно этой пары; счётчик записей от дат не зависит.
     const recordsDue = recordsDiscipline
