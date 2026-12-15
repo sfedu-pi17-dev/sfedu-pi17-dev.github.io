@@ -82,6 +82,20 @@ export default defineConfig({
     host: '0.0.0.0', // доступ с других устройств по локальной сети
   },
   test: {
-    environment: 'node',
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html', 'lcov'],
+      include: ['src/pkg/**/*.{js,ts}', 'src/hooks/**/*.{js,ts}'],
+      exclude: ['**/*.test.*'],
+      // Порог чуть ниже фактического baseline (15.12.2026): 66,1 / 76,73 / 62,76 / 65,9.
+      thresholds: {
+        statements: 65,
+        branches: 75,
+        functions: 61,
+        lines: 65,
+      },
+    },
   },
 });

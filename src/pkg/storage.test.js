@@ -1,3 +1,6 @@
+// @vitest-environment node
+// jsdom отдаёт localStorage только через getter на window, а тесты подменяют
+// globalThis.localStorage своим стором — в node-окружении это делается штатно.
 import 'fake-indexeddb/auto';
 
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
