@@ -50,7 +50,7 @@ export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
   const gymSel = useGymPairs();
   // Выключенные доборные пары: флаг хранится по дисциплине, а не по слоту.
   const extraSel = useExtraPairs();
-  // Состояние ДЗ приходит из App (оно же нужно меню настроек); здесь — только
+  // Состояние записей приходит из App (оно же нужно меню настроек); здесь — только
   // открытая дисциплина. useBackScreen добавляет запись в историю: системный жест
   // «назад» (Android/iOS) закрывает экран, а не уводит со страницы.
   const [homeworkDiscipline, openHomework, closeHomework] = useBackScreen();
@@ -217,7 +217,7 @@ export default function Timetable({ homeworkEnabled = false, homeworkSel }) {
   const hasNextChangedDay = currentStepIndex !== -1 && currentStepIndex < reviewSteps.length - 1;
 
   // День следующей пары открытой дисциплины: дедлайны, попадающие на него,
-  // подсвечиваются в списке ДЗ. now в зависимостях — к следующему дню список
+  // подсвечиваются на странице дисциплины. now в зависимостях — к следующему дню список
   // должен пересчитаться сам.
   const nextPairKey = useMemo(() => {
     if (!homeworkDiscipline) return null;

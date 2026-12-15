@@ -1,14 +1,20 @@
-// Личные задания по дисциплинам: чистые операции над map вида
-// { [discipline]: [{ id, title?, text, createdAt, deadline?, archivedAt?, attachments? }] }.
-// title необязателен, text — тело заметки, createdAt — момент создания, deadline —
-// календарная дата «yyyy-mm-dd» (необязательно), archivedAt — момент выполнения
-// (такие задания уходят в архив). Файлы хранятся отдельно (IndexedDB), здесь —
-// только метаданные вложений. Без React и браузерных API — логику можно покрыть
-// тестами и переиспользовать. Невалидная операция возвращает исходный map по
-// ссылке, чтобы хук не сохранял и не перерендеривал зря.
+// Личные записи по дисциплинам: чистые операции над map вида
+// { [discipline]: [{ id, kind?, title?, text, createdAt, deadline?, archivedAt?, attachments? }] }.
+// kind — вид записи: задание (по умолчанию) или заметка; у заметки нет чекбокса
+// выполнения и дедлайна, поэтому она никогда не уходит в архив. title необязателен,
+// text — тело записи, createdAt — момент создания, deadline — календарная дата
+// «yyyy-mm-dd» (необязательно), archivedAt — момент выполнения (такие задания уходят
+// в архив). Файлы хранятся отдельно (IndexedDB), здесь — только метаданные вложений.
+// Без React и браузерных API — логику можно покрыть тестами и переиспользовать.
+// Невалидная операция возвращает исходный map по ссылке, чтобы хук не сохранял и
+// не перерендеривал зря.
 
 export const EMPTY_ITEMS = Object.freeze([]);
 export const EMPTY_ATTACHMENTS = Object.freeze([]);
+
+export const ITEM_KIND_TASK = 'task';
+export const ITEM_KIND_NOTE = 'note';
+export const ITEM_FILTER_ALL = 'all';
 const EMPTY_SEGMENTS = Object.freeze([]);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -74,16 +80,45 @@ export function attachmentsOf(item) {
     : EMPTY_ATTACHMENTS;
 }
 
+// Старые записи не знают о виде: всё, что не помечено заметкой, — задание.
+export function itemKind(item) {
+  return item?.kind === ITEM_KIND_NOTE ? ITEM_KIND_NOTE : ITEM_KIND_TASK;
+}
+
+export function isNote(item) {
+  return item?.kind === ITEM_KIND_NOTE;
+}
+
+export function kindCounts(items) {
+  let task = 0;
+  let note = 0;
+  for (const item of items || EMPTY_ITEMS) {
+    if (isNote(item)) note += 1;
+    else task += 1;
+  }
+  return { task, note };
+}
+
+// filter — 'all' | 'task' | 'note'. Для «все» отдаём исходный массив по ссылке,
+// чтобы список не пересобирался без причины.
+export function filterItems(items, filter) {
+  if (filter === ITEM_KIND_NOTE) return items.filter(isNote);
+  if (filter === ITEM_KIND_TASK) return items.filter((item) => !isNote(item));
+  return items;
+}
+
+// Активные записи: задания без archivedAt и все заметки — у заметок чекбокса нет,
+// поэтому в архив они не попадают.
 export function unfinishedCount(items) {
   return items.reduce((count, item) => (item.archivedAt ? count : count + 1), 0);
 }
 
 // Дедлайн незавершённого задания приходится на конкретный день. По этому признаку
-// в расписании синим подсвечивается только пара с дедлайном, а счётчик заданий
-// показывается всегда, независимо от дат.
+// в расписании синим подсвечивается только пара с дедлайном, а счётчик записей
+// показывается всегда, независимо от дат. Заметки в подсветке не участвуют.
 export function hasUnfinishedDeadlineOn(items, date) {
   if (typeof date !== 'string' || !date) return false;
-  return items.some((item) => !item.archivedAt && item.deadline === date);
+  return items.some((item) => !item.archivedAt && !isNote(item) && item.deadline === date);
 }
 
 export function activeItems(items) {
@@ -98,11 +133,12 @@ export function archivedItems(items) {
     .sort((a, b) => b.archivedAt - a.archivedAt);
 }
 
-// note = { title?, text, deadline?, html? }. Достаточно заполнить заголовок или
-// тело — заметка с одним заголовком тоже валидна. html — размеченное тело из
+// note = { kind?, title?, text, deadline?, html? }. Достаточно заполнить заголовок
+// или тело — запись с одним заголовком тоже валидна. html — размеченное тело из
 // редактора (жирный, курсив, заголовки, чеклисты); text остаётся плоским для
 // превью и поиска. createdAt пишем всегда: по нему в развёрнутой карточке
-// показывается дата создания.
+// показывается дата создания. Заметке дедлайн не нужен: она не участвует в
+// подсветке пар, а хранить срок, который никогда не сработает, — обманка.
 export function addItem(
   map,
   discipline,
@@ -115,9 +151,11 @@ export function addItem(
   const title = typeof note?.title === 'string' ? note.title.trim() : '';
   const text = typeof note?.text === 'string' ? note.text.trim() : '';
   if (!key || !id || (!title && !text)) return map;
+  const kind = note?.kind === ITEM_KIND_NOTE ? ITEM_KIND_NOTE : ITEM_KIND_TASK;
   const item = { id, text, createdAt: now };
+  if (kind === ITEM_KIND_NOTE) item.kind = ITEM_KIND_NOTE;
   if (title) item.title = title;
-  if (isDateKey(note?.deadline)) item.deadline = note.deadline;
+  if (kind === ITEM_KIND_TASK && isDateKey(note?.deadline)) item.deadline = note.deadline;
   if (typeof note?.html === 'string' && note.html.trim()) item.html = note.html.trim();
   // Пустой список вложений не храним, чтобы данные оставались компактными.
   if (attachments.length) item.attachments = [...attachments];
@@ -145,9 +183,10 @@ export function moveItem(map, discipline, id, toIndex) {
   };
 }
 
-// Полное обновление редактируемых полей задания. createdAt и archivedAt — это
-// история, а не содержимое, поэтому сохраняются как есть. Невалидное (пустое)
-// задание не сохраняем и возвращаем исходный map по ссылке.
+// Полное обновление редактируемых полей записи. createdAt и archivedAt — это
+// история, а не содержимое, поэтому сохраняются как есть. При переводе задания
+// в заметку дедлайн убираем: у заметки нет выполнения, и срок терял бы смысл.
+// Невалидную (пустую) запись не сохраняем и возвращаем исходный map по ссылке.
 export function updateItem(map, discipline, id, note) {
   const key = normalizeDiscipline(discipline);
   const items = map?.[key];
@@ -156,11 +195,14 @@ export function updateItem(map, discipline, id, note) {
   const title = typeof note?.title === 'string' ? note.title.trim() : '';
   const text = typeof note?.text === 'string' ? note.text.trim() : '';
   if (!title && !text) return map;
+  const kind = note?.kind === ITEM_KIND_NOTE ? ITEM_KIND_NOTE : ITEM_KIND_TASK;
   const attachments = Array.isArray(note?.attachments) ? note.attachments.filter(Boolean) : [];
   const next = { ...item, text };
+  if (kind === ITEM_KIND_NOTE) next.kind = ITEM_KIND_NOTE;
+  else delete next.kind;
   if (title) next.title = title;
   else delete next.title;
-  if (isDateKey(note?.deadline)) next.deadline = note.deadline;
+  if (kind === ITEM_KIND_TASK && isDateKey(note?.deadline)) next.deadline = note.deadline;
   else delete next.deadline;
   const html = typeof note?.html === 'string' ? note.html.trim() : '';
   if (html) next.html = html;
@@ -168,6 +210,7 @@ export function updateItem(map, discipline, id, note) {
   if (attachments.length) next.attachments = [...attachments];
   else delete next.attachments;
   const unchanged =
+    itemKind(item) === kind &&
     next.title === item.title &&
     next.text === item.text &&
     next.deadline === item.deadline &&

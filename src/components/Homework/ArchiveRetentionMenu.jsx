@@ -19,7 +19,7 @@ export default function ArchiveRetentionMenu({ retention, onChangeRetention }) {
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Label>Очищать архив ДЗ через</Menu.Label>
+        <Menu.Label>Очищать архив через</Menu.Label>
         {ARCHIVE_RETENTION_OPTIONS.map((option) => (
           <Menu.Item
             key={option.value}

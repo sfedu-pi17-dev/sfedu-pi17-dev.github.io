@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { Modal, Text, ActionIcon, Button, Group, Title } from '@mantine/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, Text, ActionIcon, Button, Group, SegmentedControl, Title } from '@mantine/core';
 import { IconArchive, IconArrowLeft, IconListCheck, IconPlus, IconX } from '@tabler/icons-react';
 import { loadHomeworkFile } from '@/pkg/storage.js';
-import { activeItems } from '@/pkg/homework.js';
+import {
+  ITEM_FILTER_ALL,
+  ITEM_KIND_NOTE,
+  ITEM_KIND_TASK,
+  activeItems,
+  filterItems,
+  kindCounts,
+} from '@/pkg/homework.js';
 import { useBackScreen } from '@/hooks/useBackScreen.js';
 import HomeworkNote from './HomeworkNote.jsx';
 import HomeworkNoteEditor from './HomeworkNoteEditor.jsx';
@@ -12,7 +19,7 @@ import ArchiveRetentionMenu from './ArchiveRetentionMenu.jsx';
 import './Homework.css';
 
 // Индекс вставки — число чужих карточек, чья видимая середина выше пальца;
-// так он сразу совпадает с позицией в массиве активных заданий (0..n-1).
+// так он сразу совпадает с позицией в массиве активных записей (0..n-1).
 function findSortTarget(list, id, y) {
   let targetIndex = 0;
   for (const element of list.querySelectorAll('[data-note-id]')) {
@@ -41,6 +48,13 @@ export default function HomeworkScreen({
   onRemoveMany,
   onClose,
 }) {
+  // Фильтр списка: все записи, только задания или только заметки. Если у другой
+  // дисциплины выбранного вида нет, ниже он превращается в «все».
+  const [filter, setFilter] = useState(ITEM_FILTER_ALL);
+  // Вид новой записи: в отфильтрованном списке «+ Добавить» начинает с того вида,
+  // который сейчас показан.
+  const [newKind, setNewKind] = useState(ITEM_KIND_TASK);
+
   // id редактируемого задания; null — редактор создаёт новое. Редактор, архив и
   // просмотр фото — отдельные слои, поэтому системный «назад» закрывает верхний,
   // не уходя с экрана.
@@ -60,7 +74,7 @@ export default function HomeworkScreen({
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   // Запрос на удаление живёт отдельным слоем: системный «назад» и Esc закрывают
-  // именно подтверждение, а не экран заданий.
+  // именно подтверждение, а не экран дисциплины.
   const [deleteRequest, openDeleteConfirm, closeDeleteConfirm] = useBackScreen();
 
   // Режим сортировки: долгое нажатие на карточке включает его, карточка едет за
@@ -110,8 +124,11 @@ export default function HomeworkScreen({
     openEditor(true, () => editorExitRef.current?.());
   };
 
+  // В режиме «Заметки» кнопка «Добавить» сразу открывает редактор заметкой —
+  // иначе новая запись попала бы в скрытую половину списка.
   const openNewNote = () => {
     setEditingId(null);
+    setNewKind(filterValue === ITEM_KIND_NOTE ? ITEM_KIND_NOTE : ITEM_KIND_TASK);
     setEditorOrigin(null);
     openEditorLayer();
   };
@@ -281,6 +298,31 @@ export default function HomeworkScreen({
   };
 
   const active = activeItems(items);
+  const { task: taskCount, note: noteCount } = kindCounts(active);
+  // Переключатель нужен, только когда в списке есть оба вида: один вид и «все»
+  // показывали бы одно и то же.
+  const showFilter = taskCount > 0 && noteCount > 0;
+  // Если выбранный вид опустел (удалили последнюю заметку), показываем все:
+  // пустой экран без видимой причины выглядел бы поломкой.
+  const filterValue =
+    filter === ITEM_KIND_NOTE && !noteCount
+      ? ITEM_FILTER_ALL
+      : filter === ITEM_KIND_TASK && !taskCount
+        ? ITEM_FILTER_ALL
+        : filter;
+  const visible = filterItems(active, filterValue);
+  // Перестановка перетаскиванием считается по видимым карточкам, поэтому в
+  // отфильтрованном списке она бы путала индексы со скрытыми записями.
+  const canSort = filterValue === ITEM_FILTER_ALL;
+  const filterData = useMemo(() => {
+    if (!showFilter) return [];
+    return [
+      { value: ITEM_FILTER_ALL, label: 'Все' },
+      { value: ITEM_KIND_TASK, label: 'ДЗ' },
+      { value: ITEM_KIND_NOTE, label: 'Заметки' },
+    ];
+  }, [showFilter]);
+
   const editingItem = editingId ? items.find((item) => item.id === editingId) || null : null;
 
   // На сколько освободить место каждой карточке: при движении вниз карточки
@@ -313,8 +355,8 @@ export default function HomeworkScreen({
             >
               <IconArrowLeft size={22} />
             </ActionIcon>
-            <Title order={3} className="homeworkScreenTitle" title={discipline ? `ДЗ ${discipline}` : ''}>
-              {discipline ? `ДЗ ${discipline}` : ''}
+            <Title order={3} className="homeworkScreenTitle" title={discipline || ''}>
+              {discipline || ''}
             </Title>
           </Group>
         }
@@ -343,13 +385,26 @@ export default function HomeworkScreen({
                     Архив · {archivedItems.length}
                   </Button>
                 )}
-                {/* Список без внешнего контейнера: каждая заметка — своя карточка */}
-                {active.length ? (
+                {showFilter && (
+                  <SegmentedControl
+                    className="homeworkFilter"
+                    fullWidth
+                    withItemsBorders={false}
+                    size="xs"
+                    radius="xl"
+                    value={filterValue}
+                    onChange={setFilter}
+                    data={filterData}
+                    aria-label="Показать записи"
+                  />
+                )}
+                {/* Список без внешнего контейнера: каждая запись — своя карточка */}
+                {visible.length ? (
                   <div
                     className={sort ? 'homeworkList homeworkListSorting' : 'homeworkList'}
                     ref={listRef}
                   >
-                    {active.map((item, index) => (
+                    {visible.map((item, index) => (
                       <HomeworkNote
                         key={item.id}
                         item={item}
@@ -357,9 +412,9 @@ export default function HomeworkScreen({
                         sortOffset={sort?.id === item.id ? { dx: sort.dx, dy: sort.dy } : null}
                         sortShift={sortShiftFor(index)}
                         dueOnNextPair={Boolean(item.deadline && item.deadline === nextPairKey)}
-                        onSortStart={(pointer) => startSort(item.id, pointer)}
-                        onSortMove={(x, y) => moveSort(item.id, x, y)}
-                        onSortEnd={(pointer) => endSort(item.id, pointer)}
+                        onSortStart={canSort ? (pointer) => startSort(item.id, pointer) : undefined}
+                        onSortMove={canSort ? (x, y) => moveSort(item.id, x, y) : undefined}
+                        onSortEnd={canSort ? (pointer) => endSort(item.id, pointer) : undefined}
                         onArchive={onArchive}
                         onRemove={requestRemove}
                         onEdit={startEdit}
@@ -370,7 +425,7 @@ export default function HomeworkScreen({
                   </div>
                 ) : (
                   <Text size="sm" c="dimmed" ta="center" py="md">
-                    Пока заданий нет
+                    Пока записей нет
                   </Text>
                 )}
               </div>
@@ -381,12 +436,13 @@ export default function HomeworkScreen({
                 leftSection={<IconPlus size={16} />}
                 onClick={openNewNote}
               >
-                Новое задание
+                Добавить
               </Button>
             </div>
             <HomeworkNoteEditor
               opened={Boolean(editorOpen)}
               item={editingItem}
+              defaultKind={newKind}
               origin={editorOrigin}
               exitRef={editorExitRef}
               onSave={saveNote}

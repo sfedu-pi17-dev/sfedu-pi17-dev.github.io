@@ -4,6 +4,13 @@ import {
   EMPTY_ATTACHMENTS,
   DEFAULT_ARCHIVE_RETENTION,
   ARCHIVE_RETENTION_MS,
+  ITEM_FILTER_ALL,
+  ITEM_KIND_NOTE,
+  ITEM_KIND_TASK,
+  itemKind,
+  isNote,
+  kindCounts,
+  filterItems,
   normalizeDiscipline,
   itemsOf,
   attachmentsOf,
@@ -27,6 +34,37 @@ import {
   removeItems,
   formatFileSize,
 } from './homework.js';
+
+describe('вид записи', () => {
+  it('старые записи без kind считаются заданиями', () => {
+    expect(itemKind({ id: '1', text: 'a' })).toBe(ITEM_KIND_TASK);
+    expect(isNote({ id: '1', text: 'a' })).toBe(false);
+    expect(itemKind({ id: '1', text: 'a', kind: ITEM_KIND_NOTE })).toBe(ITEM_KIND_NOTE);
+    expect(isNote({ id: '1', text: 'a', kind: ITEM_KIND_NOTE })).toBe(true);
+    expect(itemKind(null)).toBe(ITEM_KIND_TASK);
+  });
+
+  it('kindCounts делит список на задания и заметки', () => {
+    expect(
+      kindCounts([
+        { id: '1', text: 'a' },
+        { id: '2', text: 'b', kind: ITEM_KIND_NOTE },
+        { id: '3', text: 'c', archivedAt: 1 },
+      ]),
+    ).toEqual({ task: 2, note: 1 });
+    expect(kindCounts(EMPTY_ITEMS)).toEqual({ task: 0, note: 0 });
+  });
+
+  it('filterItems отдаёт нужный вид, а «все» — исходный массив', () => {
+    const items = [
+      { id: '1', text: 'a' },
+      { id: '2', text: 'b', kind: ITEM_KIND_NOTE },
+    ];
+    expect(filterItems(items, ITEM_FILTER_ALL)).toBe(items);
+    expect(filterItems(items, ITEM_KIND_TASK).map((item) => item.id)).toEqual(['1']);
+    expect(filterItems(items, ITEM_KIND_NOTE).map((item) => item.id)).toEqual(['2']);
+  });
+});
 
 describe('normalizeDiscipline', () => {
   it('обрезает пробелы по краям', () => {
@@ -136,6 +174,27 @@ describe('addItem', () => {
     expect(addItem({}, 'Физика', { text: 'Лаба', html: '   ' }, id, undefined, now).Физика[0].html)
       .toBeUndefined();
   });
+
+  it('заметка хранит вид, но не дедлайн', () => {
+    const next = addItem(
+      {},
+      'Физика',
+      { kind: ITEM_KIND_NOTE, text: 'Конспект', deadline: '2026-12-18' },
+      id,
+      undefined,
+      now,
+    );
+    expect(next.Физика[0]).toEqual({
+      id,
+      kind: ITEM_KIND_NOTE,
+      text: 'Конспект',
+      createdAt: now,
+    });
+    expect(
+      addItem({}, 'Физика', { kind: ITEM_KIND_TASK, text: 'Лаба' }, id, undefined, now).Физика[0]
+        .kind,
+    ).toBeUndefined();
+  });
 });
 
 describe('updateItem', () => {
@@ -210,6 +269,20 @@ describe('updateItem', () => {
     expect(withHtml.Физика[0].html).toBe('<b>Старый текст</b>');
     const withoutHtml = updateItem(withHtml, 'Физика', '1', { text: 'Старый текст', html: '' });
     expect(withoutHtml.Физика[0].html).toBeUndefined();
+  });
+
+  it('переводит задание в заметку и обратно', () => {
+    const asNote = updateItem(map, 'Физика', '1', { kind: ITEM_KIND_NOTE, text: 'Заметка' });
+    expect(asNote.Физика[0].kind).toBe(ITEM_KIND_NOTE);
+    expect(asNote.Физика[0].deadline).toBeUndefined();
+
+    const asTask = updateItem(asNote, 'Физика', '1', {
+      kind: ITEM_KIND_TASK,
+      text: 'Заметка',
+      deadline: '2026-12-20',
+    });
+    expect(asTask.Физика[0].kind).toBeUndefined();
+    expect(asTask.Физика[0].deadline).toBe('2026-12-20');
   });
 
   it('возвращает тот же map для неизвестного задания и без изменений', () => {
@@ -587,6 +660,15 @@ describe('hasUnfinishedDeadlineOn', () => {
 
   it('архивные задания не считаются', () => {
     expect(hasUnfinishedDeadlineOn([{ id: '1', text: 'a', deadline: '2026-12-15', archivedAt: 1 }], '2026-12-15')).toBe(false);
+  });
+
+  it('заметки подсветку не включают', () => {
+    expect(
+      hasUnfinishedDeadlineOn(
+        [{ id: '1', text: 'a', kind: ITEM_KIND_NOTE, deadline: '2026-12-15' }],
+        '2026-12-15',
+      ),
+    ).toBe(false);
   });
 
   it('пустая дата и пустой список -> false', () => {

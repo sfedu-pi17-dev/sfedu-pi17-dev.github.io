@@ -65,7 +65,7 @@ export default function HomeworkImageViewer({ attachment, photos = [], onClose }
       fullScreen
       withCloseButton={false}
       padding={0}
-      // Все модалки Mantine по умолчанию на 200, а редактор ДЗ смонтирован в DOM
+      // Все модалки Mantine по умолчанию на 200, а редактор записи смонтирован в DOM
       // позже и перекрыл бы просмотр, открытый поверх него.
       zIndex={400}
       classNames={{ content: 'homeworkViewerContent', body: 'homeworkViewerBody' }}

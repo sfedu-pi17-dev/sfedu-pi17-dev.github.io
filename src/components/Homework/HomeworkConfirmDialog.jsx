@@ -1,6 +1,6 @@
 import { Button, Group, Modal, Text } from '@mantine/core';
 
-// Удаление задания необратимо, а корзина стоит вплотную к чекбоксу и стрелке,
+// Удаление записи необратимо, а корзина стоит вплотную к чекбоксу и стрелке,
 // поэтому перед ним всегда спрашиваем подтверждение. Диалог закрывается по
 // отмене, Esc, тапу по фону и системному «назад» — все пути ведут в onCancel.
 export default function HomeworkConfirmDialog({ request, onConfirm, onCancel }) {
@@ -15,12 +15,12 @@ export default function HomeworkConfirmDialog({ request, onConfirm, onCancel }) 
       withCloseButton={false}
       transitionProps={{ duration: 150 }}
       overlayProps={{ backgroundOpacity: 0.55 }}
-      title={count > 1 ? 'Удалить выбранные задания?' : 'Удалить задание?'}
+      title={count > 1 ? 'Удалить выбранные записи?' : 'Удалить запись?'}
     >
       <Text size="sm" c="dimmed">
         {count > 1
-          ? `Будет удалено заданий: ${count}. Восстановить их не получится.`
-          : 'Задание будет удалено без возможности восстановления.'}
+          ? `Будет удалено записей: ${count}. Восстановить их не получится.`
+          : 'Запись будет удалена без возможности восстановления.'}
       </Text>
       <Group grow gap="sm" mt="lg">
         <Button variant="default" onClick={onCancel}>

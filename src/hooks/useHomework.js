@@ -43,7 +43,7 @@ function removedAttachmentIds(prev, next) {
   return attachmentIds(prev).filter((id) => !kept.has(id));
 }
 
-// Домашние задания пользователя: map «дисциплина -> список заданий» в IndexedDB.
+// Записи пользователя (задания и заметки): map «дисциплина -> список записей» в IndexedDB.
 // Загрузка асинхронная; до её завершения список пуст, а операции применяются к
 // уже загруженному состоянию. commit сравнивает результат по ссылке: невалидные
 // операции возвращают тот же map, и мы не пишем зря.
@@ -106,7 +106,7 @@ export function useHomework() {
     itemsFor: (discipline) => itemsOf(map, discipline),
     archivedFor: (discipline) => archivedItems(itemsOf(map, discipline)),
     unfinishedFor: (discipline) => unfinishedCount(itemsOf(map, discipline)),
-    // Пара с дедлайном подсвечивается синим, счётчик заданий — всегда.
+    // Пара с дедлайном подсвечивается синим, счётчик записей — всегда.
     dueOn: (discipline, date) => hasUnfinishedDeadlineOn(itemsOf(map, discipline), date),
     // note уже содержит метаданные всех вложений (с позициями в тексте), а
     // fileRecords — только новые файлы, которые надо положить в IndexedDB.

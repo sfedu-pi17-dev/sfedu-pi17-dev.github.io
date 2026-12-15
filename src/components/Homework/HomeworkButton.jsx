@@ -1,15 +1,15 @@
 import { IconNotebook } from '@tabler/icons-react';
 import './Homework.css';
 
-// Точка входа в список ДЗ: стоит в строке пары рядом с меню «точки».
-// Приглушена, когда заданий нет, но остаётся кликабельной — с неё начинают первое задание.
+// Точка входа на страницу дисциплины: стоит в строке пары рядом с меню «точки».
+// Приглушена, когда записей нет, но остаётся кликабельной — с неё начинают первую.
 // Синим иконка становится только у пары с дедлайном незавершённого задания, а
-// счётчик виден всегда, когда задания есть: количество важнее даты.
+// счётчик виден всегда, когда записи есть: количество важнее даты.
 // На исключённой паре значок не подсвечиваем: строка выключена, акцент там лишний.
 export default function HomeworkButton({ count = 0, dimmed = false, due = false, onClick }) {
-  const hasUnfinished = count > 0;
+  const hasRecords = count > 0;
   const isDue = due && !dimmed;
-  const showBadge = hasUnfinished && !dimmed;
+  const showBadge = hasRecords && !dimmed;
   const classes = ['homeworkBtn', isDue && 'homeworkBtnActive', dimmed && 'homeworkBtnDimmed']
     .filter(Boolean)
     .join(' ');
@@ -18,7 +18,7 @@ export default function HomeworkButton({ count = 0, dimmed = false, due = false,
       type="button"
       className={classes}
       aria-label={
-        hasUnfinished ? `Домашнее задание, незавершённых: ${count}` : 'Домашнее задание'
+        hasRecords ? `Записи по дисциплине: ${count}` : 'Записи по дисциплине'
       }
       onClick={onClick}
     >

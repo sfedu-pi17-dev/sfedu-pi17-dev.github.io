@@ -5,10 +5,11 @@ import {
   IconCalendarEvent,
   IconCheck,
   IconChevronUp,
+  IconNote,
   IconPaperclip,
   IconTrash,
 } from '@tabler/icons-react';
-import { attachmentsOf, noteSegments } from '@/pkg/homework.js';
+import { attachmentsOf, isNote, noteSegments } from '@/pkg/homework.js';
 import HomeworkPhotoStrip from './HomeworkPhotoStrip.jsx';
 import HomeworkRichText from './HomeworkRichText.jsx';
 
@@ -104,10 +105,10 @@ function photoAttachments(item, attachments) {
   return attachments.filter((attachment) => attachment.type?.startsWith('image/'));
 }
 
-// Карточка задания. В свёрнутом виде заголовок крупным шрифтом и одна строка-превью
-// тела (без заголовка тело занимает две строки); полное тело с вложениями
-// раскрывается стрелкой. Тап по карточке открывает редактор; в архиве вместо
-// этого карточка либо ничего не делает, либо переключает выделение.
+// Карточка записи: задания или заметки. В свёрнутом виде заголовок крупным шрифтом
+// и одна строка-превью тела (без заголовка тело занимает две строки); полное тело
+// с вложениями раскрывается стрелкой. Тап по карточке открывает редактор; в архиве
+// вместо этого карточка либо ничего не делает, либо переключает выделение.
 export default function HomeworkNote({
   item,
   archived = false,
@@ -357,6 +358,10 @@ export default function HomeworkNote({
           ) : (
             <IconArchive size={16} className="homeworkArchivedIcon" />
           )
+        ) : isNote(item) ? (
+          // У заметки нет выполнения: на месте чекбокса — иконка, чтобы тексты
+          // карточек обоих видов начинались с одной вертикали.
+          <IconNote size={16} className="homeworkNoteIcon" aria-hidden="true" />
         ) : (
           <Checkbox
             checked={archiving}

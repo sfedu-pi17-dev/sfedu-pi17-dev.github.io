@@ -17,6 +17,7 @@ import {
   persistHomework,
   loadHomeworkFile,
 } from './storage.js';
+import { ITEM_KIND_NOTE } from './homework.js';
 
 // Мок localStorage поднимаем на уровень модуля, чтобы оба describe (кэш и выбор
 // иностранной пары) делили один и тот же изолированный стор.
@@ -191,6 +192,12 @@ describe('домашние задания в IndexedDB', () => {
       Физика: [{ id: '1', text: 'Лаба 3' }],
       Химия: [{ id: '2', text: 'Задачи', archivedAt: 100 }],
     };
+    await persistHomework(map);
+    expect(await loadHomework()).toEqual(map);
+  });
+
+  it('сохраняет вид «заметка» при загрузке', async () => {
+    const map = { Физика: [{ id: 'n1', text: 'Конспект', kind: ITEM_KIND_NOTE }] };
     await persistHomework(map);
     expect(await loadHomework()).toEqual(map);
   });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActionIcon, Group, Modal } from '@mantine/core';
+import { ActionIcon, Group, Modal, SegmentedControl } from '@mantine/core';
 import {
   IconArrowBackUp,
   IconArrowForwardUp,
@@ -13,7 +13,13 @@ import {
   IconPhoto,
 } from '@tabler/icons-react';
 import { loadHomeworkFile } from '@/pkg/storage.js';
-import { attachmentsOf, noteSegments } from '@/pkg/homework.js';
+import {
+  ITEM_KIND_NOTE,
+  ITEM_KIND_TASK,
+  attachmentsOf,
+  itemKind,
+  noteSegments,
+} from '@/pkg/homework.js';
 
 // Невидимый символ после чипа: без него в конце пустого блока некуда поставить
 // курсор, чтобы продолжить печатать после вложения. При сохранении он вырезается.
@@ -648,12 +654,14 @@ function rangeLine(range, body) {
 export default function HomeworkNoteEditor({
   opened,
   item,
+  defaultKind = ITEM_KIND_TASK,
   origin,
   exitRef,
   onSave,
   onOpenImage,
   onClose,
 }) {
+  const [kind, setKind] = useState(ITEM_KIND_TASK);
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
   const [deadlineFocused, setDeadlineFocused] = useState(false);
@@ -718,6 +726,8 @@ export default function HomeworkNoteEditor({
     revokeUrls(urlsRef.current);
     storeRef.current.clear();
     savedRangeRef.current = null;
+    const initialKind = item ? itemKind(item) : defaultKind;
+    setKind(initialKind);
     setTitle(item?.title || '');
     setDeadline(item?.deadline || '');
     setDeadlineFocused(false);
@@ -725,6 +735,7 @@ export default function HomeworkNoteEditor({
     loadAttachmentImages(body, storeRef.current, urlsRef.current);
     syncBodyState(body);
     currentRef.current = {
+      kind: initialKind,
       title: item?.title || '',
       deadline: item?.deadline || '',
       ...readBody(body, storeRef.current),
@@ -733,7 +744,7 @@ export default function HomeworkNoteEditor({
     undoRef.current = [];
     redoRef.current = [];
     lastActionRef.current = { kind: '', at: 0 };
-  }, [opened, item, bodyReady]);
+  }, [opened, item, defaultKind, bodyReady]);
 
   // Правка начинается со снимка текущего состояния — именно к нему вернёт
   // отмена. Снимок берётся до изменения: у поля ввода React ещё хранит прежнее
@@ -766,11 +777,13 @@ export default function HomeworkNoteEditor({
   const restoreSnapshot = (snapshot) => {
     const body = bodyRef.current;
     if (!body) return;
+    setKind(snapshot.kind || ITEM_KIND_TASK);
     setTitle(snapshot.title);
     setDeadline(snapshot.deadline);
     renderBody(body, snapshot, storeRef.current);
     syncBodyState(body);
     currentRef.current = {
+      kind: snapshot.kind || ITEM_KIND_TASK,
       title: snapshot.title,
       deadline: snapshot.deadline,
       text: snapshot.text,
@@ -921,8 +934,8 @@ export default function HomeworkNoteEditor({
         return record?.isNew && record.blob ? { ...attachment, blob: record.blob } : null;
       })
       .filter(Boolean);
-    onSave({ title: trimmedTitle, text, deadline, attachments, html }, newFiles, removedFileIds);
-  }, [deadline, item, onSave, title]);
+    onSave({ kind, title: trimmedTitle, text, deadline, attachments, html }, newFiles, removedFileIds);
+  }, [deadline, item, kind, onSave, title]);
 
   // Закрытие: страница гаснет, затем оставшийся от неё заголовок летит к карточке
   // в любую сторону и тает уже на её месте, где проявляется настоящий заголовок
@@ -1048,7 +1061,7 @@ export default function HomeworkNoteEditor({
     const { text, attachments } = readBody(body, storeRef.current);
     // html снимается после каждой правки: снимок истории должен уметь вернуть
     // и разметку, а не только плоский текст.
-    currentRef.current = { title, deadline, text, attachments, html: serializeBody(body) };
+    currentRef.current = { kind, title, deadline, text, attachments, html: serializeBody(body) };
     const range = currentRange();
     const next = range ? formatsAt(body, range) : EMPTY_FORMATS;
     setFormats((prev) => (sameFormats(prev, next) ? prev : next));
@@ -1559,6 +1572,13 @@ export default function HomeworkNoteEditor({
     input.click();
   };
 
+  const handleKindChange = (value) => {
+    if (value !== ITEM_KIND_NOTE && value !== ITEM_KIND_TASK) return;
+    beginAction('kind');
+    setKind(value);
+    if (currentRef.current) currentRef.current = { ...currentRef.current, kind: value };
+  };
+
   const handleTitleChange = (event) => {
     const value = event.currentTarget.value;
     beginAction('title');
@@ -1695,6 +1715,19 @@ export default function HomeworkNoteEditor({
         <div className="homeworkEditorFocusAnchor" data-autofocus tabIndex={-1} />
         <div className="homeworkPinnedScroll">
           <div className="homeworkEditor">
+            <SegmentedControl
+              className="homeworkEditorKind"
+              withItemsBorders={false}
+              size="xs"
+              radius="xl"
+              value={kind}
+              onChange={handleKindChange}
+              data={[
+                { value: ITEM_KIND_TASK, label: 'Задание' },
+                { value: ITEM_KIND_NOTE, label: 'Заметка' },
+              ]}
+              aria-label="Вид записи"
+            />
             <input
               ref={titleInputRef}
               className="homeworkEditorTitle"
@@ -1703,35 +1736,39 @@ export default function HomeworkNoteEditor({
               onChange={handleTitleChange}
               aria-label="Заголовок"
             />
-            <div
-              className={
-                deadline || deadlineFocused
-                  ? 'homeworkEditorDeadlineWrap homeworkEditorDeadlineActive'
-                  : 'homeworkEditorDeadlineWrap'
-              }
-            >
-              {/* Место под иконку зарезервировано всегда: при появлении календаря
-                  строка не дёргается и не смещается. */}
-              <span className="homeworkEditorDeadline">
-                <span>
-                  {deadline ? `Дедлайн: ${formatDeadlineShort(deadline)}` : 'Дедлайн: дд.мм.гг'}
+            {/* У заметки нет выполнения, поэтому дедлайн ей ни к чему и в
+                расписании она не подсвечивается. */}
+            {kind === ITEM_KIND_TASK && (
+              <div
+                className={
+                  deadline || deadlineFocused
+                    ? 'homeworkEditorDeadlineWrap homeworkEditorDeadlineActive'
+                    : 'homeworkEditorDeadlineWrap'
+                }
+              >
+                {/* Место под иконку зарезервировано всегда: при появлении календаря
+                    строка не дёргается и не смещается. */}
+                <span className="homeworkEditorDeadline">
+                  <span>
+                    {deadline ? `Дедлайн: ${formatDeadlineShort(deadline)}` : 'Дедлайн: дд.мм.гг'}
+                  </span>
+                  <span className="homeworkEditorDeadlineIcon" aria-hidden="true">
+                    <IconCalendarEvent size={14} />
+                  </span>
                 </span>
-                <span className="homeworkEditorDeadlineIcon" aria-hidden="true">
-                  <IconCalendarEvent size={14} />
-                </span>
-              </span>
-              {/* Прозрачный нативный date-инпут поверх строки: на телефоне сам
-                  открывает системный календарь, своего пикера не держим. */}
-              <input
-                type="date"
-                className="homeworkEditorDateInput"
-                value={deadline}
-                onChange={handleDeadlineChange}
-                onFocus={() => setDeadlineFocused(true)}
-                onBlur={() => setDeadlineFocused(false)}
-                aria-label="Дедлайн"
-              />
-            </div>
+                {/* Прозрачный нативный date-инпут поверх строки: на телефоне сам
+                    открывает системный календарь, своего пикера не держим. */}
+                <input
+                  type="date"
+                  className="homeworkEditorDateInput"
+                  value={deadline}
+                  onChange={handleDeadlineChange}
+                  onFocus={() => setDeadlineFocused(true)}
+                  onBlur={() => setDeadlineFocused(false)}
+                  aria-label="Дедлайн"
+                />
+              </div>
+            )}
             <div
               ref={attachBody}
               className="homeworkEditorBody"
@@ -1739,8 +1776,8 @@ export default function HomeworkNoteEditor({
               suppressContentEditableWarning
               role="textbox"
               aria-multiline="true"
-              aria-label="Текст задания"
-              data-placeholder="Текст задания…"
+              aria-label={kind === ITEM_KIND_NOTE ? 'Текст заметки' : 'Текст задания'}
+              data-placeholder={kind === ITEM_KIND_NOTE ? 'Текст заметки…' : 'Текст задания…'}
               onInput={handleBodyInput}
               onKeyDown={handleBodyKeyDown}
               onPaste={handleBodyPaste}
@@ -1754,8 +1791,8 @@ export default function HomeworkNoteEditor({
           </div>
         </div>
         {/* Панель плавает над клавиатурой: страница привязана к visualViewport,
-            поэтому панель остаётся видимой при вводе. Форматирование — иконками
-            без подписей: с подписями шесть кнопок не помещаются по ширине.
+            поэтому панель остаётся видимой при вводе. Все кнопки — иконки
+            одинакового размера: с подписями шесть кнопок не помещаются по ширине.
             preventDefault на mousedown не даёт кнопке отобрать выделение у тела. */}
         <div className="homeworkEditorToolbar">
           <button
@@ -1821,19 +1858,21 @@ export default function HomeworkNoteEditor({
           <span className="homeworkEditorToolbarDivider" aria-hidden="true" />
           <button
             type="button"
-            className="homeworkEditorTool"
+            className="homeworkEditorTool homeworkEditorToolIcon"
             onClick={() => pickFiles(photoInputRef.current)}
+            aria-label="Добавить фото"
+            title="Добавить фото"
           >
             <IconPhoto size={20} />
-            Фото
           </button>
           <button
             type="button"
-            className="homeworkEditorTool"
+            className="homeworkEditorTool homeworkEditorToolIcon"
             onClick={() => pickFiles(fileInputRef.current)}
+            aria-label="Добавить файл"
+            title="Добавить файл"
           >
             <IconPaperclip size={20} />
-            Файл
           </button>
         </div>
         <input

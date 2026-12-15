@@ -71,13 +71,13 @@ export default function ThemeMenu({
           color={homeworkEnabled ? 'blue' : undefined}
           onClick={onToggleHomework}
         >
-          ДЗ (тестируется)
+          Записи по дисциплинам (тестируется)
         </Menu.Item>
         {homeworkEnabled && (
           <Menu.Sub>
             <Menu.Sub.Target>
               <Menu.Sub.Item leftSection={<IconArchive size={14} />}>
-                Очищать архив ДЗ через
+                Очищать архив через
               </Menu.Sub.Item>
             </Menu.Sub.Target>
             <Menu.Sub.Dropdown>

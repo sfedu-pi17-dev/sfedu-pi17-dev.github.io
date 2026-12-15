@@ -21,7 +21,7 @@
   color: var(--mantine-color-text);
 }
 
-/* Активный цвет — когда есть незавершённые задания (тот же синий, что у выбранного дня) */
+/* Активный цвет — когда на странице дисциплины есть записи (тот же синий, что у выбранного дня) */
 .homeworkBtnActive,
 .homeworkBtnActive:hover {
   color: var(--mantine-color-blue-filled);
@@ -53,6 +53,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-sm);
+}
+
+/* Переключатель видов записи над списком; отступ отделяет его от карточек
+   так же, как сами карточки отстоят друг от друга. */
+.homeworkFilter {
+  margin-bottom: var(--mantine-spacing-sm);
 }
 
 /* Каждая заметка — отдельная карточка на серой подложке экрана; у самого списка
@@ -154,6 +160,13 @@
 }
 
 .homeworkArchivedIcon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--mantine-color-dimmed);
+}
+
+/* Заметка без чекбокса: иконка занимает его место, чтобы тексты не съезжали */
+.homeworkNoteIcon {
   flex-shrink: 0;
   margin-top: 3px;
   color: var(--mantine-color-dimmed);
@@ -500,6 +513,13 @@
   padding: var(--mantine-spacing-md) var(--mantine-spacing-sm) 0;
 }
 
+/* Вид записи — компактный переключатель над заголовком, а не на всю ширину:
+   страница остаётся похожей на заметки, где текст начинается сверху. */
+.homeworkEditorKind {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
 .homeworkEditorTitle {
   width: 100%;
   padding: 0;
@@ -594,8 +614,12 @@
   padding: 4px;
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-xl);
-  background-color: var(--mantine-color-default);
+  background-color: var(--mantine-color-gray-2);
   box-shadow: var(--mantine-shadow-sm);
+}
+
+[data-mantine-color-scheme='dark'] .homeworkEditorToolbar {
+  background-color: var(--mantine-color-dark-7);
 }
 
 .homeworkEditorTool {
@@ -618,7 +642,7 @@
 }
 
 .homeworkEditorToolIcon {
-  flex: 0 0 40px;
+  flex: 1 1 0;
   padding: 9px 0;
 }
 
@@ -849,6 +873,24 @@
   right: 0;
   height: var(--sfedu-vv-height, 100dvh);
   max-height: none;
+  /* Страница записи — та же поверхность, что и карточка в списке, а панель
+     инструментов берёт серый фон списка. */
+  background-color: var(--mantine-color-default);
+}
+
+/* В тёмной теме фон экрана задан правилом с атрибутом схемы — оно специфичнее,
+   поэтому страницу переопределяем так же. */
+[data-mantine-color-scheme='dark'] .homeworkEditorScreenContent.homeworkEditorScreenContent {
+  background-color: var(--mantine-color-default);
+}
+
+/* В редакторе шапка сливается со страницей записи: шва между ними быть не должно. */
+.homeworkEditorScreenContent .homeworkScreenHeader.homeworkScreenHeader {
+  background-color: var(--mantine-color-default);
+}
+
+[data-mantine-color-scheme='dark'] .homeworkEditorScreenContent .homeworkScreenHeader.homeworkScreenHeader {
+  background-color: var(--mantine-color-default);
 }
 
 /* Заголовок карточки — визуально главный элемент: крупнее тела, жирный,
@@ -872,7 +914,7 @@
   min-width: 0;
 }
 
-/* Заголовок шапки «ДЗ <дисциплина>»: одна строка, длинное название обрезаем троеточием.
+/* Заголовок шапки с названием дисциплины: одна строка, длинное обрезаем троеточием.
    text-wrap перебиваем явно: Mantine Title задаёт его через переменную и иначе
    разрешает перенос, из-за чего text-overflow не срабатывает. */
 .homeworkScreenHeader .homeworkScreenTitle {

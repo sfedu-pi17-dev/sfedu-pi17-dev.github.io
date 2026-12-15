@@ -55,12 +55,12 @@ export default function PaneRows({
       entry,
       { week, day, lectureNumber: number, isActive, isInactive, isGym, isExtraDisabled },
     );
-    // ДЗ привязываем к дисциплине; у физ-ры и в режиме diff непонятно, к какому предмету
-    // относить список, поэтому там значка нет. Функционал можно выключить в настройках.
+    // Записи привязываем к дисциплине; у физ-ры и в режиме diff непонятно, к какому
+    // предмету относить список, поэтому там значка нет. Функционал можно выключить в настройках.
     const homeworkDiscipline =
       homeworkEnabled && !gym && !change && entry?.discipline ? entry.discipline : null;
-    // Синяя подсветка кнопки ДЗ — только когда дедлайн незавершённого задания
-    // приходится на дату именно этой пары; счётчик заданий от дат не зависит.
+    // Синяя подсветка кнопки записей — только когда дедлайн незавершённого задания
+    // приходится на дату именно этой пары; счётчик записей от дат не зависит.
     const homeworkDue = homeworkDiscipline
       ? dueOn(homeworkDiscipline, dateKey(dayDates[day]))
       : false;

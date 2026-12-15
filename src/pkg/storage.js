@@ -5,7 +5,12 @@
 // и работаем как будто его нет. Версия схемы не меняется от деплоя,
 // поэтому обновление фронта не стирает расписание у офлайн-пользователя.
 
-import { DEFAULT_ARCHIVE_RETENTION, isArchiveRetention, isDateKey } from './homework.js';
+import {
+  DEFAULT_ARCHIVE_RETENTION,
+  ITEM_KIND_NOTE,
+  isArchiveRetention,
+  isDateKey,
+} from './homework.js';
 
 const STORAGE_KEY = 'sfedu.schedule';
 // Версия ФОРМАТА кэша (схема данных), а не сборки. Растёт только при изменении структуры
@@ -117,7 +122,7 @@ export function saveDisabledExtraDisciplines(names) {
   }
 }
 
-// Включён ли функционал ДЗ. По умолчанию выключен; включается из меню настроек.
+// Включены ли записи по дисциплинам. По умолчанию выключено; включается из меню настроек.
 // Отдельный ключ, без envelope — предпочтение пользователя.
 const HOMEWORK_ENABLED_KEY = 'sfedu.homeworkEnabled';
 
@@ -231,6 +236,9 @@ function sanitizeItem(raw) {
   const text = typeof raw.text === 'string' ? raw.text.trim() : '';
   if (!id || (!title && !text)) return null;
   const item = { id, text };
+  // Задание — это отсутствие kind, поэтому храним только заметку: старые записи
+  // без поля остаются заданиями и миграции не требуют.
+  if (raw.kind === ITEM_KIND_NOTE) item.kind = ITEM_KIND_NOTE;
   if (title) item.title = title;
   if (typeof raw.html === 'string' && raw.html.trim()) item.html = raw.html.trim();
   if (Number.isFinite(raw.createdAt) && raw.createdAt > 0) item.createdAt = raw.createdAt;
