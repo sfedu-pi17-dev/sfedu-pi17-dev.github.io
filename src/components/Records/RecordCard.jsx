@@ -409,6 +409,7 @@ export default function RecordCard({
             variant="subtle"
             color="red"
             size="sm"
+            className="recordsDeleteBtn"
             onClick={() => onRemove?.(item.id)}
             disabled={archiving}
             aria-label="Удалить задание"

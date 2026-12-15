@@ -1681,9 +1681,10 @@ export default function RecordEditor({
           </ActionIcon>
           <Group gap={2} wrap="nowrap">
             <ActionIcon
-              variant="subtle"
+              variant="transparent"
               color="gray"
               size={36}
+              className="recordsHistoryBtn"
               onClick={handleUndo}
               disabled={!canUndo}
               aria-label="Отменить"
@@ -1691,9 +1692,10 @@ export default function RecordEditor({
               <IconArrowBackUp size={22} />
             </ActionIcon>
             <ActionIcon
-              variant="subtle"
+              variant="transparent"
               color="gray"
               size={36}
+              className="recordsHistoryBtn"
               onClick={handleRedo}
               disabled={!canRedo}
               aria-label="Повторить"

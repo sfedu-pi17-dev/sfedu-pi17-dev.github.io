@@ -109,6 +109,20 @@
   opacity: 0.5;
 }
 
+/* В светлой теме удаление не акцентируем красным: оно стоит рядом с раскрытием
+   и должно быть того же цвета. В тёмной красный остаётся. */
+[data-mantine-color-scheme='light'] .recordsDeleteBtn.recordsDeleteBtn,
+[data-mantine-color-scheme='light'] .recordsDeleteBtn.recordsDeleteBtn:hover,
+[data-mantine-color-scheme='light'] .recordsDeleteBtn.recordsDeleteBtn:active {
+  color: var(--mantine-color-gray-light-color);
+  background-color: transparent;
+}
+
+[data-mantine-color-scheme='light'] .recordsDeleteBtn.recordsDeleteBtn:hover,
+[data-mantine-color-scheme='light'] .recordsDeleteBtn.recordsDeleteBtn:active {
+  background-color: var(--mantine-color-gray-light-hover);
+}
+
 /* Режим сортировки: карточки слегка покачиваются, как в iOS, а соседние
    освобождают место плавным сдвигом (top, без влияния на раскладку списка).
    Кнопки и чекбоксы на время режима не реагируют на тапы. */
@@ -914,6 +928,20 @@
 
 [data-mantine-color-scheme='dark'] .recordsEditorScreenContent .recordsScreenHeader.recordsScreenHeader {
   background-color: var(--mantine-color-default);
+}
+
+/* Отменить/повторить — без подложки в любом состоянии. Mantine disabled-кнопке
+   подставляет серый фон, поэтому гасим его отдельно; неактивные иконки серые,
+   активные — цветом текста. */
+.recordsHistoryBtn:disabled,
+.recordsHistoryBtn:disabled:hover,
+.recordsHistoryBtn:disabled:active {
+  background-color: transparent;
+  color: var(--mantine-color-disabled-color);
+}
+
+.recordsHistoryBtn:not(:disabled) {
+  color: var(--mantine-color-text);
 }
 
 /* Заголовок карточки — визуально главный элемент: крупнее тела, жирный,
