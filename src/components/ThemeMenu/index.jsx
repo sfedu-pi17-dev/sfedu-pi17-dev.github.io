@@ -12,8 +12,8 @@ import {
   IconSun,
 } from '@tabler/icons-react';
 
-import { useInstallPrompt } from '@/hooks/useInstallPrompt.js';
-import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/records.js';
+import { useInstallPrompt } from '@/hooks/useInstallPrompt';
+import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/records';
 
 export default function ThemeMenu({
   recordsEnabled,

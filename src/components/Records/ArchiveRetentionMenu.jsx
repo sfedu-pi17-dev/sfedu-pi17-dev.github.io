@@ -1,7 +1,7 @@
 import { ActionIcon, Menu } from '@mantine/core';
 import { IconCheck, IconSettings } from '@tabler/icons-react';
 
-import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/records.js';
+import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/records';
 
 // Настройки на экране архива: здесь нужен только срок автоочистки, остальные
 // пункты общего меню приложения к архиву не относятся.

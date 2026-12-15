@@ -8,7 +8,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { ScheduleStatusProvider } from '@/components/ScheduleStatusProvider.jsx';
 import { ThemeColorMeta } from '@/components/ThemeColorMeta.jsx';
 
-import { theme } from '../pkg/theme.js';
+import { theme } from '../pkg/theme';
 import App from './App.jsx';
 
 registerSW({ immediate: true });

@@ -34,7 +34,7 @@ import {
   retentionMs,
   unfinishedCount,
   updateItem,
-} from './records.js';
+} from './records';
 
 describe('вид записи', () => {
   it('старые записи без kind считаются заданиями', () => {

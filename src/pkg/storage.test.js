@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { ITEM_KIND_NOTE } from './records.js';
+import { ITEM_KIND_NOTE } from './records';
 import {
   loadArchiveRetention,
   loadDeselectedPairs,
@@ -19,7 +19,7 @@ import {
   saveGymPairs,
   saveRecordsEnabled,
   saveScheduleCache,
-} from './storage.js';
+} from './storage';
 
 // Мок localStorage поднимаем на уровень модуля, чтобы оба describe (кэш и выбор
 // иностранной пары) делили один и тот же изолированный стор.

@@ -19,7 +19,7 @@ import {
   pairKey,
   parseDiscipline,
   shiftDay,
-} from './domain.js';
+} from './domain';
 
 describe('parseDiscipline', () => {
   it('выделяет тип занятия из скобок', () => {

@@ -4,15 +4,15 @@ import './App.css';
 import { AppShell, Group, Title } from '@mantine/core';
 import { useState } from 'react';
 
-import ConnectingText from '@/components/ConnectingText/index.jsx';
+import ConnectingText from '@/components/ConnectingText';
 import ThemeMenu from '@/components/ThemeMenu';
-import Timetable from '@/components/Timetable/index.jsx';
+import Timetable from '@/components/Timetable/index';
 import WhatsNewModal from '@/components/WhatsNewModal.jsx';
-import { useIsOnline } from '@/hooks/useIsOnline.js';
-import { useRecords } from '@/hooks/useRecords.js';
-import { useScheduleStatus } from '@/hooks/useScheduleStatus.js';
-import { useVisualViewport } from '@/hooks/useVisualViewport.js';
-import { loadRecordsEnabled, saveRecordsEnabled } from '@/pkg/storage.js';
+import { useIsOnline } from '@/hooks/useIsOnline';
+import { useRecords } from '@/hooks/useRecords';
+import { useScheduleStatus } from '@/hooks/useScheduleStatus';
+import { useVisualViewport } from '@/hooks/useVisualViewport';
+import { loadRecordsEnabled, saveRecordsEnabled } from '@/pkg/storage';
 
 export default function App() {
   const isOnline = useIsOnline();

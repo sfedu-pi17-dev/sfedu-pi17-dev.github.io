@@ -19,8 +19,8 @@ import {
   ITEM_KIND_TASK,
   itemKind,
   noteSegments,
-} from '@/pkg/records.js';
-import { loadRecordFile } from '@/pkg/storage.js';
+} from '@/pkg/records';
+import { loadRecordFile } from '@/pkg/storage';
 
 import {
   cardTitleElement,
@@ -38,8 +38,8 @@ import {
   prefersReducedMotion,
   stackListAboveEditor,
   SWAP_MS,
-} from './editorTransition.js';
-import { normalizeStoredHtml } from './legacyMarkup.js';
+} from './editorTransition';
+import { normalizeStoredHtml } from './legacyMarkup';
 
 // Невидимый символ после чипа: без него в конце пустого блока некуда поставить
 // курсор, чтобы продолжить печатать после вложения. При сохранении он вырезается.

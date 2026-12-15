@@ -333,6 +333,10 @@
 
 /* Подпись под временем («до начала/до конца …») — вторым рядом на всю ширину ячейки,
    прижата к нижнему краю. Переносится, если не влезает: колонка узкая, nowrap обрезал бы. */
+.scheduleRow > .colNumTime .timeRemainingTime {
+  white-space: nowrap;
+}
+
 .scheduleRow > .colNumTime .timeRemaining {
   grid-column: 1 / -1;
   grid-row: 2;

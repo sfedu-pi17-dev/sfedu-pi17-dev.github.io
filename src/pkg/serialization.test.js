@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseScheduleCsv } from './serialization.js';
+import { parseScheduleCsv } from './serialization';
 
 const SAMPLE_CSV = `week,day,lecture_number,discipline,format,teacher,auaudience,subgroup
 верхняя,пн,1,Иностранный язык,,индивидуально,MS Teams,

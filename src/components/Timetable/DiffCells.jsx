@@ -1,4 +1,4 @@
-import { formatTeacher } from '@/pkg/domain.js';
+import { formatTeacher } from '@/pkg/domain';
 
 // Однострочный diff поля: старое (красное, зачёркнутое) -> новое (зелёное).
 // Пустую сторону не выводим: если старого нет — не показываем красное,

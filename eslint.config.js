@@ -40,9 +40,17 @@ export default defineConfig([
   {
     files: ['**/*.{ts,tsx}'],
     extends: [tseslint.configs.recommended],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+    },
   },
   {
-    files: ['src/components/Records/RecordsRichText.jsx', 'src/components/Records/RecordCard.jsx'],
+    files: ['src/components/Records/RecordsRichText.tsx', 'src/components/Records/RecordCard.tsx'],
     rules: {
       // Сегменты тела позиционные — у текста и разметки нет своего id, а список
       // строится заново из DOM в том же порядке, поэтому индекс здесь стабилен.

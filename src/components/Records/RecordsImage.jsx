@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { loadRecordFile } from '@/pkg/storage.js';
+import { loadRecordFile } from '@/pkg/storage';
 
 // Превью фото в списке заданий: blob читается из IndexedDB, object URL отзывается
 // при удалении вложения или закрытии модалки. id в состоянии — чтобы при смене

@@ -1,0 +1,92 @@
+// Общие типы предметной области. Здесь только структуры данных, без логики:
+// расписание, личные записи, вложения, настройки и состояние звонков.
+
+export type WeekType = 'upper' | 'lower';
+
+export type DayCode = 'пн' | 'вт' | 'ср' | 'чт' | 'пт' | 'сб';
+
+// Нормализованная запись пары из CSV. day остаётся строкой: в данных может
+// оказаться неизвестный код дня, и группировка просто пропускает такие записи.
+export type ScheduleRecord = {
+  week: WeekType;
+  day: string;
+  lectureNumber: number;
+  discipline: string;
+  format: string;
+  teacher: string;
+  audience: string;
+  subgroup: string;
+  cancelDate: string;
+  overrideTime: string | null;
+  isSelectable: boolean;
+  isExtra: boolean;
+};
+
+export type ScheduleChange = {
+  old: ScheduleRecord | null;
+  new: ScheduleRecord | null;
+};
+
+// { [week]: { [day]: { [lectureNumber]: { old, new } } } } — только изменившиеся пары.
+export type ScheduleChanges = Record<string, Record<string, Record<number, ScheduleChange>>>;
+
+export type Slot = {
+  week: string;
+  day: string;
+  lectureNumber: number;
+};
+
+export type ItemKind = 'task' | 'note';
+export type ItemFilter = 'all' | 'task' | 'note';
+
+export type Attachment = {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  // Позиция вложения в тексте; у старых записей её нет — вложение считается в конце.
+  offset?: number;
+};
+
+export type Item = {
+  id: string;
+  text: string;
+  kind?: ItemKind;
+  title?: string;
+  createdAt?: number;
+  deadline?: string;
+  archivedAt?: number;
+  attachments?: Attachment[];
+  html?: string;
+};
+
+// Данные из редактора для создания/обновления записи.
+export type ItemNote = {
+  kind?: ItemKind;
+  title?: string;
+  text?: string;
+  deadline?: string;
+  html?: string;
+  attachments?: Attachment[];
+};
+
+export type RecordsMap = Record<string, Item[]>;
+
+// Тело записи, разложенное на текст и вложения по позициям (см. noteSegments).
+export type NoteSegment =
+  { type: 'text'; text: string } | { type: 'attachment'; attachment: Attachment };
+
+// Файл вложения в IndexedDB: метаданные повторяют Attachment, blob хранится отдельно.
+export type RecordFile = Attachment & { blob: Blob };
+
+export type ArchiveRetention =
+  'immediate' | 'day' | 'week' | 'month' | 'twoMonths' | 'threeMonths' | 'sixMonths' | 'year';
+
+export type LectureStatus = 'ongoing' | 'upcoming';
+
+export type LectureTimeState = {
+  num: number;
+  status: LectureStatus;
+};
+
+export type LectureTimes = Record<number, string>;

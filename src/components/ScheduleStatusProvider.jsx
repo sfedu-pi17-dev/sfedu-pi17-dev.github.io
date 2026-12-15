@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { ScheduleStatusContext } from '@/hooks/useScheduleStatus.js';
+import { ScheduleStatusContext } from '@/hooks/useScheduleStatus';
 
 // Лоадер в шапке должен крутиться при любом обновлении (офлайн или фоновая догрузка).
 // Объединяем источник данных и шапку через контекст, чтобы они разделяли один флаг
