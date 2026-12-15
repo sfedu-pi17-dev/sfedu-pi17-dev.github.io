@@ -823,13 +823,21 @@ export default function RecordEditor({
     const flyEnd = flyStart + MOVE_MS;
     if (origin && titleTarget) {
       const clone = transition.flyTitle(origin, origin.text || item?.title || '', origin);
-      const titleFontSize = parseFloat(getComputedStyle(titleElement).fontSize) || 24;
+      const titleStyle = getComputedStyle(titleElement);
+      const titleFontSize = parseFloat(titleStyle.fontSize) || 24;
+      const fromFontSize = origin.fontSize || titleFontSize;
       transition.flyTo(
         clone,
         origin,
         titleTarget,
-        origin.fontSize || titleFontSize,
-        titleFontSize,
+        {
+          fontSize: fromFontSize,
+          lineHeight: parseFloat(origin.lineHeight) || fromFontSize * 1.2,
+        },
+        {
+          fontSize: titleFontSize,
+          lineHeight: parseFloat(titleStyle.lineHeight) || titleFontSize * 1.2,
+        },
         flyStart,
         { clampHeight: origin.height ? 'natural' : null },
       );
@@ -956,16 +964,27 @@ export default function RecordEditor({
         width: titleRect.width,
         height: titleRect.height,
       };
-      const cardFontSize = cardTitle ? parseFloat(getComputedStyle(cardTitle).fontSize) : 0;
+      const cardStyle = cardTitle ? getComputedStyle(cardTitle) : null;
+      const cardFontSize = cardStyle ? parseFloat(cardStyle.fontSize) : 0;
       const titleFontSize = parseFloat(titleStyle.fontSize) || 24;
+      const targetFontSize = cardFontSize || origin?.fontSize || titleFontSize;
       // Высоту подрезаем, только если летит сам заголовок: у пустого заголовка
       // копия показывает текст карточки и не должна обрезаться одной строкой.
       transition.flyTo(
         clone,
         titleRect,
         to,
-        titleFontSize,
-        cardFontSize || origin?.fontSize || titleFontSize,
+        {
+          fontSize: titleFontSize,
+          lineHeight: parseFloat(titleStyle.lineHeight) || titleFontSize * 1.2,
+        },
+        {
+          fontSize: targetFontSize,
+          lineHeight:
+            (cardStyle && parseFloat(cardStyle.lineHeight)) ||
+            parseFloat(origin?.lineHeight) ||
+            targetFontSize * 1.2,
+        },
         flyStart,
         { clampHeight: titleElement?.value.trim() ? 'box' : null },
       );

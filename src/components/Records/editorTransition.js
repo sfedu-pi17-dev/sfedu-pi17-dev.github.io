@@ -4,7 +4,8 @@
 // и закрытия.
 
 // Отладка перехода: множитель для всех длительностей и задержек. 1 — обычная
-// скорость, 10 — замедление в 10 раз, чтобы разобрать движение по кадрам.
+// скорость, больше — замедление во столько же раз, чтобы разобрать движение
+// по кадрам.
 const ANIMATION_SLOWDOWN = 1;
 
 // Тайминги перехода (мс, до умножения на замедление). Фазы идут строго друг за
@@ -86,11 +87,7 @@ function makeFlyTitle(rect, text, style) {
   element.style.width = `${rect.width}px`;
   element.style.fontSize = `${style.fontSize}px`;
   element.style.fontWeight = style.fontWeight;
-  // line-height задаём безразмерным: при анимации font-size межстрочный
-  // интервал должен расти вместе со шрифтом, иначе строки наедут друг на друга.
-  const lineHeight = parseFloat(style.lineHeight);
-  element.style.lineHeight =
-    lineHeight && style.fontSize ? String(lineHeight / style.fontSize) : '';
+  element.style.lineHeight = style.lineHeight || '';
   document.body.appendChild(element);
   return element;
 }
@@ -148,38 +145,45 @@ export function createTransition() {
     return animation;
   };
 
-  // Высота, которая нужна тексту копии при заданной ширине и кегле. Меряем на
-  // самой копии: у неё та же разметка и межстрочный интервал, что и у заголовка.
-  const naturalHeightAt = (clone, width, fontSize) => {
-    const previousWidth = clone.style.width;
-    const previousFontSize = clone.style.fontSize;
+  // Высота, которая нужна тексту копии при заданной ширине и вёрстке (кегль и
+  // межстрочный интервал). Меряем на самой копии: у неё та же разметка, что и у
+  // заголовка.
+  const naturalHeightAt = (clone, width, style) => {
+    const previous = {
+      width: clone.style.width,
+      fontSize: clone.style.fontSize,
+      lineHeight: clone.style.lineHeight,
+    };
     clone.style.width = `${width}px`;
-    clone.style.fontSize = `${fontSize}px`;
+    clone.style.fontSize = `${style.fontSize}px`;
+    clone.style.lineHeight = `${style.lineHeight}px`;
     const height = clone.getBoundingClientRect().height;
-    clone.style.width = previousWidth;
-    clone.style.fontSize = previousFontSize;
+    clone.style.width = previous.width;
+    clone.style.fontSize = previous.fontSize;
+    clone.style.lineHeight = previous.lineHeight;
     return height;
   };
 
-  // Копия едет углом в угол. Ширину и размер шрифта анимируем, а не масштабируем
-  // через scale: при масштабе переносы строк оставались бы прежними, и
-  // многострочный заголовок в полёте выглядел бы однострочным. Пока ширина и
-  // кегль меняются, текст перестраивается непрерывно и в конце совпадает с
-  // настоящим заголовком. clampHeight подрезает копию по высоте, как карточка:
-  // 'natural' — раскрыться до полной высоты текста, 'box' — сжаться до высоты
-  // видимого заголовка карточки.
+  // Копия едет углом в угол. Ширину, кегль и межстрочный интервал анимируем, а
+  // не масштабируем через scale: при масштабе переносы строк оставались бы
+  // прежними, и многострочный заголовок в полёте выглядел бы однострочным.
+  // Интервал тоже едет к значению цели — иначе в последнем кадре строки стоят
+  // на несколько пикселей иначе, чем у настоящего заголовка, и при подмене текст
+  // прыгает. clampHeight подрезает копию по высоте, как карточка: 'natural' —
+  // раскрыться до полной высоты текста, 'box' — сжаться до высоты видимого
+  // заголовка карточки.
   const flyTo = (
     clone,
     from,
     to,
-    fromFontSize,
-    toFontSize,
+    fromStyle,
+    toStyle,
     delay,
     { clampHeight = null } = {},
   ) => {
     const endHeight =
       clampHeight === 'natural'
-        ? naturalHeightAt(clone, to.width, toFontSize)
+        ? naturalHeightAt(clone, to.width, toStyle)
         : clampHeight === 'box'
           ? to.height
           : null;
@@ -189,13 +193,15 @@ export function createTransition() {
         {
           transform: 'translate(0, 0)',
           width: `${from.width}px`,
-          fontSize: `${fromFontSize}px`,
+          fontSize: `${fromStyle.fontSize}px`,
+          lineHeight: `${fromStyle.lineHeight}px`,
           ...(endHeight === null ? {} : { height: `${from.height}px` }),
         },
         {
           transform: `translate(${to.left - from.left}px, ${to.top - from.top}px)`,
           width: `${to.width}px`,
-          fontSize: `${toFontSize}px`,
+          fontSize: `${toStyle.fontSize}px`,
+          lineHeight: `${toStyle.lineHeight}px`,
           ...(endHeight === null ? {} : { height: `${endHeight}px` }),
         },
       ],
