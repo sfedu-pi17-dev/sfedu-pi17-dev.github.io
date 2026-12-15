@@ -1,5 +1,6 @@
 import { pairKey } from '@/pkg/domain.js';
 import { loadDeselectedPairs, saveDeselectedPairs } from '@/pkg/storage.js';
+
 import { usePersistentKeySet } from './usePersistentKeySet.js';
 
 // Пары, на которые НЕ ходим. По умолчанию пара посещаемая (активная), пока пользователь сам

@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActionIcon, Group, Modal, SegmentedControl } from '@mantine/core';
 import {
   IconArrowBackUp,
@@ -12,32 +11,35 @@ import {
   IconPaperclip,
   IconPhoto,
 } from '@tabler/icons-react';
-import { loadRecordFile } from '@/pkg/storage.js';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+
 import {
+  attachmentsOf,
   ITEM_KIND_NOTE,
   ITEM_KIND_TASK,
-  attachmentsOf,
   itemKind,
   noteSegments,
 } from '@/pkg/records.js';
-import { normalizeStoredHtml } from './legacyMarkup.js';
+import { loadRecordFile } from '@/pkg/storage.js';
+
 import {
+  cardTitleElement,
   CONTENT_FADE_MS,
   CONTENT_LAG_MS,
-  FADE_EASING,
-  LIST_FADE_MS,
-  MOVE_MS,
-  SWAP_MS,
-  cardTitleElement,
   createTransition,
   editorParts,
   elementRect,
+  FADE_EASING,
   findEditorContent,
   findListPaper,
+  LIST_FADE_MS,
+  MOVE_MS,
   nextFrame,
   prefersReducedMotion,
   stackListAboveEditor,
+  SWAP_MS,
 } from './editorTransition.js';
+import { normalizeStoredHtml } from './legacyMarkup.js';
 
 // Невидимый символ после чипа: без него в конце пустого блока некуда поставить
 // курсор, чтобы продолжить печатать после вложения. При сохранении он вырезается.

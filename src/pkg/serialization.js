@@ -3,7 +3,7 @@
 // В первой строке CSV идут названия колонок — они используются как имена полей.
 // Известная опечатка в заголовке «auaudience» нормализуется в «audience».
 
-import { parseDiscipline, normalizeOverrideTime } from './domain.js';
+import { normalizeOverrideTime, parseDiscipline } from './domain.js';
 
 // Распарсить полный CSV-текст в массив строк (учитывает кавычки и переводы строк).
 function parseCsv(text) {

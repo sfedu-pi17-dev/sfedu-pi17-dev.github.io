@@ -1,26 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
+
 import {
-  loadRecords,
-  persistRecords,
-  loadArchiveRetention,
-  saveArchiveRetention,
-} from '@/pkg/storage.js';
-import {
+  addItem,
+  archivedItems,
+  archiveItem,
+  attachmentsOf,
+  hasUnfinishedDeadlineOn,
   isArchiveRetention,
   itemsOf,
-  unfinishedCount,
-  hasUnfinishedDeadlineOn,
-  archivedItems,
-  addItem,
-  updateItem,
   moveItem,
-  archiveItem,
-  restoreItem,
   pruneArchive,
   removeItem,
   removeItems,
-  attachmentsOf,
+  restoreItem,
+  unfinishedCount,
+  updateItem,
 } from '@/pkg/records.js';
+import {
+  loadArchiveRetention,
+  loadRecords,
+  persistRecords,
+  saveArchiveRetention,
+} from '@/pkg/storage.js';
 
 function makeId() {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
@@ -54,13 +55,13 @@ export function useRecords() {
   // посчитанные от одного map, затёрли бы результат друг друга. Ref всегда
   // содержит последнее состояние, даже если рендер ещё не произошёл.
   const mapRef = useRef(map);
-  const [retention, setRetentionState] = useState(loadArchiveRetention);
+  const [retentionState, setRetentionState] = useState(loadArchiveRetention);
   // Срок нужен и асинхронной загрузке (она может завершиться уже после смены
   // настройки), поэтому храним его в ref и обновляем эффектом, а не в рендере.
-  const retentionRef = useRef(retention);
+  const retentionRef = useRef(retentionState);
   useEffect(() => {
-    retentionRef.current = retention;
-  }, [retention]);
+    retentionRef.current = retentionState;
+  }, [retentionState]);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,7 +89,7 @@ export function useRecords() {
   // Срок меняется только из меню, поэтому чистим архив прямо в обработчике,
   // а не эффектом: заодно сразу убираем файлы удалённых заданий.
   const setRetention = (value) => {
-    if (!isArchiveRetention(value) || value === retention) return;
+    if (!isArchiveRetention(value) || value === retentionState) return;
     saveArchiveRetention(value);
     setRetentionState(value);
     const current = mapRef.current;
@@ -101,7 +102,7 @@ export function useRecords() {
   };
 
   return {
-    retention,
+    retention: retentionState,
     setRetention,
     itemsFor: (discipline) => itemsOf(map, discipline),
     archivedFor: (discipline) => archivedItems(itemsOf(map, discipline)),

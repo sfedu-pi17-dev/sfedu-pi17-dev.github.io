@@ -1,17 +1,19 @@
-import { ActionIcon, Menu, useMantineColorScheme, useComputedColorScheme } from '@mantine/core';
+import './ThemeMenu.css';
+
+import { ActionIcon, Menu, useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import {
-  IconSun,
-  IconMoon,
-  IconDeviceLaptop,
+  IconArchive,
   IconCheck,
   IconChecklist,
-  IconSettings,
+  IconDeviceLaptop,
   IconDownload,
-  IconArchive,
+  IconMoon,
+  IconSettings,
+  IconSun,
 } from '@tabler/icons-react';
+
 import { useInstallPrompt } from '@/hooks/useInstallPrompt.js';
 import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/records.js';
-import './ThemeMenu.css';
 
 export default function ThemeMenu({
   recordsEnabled,

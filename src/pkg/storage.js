@@ -7,9 +7,9 @@
 
 import {
   DEFAULT_ARCHIVE_RETENTION,
-  ITEM_KIND_NOTE,
   isArchiveRetention,
   isDateKey,
+  ITEM_KIND_NOTE,
 } from './records.js';
 
 const STORAGE_KEY = 'sfedu.schedule';

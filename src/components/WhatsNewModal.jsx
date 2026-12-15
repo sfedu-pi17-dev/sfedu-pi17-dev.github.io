@@ -1,9 +1,10 @@
-import { useState } from 'react';
 import { Button, Group, List, Modal, Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconSparkles } from '@tabler/icons-react';
-import { WHATS_NEW, latestVersion, unseenChanges } from '@/pkg/whatsnew.js';
+import { useState } from 'react';
+
 import { loadSeenVersion, saveSeenVersion } from '@/pkg/storage.js';
+import { latestVersion, unseenChanges, WHATS_NEW } from '@/pkg/whatsnew.js';
 
 // Модалка «Что нового»: на старте считаем релизы, которые пользователь ещё не видел
 // (версия новее подтверждённой в localStorage), показываем их списком. Закрыть можно

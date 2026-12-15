@@ -1,4 +1,5 @@
 import { useState } from 'react';
+
 import { pairKey } from '@/pkg/domain.js';
 
 // Набор ключей, хранимый в localStorage. Общий каркас для «не ходить», «физ-ра» и «добора»:

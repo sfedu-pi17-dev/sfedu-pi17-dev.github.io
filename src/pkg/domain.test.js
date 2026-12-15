@@ -1,23 +1,24 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
 import {
-  parseDiscipline,
-  formatTeacher,
-  getCurrentWeekType,
-  getTodayDayCode,
-  getDayDates,
+  buildDayTimes,
   dateKey,
-  getNextDisciplinePairDate,
+  diffSchedule,
+  formatTeacher,
   getCurrentLectureNumber,
+  getCurrentWeekType,
+  getDayDates,
   getLectureTimeState,
   getMinutesRemaining,
+  getNextDisciplinePairDate,
   getPairBreakInfo,
-  normalizeOverrideTime,
-  buildDayTimes,
-  shiftDay,
-  diffSchedule,
-  isSelectableRecord,
-  pairKey,
   getSlotState,
+  getTodayDayCode,
+  isSelectableRecord,
+  normalizeOverrideTime,
+  pairKey,
+  parseDiscipline,
+  shiftDay,
 } from './domain.js';
 
 describe('parseDiscipline', () => {

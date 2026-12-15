@@ -1,28 +1,30 @@
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import 'fake-indexeddb/auto';
-import {
-  loadScheduleCache,
-  saveScheduleCache,
-  loadDeselectedPairs,
-  saveDeselectedPairs,
-  loadGymPairs,
-  saveGymPairs,
-  loadDisabledExtraDisciplines,
-  saveDisabledExtraDisciplines,
-  loadRecordsEnabled,
-  saveRecordsEnabled,
-  loadArchiveRetention,
-  saveArchiveRetention,
-  loadRecords,
-  persistRecords,
-  loadRecordFile,
-} from './storage.js';
+
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+
 import { ITEM_KIND_NOTE } from './records.js';
+import {
+  loadArchiveRetention,
+  loadDeselectedPairs,
+  loadDisabledExtraDisciplines,
+  loadGymPairs,
+  loadRecordFile,
+  loadRecords,
+  loadRecordsEnabled,
+  loadScheduleCache,
+  persistRecords,
+  saveArchiveRetention,
+  saveDeselectedPairs,
+  saveDisabledExtraDisciplines,
+  saveGymPairs,
+  saveRecordsEnabled,
+  saveScheduleCache,
+} from './storage.js';
 
 // Мок localStorage поднимаем на уровень модуля, чтобы оба describe (кэш и выбор
 // иностранной пары) делили один и тот же изолированный стор.
 function createStorageMock() {
-  let store = {};
+  const store = {};
   return {
     getItem: (k) => (k in store ? store[k] : null),
     setItem: (k, v) => {

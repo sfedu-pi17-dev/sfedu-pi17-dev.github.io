@@ -1,4 +1,5 @@
 import { loadGymPairs, saveGymPairs } from '@/pkg/storage.js';
+
 import { usePersistentKeySet } from './usePersistentKeySet.js';
 
 // Пользовательская физ-ра, вставленная вместо пустой пары или поверх «не ходить».

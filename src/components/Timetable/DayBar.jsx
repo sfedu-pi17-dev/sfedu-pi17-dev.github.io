@@ -1,5 +1,7 @@
 import { Group } from '@mantine/core';
+
 import { DAY_ORDER } from '@/pkg/domain.js';
+
 import { DAY_LABELS, formatDayDate } from './utils.js';
 
 // Ряд кнопок-чипов с выбором дня недели; сегодняшний день подсвечен отдельно,

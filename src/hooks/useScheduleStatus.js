@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, use } from 'react';
 
 // Общий контекст индикатора обновления в шапке: источник данных пишет isRefreshing, шапка его читает.
 // Вынесен в отдельный файл без компонента, чтобы не смешивать экспорт хука и Provider
@@ -6,7 +6,7 @@ import { createContext, useContext } from 'react';
 export const ScheduleStatusContext = createContext(null);
 
 export function useScheduleStatus() {
-  const ctx = useContext(ScheduleStatusContext);
+  const ctx = use(ScheduleStatusContext);
   if (!ctx)
     throw new Error('useScheduleStatus должен использоваться внутри ScheduleStatusProvider');
   return ctx;

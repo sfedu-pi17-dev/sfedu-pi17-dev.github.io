@@ -1,7 +1,8 @@
-import { Fragment, useMemo } from 'react';
 import { IconPaperclip } from '@tabler/icons-react';
-import RecordsPhotoStrip from './RecordsPhotoStrip.jsx';
+import { Fragment, useMemo } from 'react';
+
 import { normalizeStoredHtml } from './legacyMarkup.js';
+import RecordsPhotoStrip from './RecordsPhotoStrip.jsx';
 
 const BOLD_TAGS = new Set(['B', 'STRONG']);
 const ITALIC_TAGS = new Set(['I', 'EM']);

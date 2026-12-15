@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Title } from '@mantine/core';
 import './ConnectingText.css';
+
+import { Title } from '@mantine/core';
+import { useEffect, useState } from 'react';
 
 // Заголовок «Соединение» с наращивающимися точками (0..3 по кругу) вместо голубой крутилки:
 // так понятнее, что идёт запрос к сети, чем безликая точка. Точки меняем интервалом, а не на

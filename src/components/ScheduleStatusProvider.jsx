@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+
 import { ScheduleStatusContext } from '@/hooks/useScheduleStatus.js';
 
 // Лоадер в шапке должен крутиться при любом обновлении (офлайн или фоновая догрузка).
@@ -8,5 +9,5 @@ export function ScheduleStatusProvider({ children }) {
   // Сначала true (первое монтирование — идёт первая загрузка), сбрасывается источником.
   const [isRefreshing, setIsRefreshing] = useState(true);
   const value = useMemo(() => ({ isRefreshing, setIsRefreshing }), [isRefreshing]);
-  return <ScheduleStatusContext.Provider value={value}>{children}</ScheduleStatusContext.Provider>;
+  return <ScheduleStatusContext value={value}>{children}</ScheduleStatusContext>;
 }

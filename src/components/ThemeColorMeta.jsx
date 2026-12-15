@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
 import { useComputedColorScheme } from '@mantine/core';
+import { useEffect } from 'react';
 
 // <meta name="theme-color"> красит панель браузера. В манифесте vite тег статичный
 // (собирается на билде), а схема Mantine выбирается в рантайме — поэтому красим

@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import '@mantine/core/styles.css';
+import './App.css';
+
 import { AppShell, Group, Title } from '@mantine/core';
-import { loadRecordsEnabled, saveRecordsEnabled } from '@/pkg/storage.js';
-import { useRecords } from '@/hooks/useRecords.js';
+import { useState } from 'react';
+
+import ConnectingText from '@/components/ConnectingText/index.jsx';
 import ThemeMenu from '@/components/ThemeMenu';
 import Timetable from '@/components/Timetable/index.jsx';
 import WhatsNewModal from '@/components/WhatsNewModal.jsx';
-import ConnectingText from '@/components/ConnectingText/index.jsx';
 import { useIsOnline } from '@/hooks/useIsOnline.js';
+import { useRecords } from '@/hooks/useRecords.js';
 import { useScheduleStatus } from '@/hooks/useScheduleStatus.js';
 import { useVisualViewport } from '@/hooks/useVisualViewport.js';
-import '@mantine/core/styles.css';
-import './App.css';
+import { loadRecordsEnabled, saveRecordsEnabled } from '@/pkg/storage.js';
 
 export default function App() {
   const isOnline = useIsOnline();

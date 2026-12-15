@@ -1,36 +1,39 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Card, Text, Container, Group } from '@mantine/core';
+import './Timetable.css';
+
+import { Card, Container, Group, Text } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
-import {
-  getCurrentWeekType,
-  getTodayDayCode,
-  getLectureTimeState,
-  buildDayTimes,
-  shiftDay,
-  groupByWeekDay,
-  buildReviewSteps,
-  getDayDates,
-  getNextDisciplinePairDate,
-  dateKey,
-  isCancelledOn,
-} from '@/pkg/domain.js';
-import { useNow } from '@/hooks/useNow.js';
-import { usePullToRefresh } from '@/hooks/usePullToRefresh.js';
-import { usePairSelection } from '@/hooks/usePairSelection.js';
-import { useGymPairs } from '@/hooks/useGymPairs.js';
-import { useExtraPairs } from '@/hooks/useExtraPairs.js';
-import { useBackScreen } from '@/hooks/useBackScreen.js';
-import RecordsScreen from '@/components/Records/RecordsScreen.jsx';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
 import PullToRefreshSpinner from '@/components/PullToRefresh/index.jsx';
-import { useScheduleSource } from './useScheduleSource.js';
-import { useDayCarousel } from './useDayCarousel.js';
-import { weekForOffset } from './utils.js';
-import WeekHeader from './WeekHeader.jsx';
-import DayBar from './DayBar.jsx';
+import RecordsScreen from '@/components/Records/RecordsScreen.jsx';
+import { useBackScreen } from '@/hooks/useBackScreen.js';
+import { useExtraPairs } from '@/hooks/useExtraPairs.js';
+import { useGymPairs } from '@/hooks/useGymPairs.js';
+import { useNow } from '@/hooks/useNow.js';
+import { usePairSelection } from '@/hooks/usePairSelection.js';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh.js';
+import {
+  buildDayTimes,
+  buildReviewSteps,
+  dateKey,
+  getCurrentWeekType,
+  getDayDates,
+  getLectureTimeState,
+  getNextDisciplinePairDate,
+  getTodayDayCode,
+  groupByWeekDay,
+  isCancelledOn,
+  shiftDay,
+} from '@/pkg/domain.js';
+
 import ChangesBanner from './ChangesBanner.jsx';
+import DayBar from './DayBar.jsx';
 import PaneRows from './PaneRows.jsx';
 import ScheduleError from './ScheduleError.jsx';
-import './Timetable.css';
+import { useDayCarousel } from './useDayCarousel.js';
+import { useScheduleSource } from './useScheduleSource.js';
+import { weekForOffset } from './utils.js';
+import WeekHeader from './WeekHeader.jsx';
 
 export default function Timetable({ recordsEnabled = false, recordsSel }) {
   // Данные (кэш + фоновая догрузка CSV + diff) и индикаторы загрузки/ошибки — в хуке.

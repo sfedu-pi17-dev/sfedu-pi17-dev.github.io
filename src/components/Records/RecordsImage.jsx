@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+
 import { loadRecordFile } from '@/pkg/storage.js';
 
 // Превью фото в списке заданий: blob читается из IndexedDB, object URL отзывается

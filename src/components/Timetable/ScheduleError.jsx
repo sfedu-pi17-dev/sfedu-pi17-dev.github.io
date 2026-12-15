@@ -1,4 +1,4 @@
-import { Card, Text, Container, Group } from '@mantine/core';
+import { Card, Container, Group, Text } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
 
 // Экран «Не удалось загрузить расписание» — когда нет ни кэша, ни свежих данных,

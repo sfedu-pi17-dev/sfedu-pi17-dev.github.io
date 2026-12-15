@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+
 import { pushBackHandler } from '@/pkg/backNavigation.js';
 
 // Состояние полноэкранного слоя (страница дисциплины, просмотр фото). Помимо setState при
@@ -31,7 +32,7 @@ export function useBackScreen() {
 
   const open = useCallback(
     (next, onExit) => {
-      if (next == null) return;
+      if (next === null || next === undefined) return;
       exitRef.current = typeof onExit === 'function' ? onExit : null;
       setValue(next);
       // Запись могла остаться от предыдущего открытия, пока браузер не обработал

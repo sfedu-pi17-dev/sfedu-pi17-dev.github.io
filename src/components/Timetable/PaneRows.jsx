@@ -1,5 +1,7 @@
-import { Text, Menu } from '@mantine/core';
+import { Menu, Text } from '@mantine/core';
 import { IconDotsVertical } from '@tabler/icons-react';
+
+import RecordsButton from '@/components/Records/RecordsButton.jsx';
 import {
   dateKey,
   formatTeacher,
@@ -7,10 +9,10 @@ import {
   isCancelledOn,
   isSummerBreak,
 } from '@/pkg/domain.js';
-import TimeRange from './TimeRange.jsx';
-import { ChangedDiscipline, ChangedAudience } from './DiffCells.jsx';
-import RecordsButton from '@/components/Records/RecordsButton.jsx';
 import { GYM_DISCIPLINE } from '@/pkg/records.js';
+
+import { ChangedAudience, ChangedDiscipline } from './DiffCells.jsx';
+import TimeRange from './TimeRange.jsx';
 import { formatRemainingLabel, isNumericAudience } from './utils.js';
 
 // Ряды одного дня (6 пар) для одной панели карусели. highlight — состояние текущей/

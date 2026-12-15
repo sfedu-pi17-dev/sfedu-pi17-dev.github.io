@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Group, Checkbox, Text, ActionIcon, Button } from '@mantine/core';
+import { ActionIcon, Button, Checkbox, Group, Text } from '@mantine/core';
 import {
   IconArchive,
   IconCalendarEvent,
@@ -9,7 +8,10 @@ import {
   IconPaperclip,
   IconTrash,
 } from '@tabler/icons-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
 import { attachmentsOf, isNote, noteSegments } from '@/pkg/records.js';
+
 import RecordsPhotoStrip from './RecordsPhotoStrip.jsx';
 import RecordsRichText from './RecordsRichText.jsx';
 

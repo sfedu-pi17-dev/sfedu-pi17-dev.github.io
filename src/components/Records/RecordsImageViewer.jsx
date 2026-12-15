@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
 import { Modal } from '@mantine/core';
 import { IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react';
+import { useEffect, useState } from 'react';
+
 import { loadRecordFile } from '@/pkg/storage.js';
+
 import RecordsViewerImage from './RecordsViewerImage.jsx';
 
 // Фото на весь экран. Собственный object URL не переиспользуем: миниатюра в списке

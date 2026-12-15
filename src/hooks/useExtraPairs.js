@@ -1,4 +1,5 @@
 import { loadDisabledExtraDisciplines, saveDisabledExtraDisciplines } from '@/pkg/storage.js';
+
 import { usePersistentKeySet } from './usePersistentKeySet.js';
 
 // «Доборные» пары (isExtra) выключаются целой дисциплиной: если пользователь не ходит

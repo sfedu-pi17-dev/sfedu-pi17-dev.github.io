@@ -1,4 +1,4 @@
-import { Group, Text, Button } from '@mantine/core';
+import { Button, Group, Text } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
 
 // Уведомление «в расписании есть изменения»: переключает режим просмотра diff.

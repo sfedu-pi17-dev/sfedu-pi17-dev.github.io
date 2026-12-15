@@ -1,4 +1,4 @@
-import { Group, ActionIcon, Text, Button } from '@mantine/core';
+import { ActionIcon, Button, Group, Text } from '@mantine/core';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 
 // Шапка: переключение недели (верхняя/нижняя) по центру и кнопка «Сегодня» справа.

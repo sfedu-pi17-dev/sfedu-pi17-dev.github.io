@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { useScheduleStatus } from '@/hooks/useScheduleStatus.js';
+import { fetchScheduleCsv } from '@/pkg/api.js';
 import { diffSchedule } from '@/pkg/domain.js';
 import { parseScheduleCsv } from '@/pkg/serialization.js';
 import { loadScheduleCache, saveScheduleCache } from '@/pkg/storage.js';
-import { fetchScheduleCsv } from '@/pkg/api.js';
-import { useScheduleStatus } from '@/hooks/useScheduleStatus.js';
 
 // Источник расписания: кэш + фоновая догрузка CSV и diff. Владеет данными, индикаторами
 // загрузки/ошибки и уведомлением об изменениях. Навигация по неделям/дням (weekOffset,
@@ -23,7 +24,7 @@ export function useScheduleSource() {
   const [showNotif, setShowNotif] = useState(false);
 
   // Новое расписание, ещё не записанное в кэш: сохраняем только после «ОК» в режиме изменений.
-  const pendingData = useRef(null);
+  const pendingDataRef = useRef(null);
 
   // Загрузка свежего CSV: показываем кэш, в фоне подтягиваем и диффим.
   // useCallback, чтобы вызывать и на монтировании, и при возврате к приложению
@@ -38,7 +39,7 @@ export function useScheduleSource() {
         // Если есть изменения — не сохраняем кэш, ждём подтверждения «ОК»;
         // иначе (нет старых данных или всё совпало) пишем сразу.
         const hasChanges = oldData.length && Object.keys(diffed).length;
-        pendingData.current = data;
+        pendingDataRef.current = data;
         if (!hasChanges) saveScheduleCache(data);
         setChanges(diffed);
         if (hasChanges) setShowNotif(true);
@@ -69,7 +70,7 @@ export function useScheduleSource() {
 
   // «ОК» в режиме изменений: сохраняем новое расписание очищаем diff.
   const commitChanges = useCallback(() => {
-    if (pendingData.current) saveScheduleCache(pendingData.current);
+    if (pendingDataRef.current) saveScheduleCache(pendingDataRef.current);
     setShowNotif(false);
     setChanges({});
   }, []);

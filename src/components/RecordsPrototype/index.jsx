@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import './RecordsPrototype.css';
+
 import { ActionIcon, Group, Modal, SegmentedControl, Text } from '@mantine/core';
 import { IconFlask, IconX } from '@tabler/icons-react';
+import { useState } from 'react';
+
 import PrototypeScreen from './PrototypeScreen.jsx';
-import './RecordsPrototype.css';
 
 const VARIANTS = [
   { value: 'header', label: 'В шапке' },

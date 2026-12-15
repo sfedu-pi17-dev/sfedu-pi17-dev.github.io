@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
 import { parseScheduleCsv } from './serialization.js';
 
 const SAMPLE_CSV = `week,day,lecture_number,discipline,format,teacher,auaudience,subgroup

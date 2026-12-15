@@ -1,24 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Text, ActionIcon, Button, Group, SegmentedControl, Title } from '@mantine/core';
+import './Records.css';
+
+import { ActionIcon, Button, Group, Modal, SegmentedControl, Text, Title } from '@mantine/core';
 import { IconArchive, IconArrowLeft, IconListCheck, IconPlus, IconX } from '@tabler/icons-react';
-import { loadRecordFile } from '@/pkg/storage.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+import PullToRefreshSpinner from '@/components/PullToRefresh/index.jsx';
+import { useBackScreen } from '@/hooks/useBackScreen.js';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh.js';
 import {
+  activeItems,
+  filterItems,
   ITEM_FILTER_ALL,
   ITEM_KIND_NOTE,
   ITEM_KIND_TASK,
-  activeItems,
-  filterItems,
   kindCounts,
 } from '@/pkg/records.js';
-import { useBackScreen } from '@/hooks/useBackScreen.js';
-import { usePullToRefresh } from '@/hooks/usePullToRefresh.js';
-import PullToRefreshSpinner from '@/components/PullToRefresh/index.jsx';
+import { loadRecordFile } from '@/pkg/storage.js';
+
+import ArchiveRetentionMenu from './ArchiveRetentionMenu.jsx';
 import RecordCard from './RecordCard.jsx';
 import RecordEditor from './RecordEditor.jsx';
-import RecordsImageViewer from './RecordsImageViewer.jsx';
 import RecordsConfirmDialog from './RecordsConfirmDialog.jsx';
-import ArchiveRetentionMenu from './ArchiveRetentionMenu.jsx';
-import './Records.css';
+import RecordsImageViewer from './RecordsImageViewer.jsx';
 
 // Обновление — та же полная перезагрузка страницы, что и на расписании: она
 // заново тянет CSV и статику, а записи после неё читаются из IndexedDB.

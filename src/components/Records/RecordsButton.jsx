@@ -1,5 +1,6 @@
-import { IconNotebook } from '@tabler/icons-react';
 import './Records.css';
+
+import { IconNotebook } from '@tabler/icons-react';
 
 // Точка входа на страницу дисциплины: стоит в строке пары рядом с меню «точки».
 // Приглушена, когда записей нет, но остаётся кликабельной — с неё начинают первую.

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+
 import { shiftDay } from '@/pkg/domain.js';
 
 // Механика свайпа карусели дней: определение оси (горизонтальный свайп vs вертикальный

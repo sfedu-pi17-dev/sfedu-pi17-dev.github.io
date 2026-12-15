@@ -5,7 +5,7 @@
 // Перетянул порог и отпустил — перезагрузка (стрелку при перезагрузке крутит CSS-анимация,
 // см. .ptrArrow.ptrSpinning в Timetable.css); иначе индикатор поднимается, а стрелка
 // откручивается обратно (spin→0) и тает.
-import { useRef, useState, useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 // Порог, после которого отпускание запускает перезагрузку.
 const THRESHOLD_PX = 70;
@@ -31,9 +31,9 @@ export function usePullToRefresh(onRefresh) {
     setSpin(v);
   };
 
-  const start = useRef({ y: 0, x: 0, canPull: false });
-  const dragging = useRef(false);
-  const lastClientY = useRef(0);
+  const startRef = useRef({ y: 0, x: 0, canPull: false });
+  const draggingRef = useRef(false);
+  const lastClientYRef = useRef(0);
   const refreshingRef = useRef(false);
 
   // onRefresh пересоздаётся родителем каждый рендер, поэтому держим в ref: иначе эффект
@@ -56,17 +56,17 @@ export function usePullToRefresh(onRefresh) {
     // Свайп из любого места, но только сверху прокрутки: если пользователь уже проскроллил
     // вниз, вертикальная тяга — это обычный скролл содержимого, а не обновление.
     const scrollTop = e.currentTarget.scrollTop;
-    start.current = { y: t.clientY, x: t.clientX, canPull: scrollTop <= 0 };
-    lastClientY.current = t.clientY;
-    dragging.current = true;
+    startRef.current = { y: t.clientY, x: t.clientX, canPull: scrollTop <= 0 };
+    lastClientYRef.current = t.clientY;
+    draggingRef.current = true;
     setSettling(false);
     // Стрелка при новом касании стартует с нуля (в начале тяги она ещё не видна, скачок не заметен).
     setAndSyncSpin(0);
   }, []);
 
   const onTouchMove = useCallback((e) => {
-    if (!dragging.current || refreshingRef.current) return;
-    const { y, x, canPull } = start.current;
+    if (!draggingRef.current || refreshingRef.current) return;
+    const { y, x, canPull } = startRef.current;
     if (!canPull) return;
     const t = e.touches[0];
     // Вертикальность определяем по суммарному смещению от старта — так карусель (горизонталь)
@@ -77,8 +77,8 @@ export function usePullToRefresh(onRefresh) {
     // pull считаем приращением от последней точки, а не от старта: тогда при смене вектора
     // (начинаешь вести вверх) стрелка сразу едет вверх, а не ждёт, пока суммарное смещение,
     // упёртое в MAX, не упадёт ниже MAX. Вниз — с сопротивлением, вверх — 1:1.
-    const delta = t.clientY - lastClientY.current;
-    lastClientY.current = t.clientY;
+    const delta = t.clientY - lastClientYRef.current;
+    lastClientYRef.current = t.clientY;
     const resistance = delta > 0 ? 0.55 : 1;
     setAndSyncPull(Math.max(0, Math.min(pullRef.current + delta * resistance, MAX_PULL_PX)));
     // Угол стрелки растёт по часовой вместе с тягой.
@@ -86,8 +86,8 @@ export function usePullToRefresh(onRefresh) {
   }, []);
 
   const onTouchEnd = useCallback(() => {
-    if (!dragging.current || refreshingRef.current) return;
-    dragging.current = false;
+    if (!draggingRef.current || refreshingRef.current) return;
+    draggingRef.current = false;
     // Отпустили: включаем transition на возврат. Само обнуление/фиксацию делаем кадром позже
     // (useEffect) — иначе transition и transform сменились бы одновременно и анимация не стартовала.
     setSettling(true);
