@@ -21,6 +21,22 @@ import {
   noteSegments,
 } from '@/pkg/records.js';
 import { normalizeStoredHtml } from './legacyMarkup.js';
+import {
+  CONTENT_FADE_MS,
+  CONTENT_LAG_MS,
+  FADE_EASING,
+  LIST_FADE_MS,
+  MOVE_MS,
+  SWAP_MS,
+  cardTitleElement,
+  createTransition,
+  editorParts,
+  elementRect,
+  findEditorContent,
+  findListPaper,
+  prefersReducedMotion,
+  stackListAboveEditor,
+} from './editorTransition.js';
 
 // Невидимый символ после чипа: без него в конце пустого блока некуда поставить
 // курсор, чтобы продолжить печатать после вложения. При сохранении он вырезается.
@@ -39,29 +55,6 @@ const DRAG_MOVE_PX = 8;
 // стек, и сами снимки. Соседние нажатия в одном поле склеиваются в одно действие.
 const HISTORY_LIMIT = 30;
 const HISTORY_COALESCE_MS = 700;
-
-// Отладка перехода: множитель для всех длительностей и задержек. 1 — обычная
-// скорость, 10 — замедление в 10 раз, чтобы разобрать движение по кадрам.
-const ANIMATION_SLOWDOWN = 1;
-
-// Тайминги перехода (мс, до умножения на замедление). Фазы идут строго друг за
-// другом, поэтому задержки складываются из длительностей предыдущих шагов.
-const SWAP_MS = 10;
-const LIST_FADE_MS = 160;
-const MOVE_MS = 260;
-const CONTENT_LAG_MS = 130;
-const CONTENT_FADE_MS = 140;
-
-// Умножает время, сохраняя порядок шагов: задержки и длительности замедляются
-// вместе, иначе последовательность фаз перехода разъедется.
-function slowTiming(options) {
-  if (ANIMATION_SLOWDOWN === 1) return options;
-  return {
-    ...options,
-    duration: options.duration * ANIMATION_SLOWDOWN,
-    ...(options.delay ? { delay: options.delay * ANIMATION_SLOWDOWN } : {}),
-  };
-}
 
 const ICON_ATTRS =
   'xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
@@ -87,58 +80,6 @@ function formatDeadlineShort(value) {
 function revokeUrls(urls) {
   for (const url of urls) URL.revokeObjectURL(url);
   urls.clear();
-}
-
-function prefersReducedMotion() {
-  return (
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
-function findEditorContent(body) {
-  return body?.closest('.recordsEditorScreenContent') || null;
-}
-
-function elementRect(element) {
-  if (!element) return null;
-  const rect = element.getBoundingClientRect();
-  return rect.width ? { left: rect.left, top: rect.top, width: rect.width } : null;
-}
-
-// Карточка задания в списке: по id для существующего, по тексту — для нового,
-// у которого на момент закрытия ещё нет id.
-function cardTitleElement(id, text) {
-  if (id) {
-    const card = document.querySelector(`[data-note-id="${id}"]`);
-    const element = card?.querySelector('.recordsTitle, .recordsText');
-    if (element) return element;
-  }
-  if (!text) return null;
-  for (const card of document.querySelectorAll('[data-note-id]')) {
-    const element = card.querySelector('.recordsTitle, .recordsText');
-    if (element && element.textContent.trim() === text) return element;
-  }
-  return null;
-}
-
-// Копия заголовка, которая летит между карточкой и страницей редактора. Живёт
-// в body поверх модалки: фон страницы проявляется отдельно и не гасит её.
-function makeFlyTitle(rect, text, style) {
-  const element = document.createElement('div');
-  element.className = 'recordsEditorFlyTitle';
-  element.textContent = text;
-  element.style.left = `${rect.left}px`;
-  element.style.top = `${rect.top}px`;
-  element.style.width = `${rect.width}px`;
-  element.style.fontSize = `${style.fontSize}px`;
-  element.style.fontWeight = style.fontWeight;
-  element.style.lineHeight = style.lineHeight || '';
-  // Масштаб считаем от левого верхнего угла: тогда left/top цели задают место,
-  // куда приезжает угол копии, и совпадение с заголовком остаётся точным.
-  element.style.transformOrigin = '0 0';
-  document.body.appendChild(element);
-  return element;
 }
 
 function createRemoveButton(className, label) {
@@ -833,18 +774,8 @@ export default function RecordEditor({
     // Цель меряем до анимации заголовка: у него ещё нет transform, и top — это
     // его финальное место на странице.
     const titleTarget = elementRect(titleElement);
-
-    const animations = [];
-    const clones = [];
-    const animate = (element, keyframes, options) => {
-      if (!element) return null;
-      const animation = element.animate(keyframes, {
-        fill: 'both',
-        ...slowTiming(options),
-      });
-      animations.push(animation);
-      return animation;
-    };
+    const transition = createTransition();
+    const { animate } = transition;
 
     // Фаза 1: подмена заголовка без движения. Настоящий заголовок и копия
     // синхронно меняют прозрачность за короткий шаг — в кадре всегда ровно один
@@ -859,75 +790,42 @@ export default function RecordEditor({
     // страницы редактора. Подложка остаётся непрозрачной — иначе в середине
     // перехода сквозь два полупрозрачных слоя проступало бы расписание под
     // экраном дисциплины. Фаза стартует после подмены заголовков.
-    const listPaper = document.querySelector(
-      '.recordsScreenContent:not(.recordsEditorScreenContent)',
-    );
+    const listPaper = findListPaper();
     const surfaceBg = getComputedStyle(content).backgroundColor;
     const listBg = listPaper ? getComputedStyle(listPaper).backgroundColor : surfaceBg;
     if (listPaper) {
       animate(listPaper, [{ backgroundColor: listBg }, { backgroundColor: surfaceBg }], {
         duration: LIST_FADE_MS,
         delay: SWAP_MS,
-        easing: 'ease-out',
+        easing: FADE_EASING,
       });
       animate(listPaper.querySelector('.recordsScreenHeader'), [{ opacity: 1 }, { opacity: 0 }], {
         duration: LIST_FADE_MS,
         delay: SWAP_MS,
-        easing: 'ease-out',
+        easing: FADE_EASING,
       });
       animate(listPaper.querySelector('.recordsScreenBody'), [{ opacity: 1 }, { opacity: 0 }], {
         duration: LIST_FADE_MS,
         delay: SWAP_MS,
-        easing: 'ease-out',
+        easing: FADE_EASING,
       });
     }
     animate(content, [{ opacity: 0 }, { opacity: 1 }], {
       duration: LIST_FADE_MS,
       delay: SWAP_MS,
-      easing: 'ease-out',
+      easing: FADE_EASING,
     });
 
-    // Фаза 3: копия летит и растёт к заголовку редактора. Контент появляется
-    // параллельно, но с небольшой задержкой — взгляд успевает поймать копию
-    // раньше, чем раскроется остальное.
+    // Фаза 3: копия летит и растёт к заголовку редактора, контент появляется с
+    // небольшой задержкой — взгляд успевает поймать копию раньше остального.
     const flyStart = SWAP_MS + LIST_FADE_MS;
     const flyEnd = flyStart + MOVE_MS;
     if (origin && titleTarget) {
-      const clone = makeFlyTitle(origin, origin.text || item?.title || '', origin);
-      clones.push(clone);
+      const clone = transition.flyTitle(origin, origin.text || item?.title || '', origin);
       const titleFontSize = parseFloat(getComputedStyle(titleElement).fontSize);
       const scale = titleFontSize && origin.fontSize ? titleFontSize / origin.fontSize : 1;
-      animate(
-        clone,
-        [
-          { transform: 'translate(0, 0) scale(1)' },
-          {
-            transform: `translate(${titleTarget.left - origin.left}px, ${
-              titleTarget.top - origin.top
-            }px) scale(${scale})`,
-          },
-        ],
-        {
-          duration: MOVE_MS,
-          delay: flyStart,
-          easing: 'cubic-bezier(0.2, 1, 0.3, 1)',
-        },
-      );
-      // Прозрачность копии — одна анимация на весь переход: подмена на старте,
-      // ровное свечение в полёте и подмена в конце. Две отдельные анимации
-      // конфликтовали бы при наложении — fill:both у поздней перебивал старт.
-      const total = flyEnd + SWAP_MS;
-      const fade = animate(
-        clone,
-        [
-          { opacity: 0, offset: 0 },
-          { opacity: 1, offset: SWAP_MS / total },
-          { opacity: 1, offset: flyEnd / total },
-          { opacity: 0, offset: 1 },
-        ],
-        { duration: total, easing: 'linear' },
-      );
-      fade?.finished.then(() => clone.remove()).catch(() => {});
+      transition.flyTo(clone, origin, titleTarget, scale, flyStart);
+      transition.flyOpacity(clone, flyEnd);
     }
     const titleReveal = animate(titleElement, [{ opacity: 0 }, { opacity: 1 }], {
       duration: SWAP_MS,
@@ -938,39 +836,23 @@ export default function RecordEditor({
     // список — можно вернуть заголовку карточки его прозрачность.
     titleReveal?.finished.then(() => cardTitleFade?.cancel()).catch(() => {});
 
-    const contentDelay = flyStart + CONTENT_LAG_MS;
-    animate(content.querySelector('.recordsScreenHeader'), [{ opacity: 0 }, { opacity: 1 }], {
-      duration: 160,
-      delay: contentDelay,
-      easing: 'ease-out',
-    });
-    animate(content.querySelector('.recordsEditorKind'), [{ opacity: 0 }, { opacity: 1 }], {
-      duration: 160,
-      delay: contentDelay,
-      easing: 'ease-out',
-    });
     // Контент только проявляется, без сдвигов: страница под заголовком пустая,
     // и любое движение отвлекало бы от летящей копии.
-    animate(
-      content.querySelector('.recordsEditorDeadlineWrap'),
-      [{ opacity: 0 }, { opacity: 1 }],
-      { duration: 200, delay: contentDelay + 20, easing: 'ease-out' },
-    );
-    animate(bodyRef.current, [{ opacity: 0 }, { opacity: 1 }], {
-      duration: 180,
-      delay: contentDelay + 40,
-      easing: 'ease-out',
-    });
-    animate(
-      content.querySelector('.recordsEditorToolbar'),
-      [{ opacity: 0 }, { opacity: 1 }],
-      { duration: 200, delay: contentDelay + 20, easing: 'ease-out' },
-    );
+    const contentDelay = flyStart + CONTENT_LAG_MS;
+    const parts = editorParts(content, bodyRef.current);
+    const fadeIn = (element, duration, extraDelay = 0) =>
+      animate(element, [{ opacity: 0 }, { opacity: 1 }], {
+        duration,
+        delay: contentDelay + extraDelay,
+        easing: FADE_EASING,
+      });
+    fadeIn(parts.header, 160);
+    fadeIn(parts.kind, 160);
+    fadeIn(parts.deadline, 200, 20);
+    fadeIn(parts.body, 180, 40);
+    fadeIn(parts.toolbar, 200, 20);
 
-    return () => {
-      clones.forEach((clone) => clone.remove());
-      animations.forEach((animation) => animation.cancel());
-    };
+    return transition.finish;
   }, [opened, item, origin]);
 
   // Отдельной кнопки сохранения нет: запись уходит при любом выходе из
@@ -1011,23 +893,13 @@ export default function RecordEditor({
     const titleElement = titleInputRef.current;
     if (!content) return undefined;
 
-    const animations = [];
-    const clones = [];
-    const animate = (element, keyframes, options) => {
-      if (!element) return null;
-      const animation = element.animate(keyframes, {
-        fill: 'both',
-        ...slowTiming(options),
-      });
-      animations.push(animation);
-      return animation;
-    };
-
     const titleRect = titleElement?.getBoundingClientRect();
     const text = titleElement?.value.trim() || origin?.text || '';
     const titleStyle = titleElement ? getComputedStyle(titleElement) : null;
     const cardTitle = cardTitleElement(item?.id, text);
     const target = elementRect(cardTitle) || origin;
+    const transition = createTransition();
+    const { animate } = transition;
 
     // Фаза 1: заголовок редактора меняется местами с копией без движения —
     // обе прозрачности идут навстречу коротким шагом. Затем контент страницы
@@ -1035,12 +907,15 @@ export default function RecordEditor({
     // копия начинает путь к карточке.
     let clone = null;
     if (titleRect && titleStyle && text) {
-      clone = makeFlyTitle(titleRect, text, {
-        fontSize: parseFloat(titleStyle.fontSize) || 24,
-        fontWeight: titleStyle.fontWeight || '700',
-        lineHeight: titleStyle.lineHeight,
-      });
-      clones.push(clone);
+      clone = transition.flyTitle(
+        titleRect,
+        text,
+        {
+          fontSize: parseFloat(titleStyle.fontSize) || 24,
+          fontWeight: titleStyle.fontWeight || '700',
+          lineHeight: titleStyle.lineHeight,
+        },
+      );
       animate(titleElement, [{ opacity: 1 }, { opacity: 0 }], {
         duration: SWAP_MS,
         easing: 'linear',
@@ -1049,103 +924,39 @@ export default function RecordEditor({
       titleElement.style.visibility = 'hidden';
     }
 
-    const fadeContent = (element) =>
+    const parts = editorParts(content, bodyRef.current);
+    for (const element of Object.values(parts)) {
       animate(element, [{ opacity: 1 }, { opacity: 0 }], {
         duration: CONTENT_FADE_MS,
         delay: SWAP_MS,
-        easing: 'ease-out',
+        easing: FADE_EASING,
       });
-    fadeContent(content.querySelector('.recordsScreenHeader'));
-    fadeContent(content.querySelector('.recordsEditorKind'));
-    fadeContent(content.querySelector('.recordsEditorDeadlineWrap'));
-    fadeContent(bodyRef.current);
-    fadeContent(content.querySelector('.recordsEditorToolbar'));
+    }
 
     // Копия трогается с места только после того, как контент погас: сначала
     // страница пустеет, и лишь затем заголовок отправляется в карточку.
     const flyStart = SWAP_MS + CONTENT_FADE_MS;
     const flyEnd = flyStart + MOVE_MS;
     if (clone && titleRect && titleStyle) {
-      const dx = target ? target.left - titleRect.left : 0;
-      const dy = target ? target.top - titleRect.top : 60;
+      // Без цели (карточки нет в списке) копия уходит чуть вниз, как бы в список.
+      const to = target || { left: titleRect.left, top: titleRect.top + 60 };
       const cardFontSize = cardTitle ? parseFloat(getComputedStyle(cardTitle).fontSize) : 0;
       const titleFontSize = parseFloat(titleStyle.fontSize) || 24;
-      animate(
-        clone,
-        [
-          { transform: 'translate(0, 0) scale(1)' },
-          {
-            transform: `translate(${dx}px, ${dy}px) scale(${
-              cardFontSize ? cardFontSize / titleFontSize : 1
-            })`,
-          },
-        ],
-        {
-          duration: MOVE_MS,
-          delay: flyStart,
-          easing: 'cubic-bezier(0.2, 1, 0.3, 1)',
-        },
-      );
+      transition.flyTo(clone, titleRect, to, cardFontSize ? cardFontSize / titleFontSize : 1, flyStart);
     }
 
     // Фаза 2: список появляется уже после того, как копия встала на своё место.
-    // Редактор — модалка выше списка, поэтому на время фазы поднимаем список
-    // над ней, иначе его прозрачность осталась бы невидимой. Эффекты открытия
-    // снимаем: список должен проявиться в своём цвете и с полным контентом.
-    const listPaper = document.querySelector(
-      '.recordsScreenContent:not(.recordsEditorScreenContent)',
-    );
-    const listHeader = listPaper?.querySelector('.recordsScreenHeader');
-    const listBody = listPaper?.querySelector('.recordsScreenBody');
-    for (const element of [listPaper, listHeader, listBody]) {
-      element?.getAnimations().forEach((animation) => animation.cancel());
-    }
-    // z-index модалки держит не root (он static), а внутренний слой — поднимаем
-    // именно его, иначе список останется под страницей редактора.
-    const listInner = listPaper?.closest('.mantine-Modal-inner');
-    const editorInner = content.closest('.mantine-Modal-inner');
-    const overlay = listPaper?.closest('.mantine-Modal-root')?.querySelector('.mantine-Modal-overlay');
-    const listInnerZ = listInner?.style.zIndex ?? '';
-    const listInnerPointer = listInner?.style.pointerEvents ?? '';
-    const overlayVisibility = overlay?.style.visibility ?? '';
-    const restoreList = () => {
-      if (listInner) {
-        listInner.style.zIndex = listInnerZ;
-        listInner.style.pointerEvents = listInnerPointer;
-      }
-      if (overlay) overlay.style.visibility = overlayVisibility;
-    };
-    if (listPaper) listPaper.style.opacity = '0';
-    if (listInner && editorInner) {
-      const editorZ = parseInt(getComputedStyle(editorInner).zIndex, 10);
-      listInner.style.zIndex = String((Number.isFinite(editorZ) ? editorZ : 200) + 1);
-      listInner.style.pointerEvents = 'none';
-    }
-    if (overlay) overlay.style.visibility = 'hidden';
+    const { listPaper, listHeader, listBody, restore } = stackListAboveEditor(content);
     animate(listPaper, [{ opacity: 0 }, { opacity: 1 }], {
       duration: LIST_FADE_MS,
       delay: flyEnd,
-      easing: 'ease-out',
+      easing: FADE_EASING,
     });
 
     // Фаза 3: список на месте, и заголовки снова меняются местами — копия тает,
     // настоящий заголовок карточки проявляется.
     const swapAt = flyEnd + LIST_FADE_MS;
-    if (clone && titleRect && titleStyle) {
-      // Прозрачность копии — одна анимация на весь переход: подмена на старте,
-      // ровное свечение до посадки и подмена в конце.
-      const total = swapAt + SWAP_MS;
-      animate(
-        clone,
-        [
-          { opacity: 0, offset: 0 },
-          { opacity: 1, offset: SWAP_MS / total },
-          { opacity: 1, offset: swapAt / total },
-          { opacity: 0, offset: 1 },
-        ],
-        { duration: total, easing: 'linear' },
-      );
-    }
+    if (clone) transition.flyOpacity(clone, swapAt);
     if (cardTitle) {
       // Заголовок карточки спрятан с первого кадра и проявляется только после
       // того, как список появился: в кадре всегда один текст.
@@ -1161,9 +972,7 @@ export default function RecordEditor({
       );
     }
 
-    return Promise.all(
-      animations.map((animation) => animation.finished.catch(() => {})),
-    ).then(() => {
+    return transition.settled().then(() => {
       if (titleElement) titleElement.style.visibility = '';
       // Отмена анимаций возвращает контенту полную непрозрачность, а модалка
       // редактора снимается следующим кадром — без этой маски успевал мелькнуть
@@ -1175,10 +984,9 @@ export default function RecordEditor({
       for (const element of [cardTitle, listPaper, listHeader, listBody]) {
         element?.getAnimations().forEach((animation) => animation.cancel());
       }
-      clones.forEach((clone) => clone.remove());
-      animations.forEach((animation) => animation.cancel());
+      transition.finish();
       // Слой списка опускаем только после того, как редактор точно снят.
-      requestAnimationFrame(() => requestAnimationFrame(restoreList));
+      requestAnimationFrame(() => requestAnimationFrame(restore));
     });
   }, [item, origin, saveNote]);
 
