@@ -370,34 +370,44 @@ export default function RecordsScreen({
           <>
             <div className="recordsPinnedLayout">
               <div className="recordsPinnedScroll">
-                {archivedItems.length > 0 && (
-                  <Button
-                    variant="subtle"
-                    color="gray"
-                    size="compact-sm"
-                    leftSection={<IconArchive size={16} />}
-                    onClick={() => {
-                      exitSelection();
-                      openArchive(true);
-                    }}
-                    mb="sm"
-                  >
-                    Архив · {archivedItems.length}
-                  </Button>
-                )}
-                {showFilter && (
-                  <SegmentedControl
-                    className="recordsFilter"
-                    fullWidth
-                    withItemsBorders={false}
-                    size="xs"
-                    radius="xl"
-                    value={filterValue}
-                    onChange={setFilter}
-                    data={filterData}
-                    aria-label="Показать записи"
-                  />
-                )}
+                <div className="recordsFilterRow">
+                  {showFilter && (
+                    <SegmentedControl
+                      className="recordsFilter"
+                      fullWidth
+                      withItemsBorders={false}
+                      size="xs"
+                      radius="xl"
+                      value={filterValue}
+                      onChange={setFilter}
+                      data={filterData}
+                      aria-label="Показать записи"
+                    />
+                  )}
+                  {/* Архив — отдельный экран, а не фильтр, поэтому рядом с табами
+                      он отдельная кнопка, а не ещё один сегмент переключателя. */}
+                  <span className="recordsArchiveBtn">
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      size={36}
+                      onClick={() => {
+                        exitSelection();
+                        openArchive(true);
+                      }}
+                      aria-label={
+                        archivedItems.length ? `Архив: ${archivedItems.length}` : 'Архив'
+                      }
+                    >
+                      <IconArchive size={22} />
+                    </ActionIcon>
+                    {archivedItems.length > 0 && (
+                      <span className="recordsBadge" aria-hidden="true">
+                        {archivedItems.length > 9 ? '9+' : archivedItems.length}
+                      </span>
+                    )}
+                  </span>
+                </div>
                 {/* Список без внешнего контейнера: каждая запись — своя карточка */}
                 {visible.length ? (
                   <div

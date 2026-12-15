@@ -1,0 +1,225 @@
+/* Служебная полоса отделена пунктиром: это часть просмотрщика прототипа,
+   а не самого экрана дисциплины. */
+.recordProtoDevBar {
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+  padding: 0 var(--mantine-spacing-sm);
+  background-color: var(--mantine-color-body);
+  border-bottom: 1px dashed var(--mantine-color-default-border);
+}
+
+.recordProtoDevLabel {
+  white-space: nowrap;
+}
+
+.recordProtoContent.recordProtoContent {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.recordProtoModalBody.recordProtoModalBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.recordProtoStage {
+  flex: 1;
+  min-height: 0;
+}
+
+.recordProtoScreen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--mantine-color-gray-2);
+}
+
+[data-mantine-color-scheme='dark'] .recordProtoScreen {
+  background-color: var(--mantine-color-dark-7);
+}
+
+.recordProtoHeader {
+  flex: 0 0 48px;
+  height: 48px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--mantine-spacing-md);
+}
+
+/* Двойной класс перебивает text-wrap, который Mantine Title задаёт через
+   переменную: без этого заголовок переносится и вылезает за шапку. */
+.recordProtoHeader .recordProtoTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-wrap: nowrap;
+  text-overflow: ellipsis;
+}
+
+.recordProtoScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--mantine-spacing-sm);
+}
+
+/* Заглушка будущего блока с информацией о дисциплине: треть экрана, чтобы
+   сразу было видно, сколько места остаётся списку. */
+.recordProtoInfo {
+  min-height: 33vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  background-color: var(--mantine-color-default);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-xl);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.recordProtoInfoList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.recordProtoInfoRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.recordProtoInfoRow dt {
+  color: var(--mantine-color-dimmed);
+  flex-shrink: 0;
+}
+
+.recordProtoInfoRow dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+}
+
+.recordProtoRating {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.recordProtoFilters {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  margin: var(--mantine-spacing-sm) 0;
+}
+
+.recordProtoFilter {
+  flex: 1;
+  min-width: 0;
+}
+
+.recordProtoList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+}
+
+.recordProtoItem {
+  display: flex;
+  flex-direction: column;
+  padding: var(--mantine-spacing-sm);
+  background-color: var(--mantine-color-default);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-xl);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.recordProtoItem .mantine-Checkbox-input {
+  border-radius: 50%;
+}
+
+.recordProtoItemBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.recordProtoItemTitle {
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.recordProtoItemText {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.recordProtoNoteIcon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--mantine-color-dimmed);
+}
+
+.recordProtoDeadline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin: 4px 0 0 28px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--mantine-color-dimmed);
+}
+
+.recordProtoFooter {
+  flex: 0 0 auto;
+  padding: 0 var(--mantine-spacing-sm) var(--mantine-spacing-sm);
+}
+
+.recordProtoArchiveBtn {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.recordProtoBadge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--mantine-color-blue-filled);
+  color: var(--mantine-color-white);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+
+@media (max-width: 480px) {
+  .recordProtoDevLabel {
+    display: none;
+  }
+}

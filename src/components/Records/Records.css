@@ -55,10 +55,33 @@
   gap: var(--mantine-spacing-sm);
 }
 
-/* Переключатель видов записи над списком; отступ отделяет его от карточек
-   так же, как сами карточки отстоят друг от друга. */
-.recordsFilter {
+/* Табы и архив стоят в одной строке над списком: архив — отдельная кнопка,
+   а не сегмент переключателя, поэтому табы занимают всё оставшееся место. */
+.recordsFilterRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mantine-spacing-xs);
   margin-bottom: var(--mantine-spacing-sm);
+}
+
+.recordsFilter {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Бейдж количества живёт рядом с кнопкой: внутри ActionIcon он обрезается
+   из-за overflow: hidden. Отступы сдвигают кнопку внутрь скролл-контейнера —
+   иначе бейдж, выходящий за её край, срезается по верхней и правой границе. */
+.recordsArchiveBtn {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin: 5px 5px 0 0;
+}
+
+.recordsArchiveBtn .recordsBadge {
+  pointer-events: none;
 }
 
 /* Каждая заметка — отдельная карточка на серой подложке экрана; у самого списка
