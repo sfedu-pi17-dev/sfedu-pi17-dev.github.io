@@ -23,7 +23,7 @@ import {
 import { attachmentsOf, isNote, noteSegments } from '@/pkg/records';
 import type { Attachment, Item, NoteSegment } from '@/pkg/types';
 
-import RecordsPhotoStrip from './RecordsPhotoStrip.jsx';
+import RecordsPhotoStrip from './RecordsPhotoStrip';
 import RecordsRichText from './RecordsRichText';
 
 // Выполнение переносим в архив не мгновенно: три секунды видна полоска, и решение

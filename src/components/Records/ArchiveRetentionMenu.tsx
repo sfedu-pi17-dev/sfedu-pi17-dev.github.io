@@ -2,10 +2,19 @@ import { ActionIcon, Menu } from '@mantine/core';
 import { IconCheck, IconSettings } from '@tabler/icons-react';
 
 import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/records';
+import type { ArchiveRetention } from '@/pkg/types';
+
+type ArchiveRetentionMenuProps = {
+  retention: ArchiveRetention;
+  onChangeRetention: (value: ArchiveRetention) => void;
+};
 
 // Настройки на экране архива: здесь нужен только срок автоочистки, остальные
 // пункты общего меню приложения к архиву не относятся.
-export default function ArchiveRetentionMenu({ retention, onChangeRetention }) {
+export default function ArchiveRetentionMenu({
+  retention,
+  onChangeRetention,
+}: ArchiveRetentionMenuProps) {
   return (
     <Menu shadow="md" width={230} position="bottom-end">
       <Menu.Target>

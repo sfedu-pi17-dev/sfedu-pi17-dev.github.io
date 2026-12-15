@@ -90,7 +90,9 @@ export function itemsOf(map: RecordsMap | null | undefined, discipline: unknown)
   return Array.isArray(items) && items.length ? items : EMPTY_ITEMS;
 }
 
-export function attachmentsOf(item: Item | null | undefined): Attachment[] {
+export function attachmentsOf(
+  item: Item | { attachments?: Attachment[] } | null | undefined,
+): Attachment[] {
   return Array.isArray(item?.attachments) && item.attachments.length
     ? item.attachments
     : EMPTY_ATTACHMENTS;
@@ -262,7 +264,9 @@ function sameAttachments(prev: Attachment[], next: Attachment[]): boolean {
 // пользователь их вставил. Позиция вложения — offset в символах текста; у старых
 // записей его нет, такие вложения считаются дописанными в конец. Функция общая
 // для карточки и редактора, поэтому порядок в них всегда совпадает.
-export function noteSegments(item: Item | null | undefined): NoteSegment[] {
+export function noteSegments(
+  item: { text?: string; attachments?: Attachment[] } | null | undefined,
+): NoteSegment[] {
   const text = typeof item?.text === 'string' ? item.text : '';
   const attachments = attachmentsOf(item);
   if (!attachments.length) {

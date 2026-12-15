@@ -85,7 +85,7 @@ function formatSpan(start: number, end: number): string {
 // после — из конца предыдущей + 10 минут перерыва (пара = 95 мин), пока следующая пара
 // снова не задаст своё время. dayMap — «номер пары -> record».
 export function buildDayTimes(
-  dayMap: Partial<Record<number, ScheduleRecord | undefined>>,
+  dayMap: Partial<Record<number, Pick<ScheduleRecord, 'overrideTime'> | undefined>>,
 ): LectureTimes {
   const times: LectureTimes = {};
   let prevEnd: number | null = null;
@@ -209,7 +209,7 @@ export function getDayDates(offset: number, date: Date = new Date()): Record<Day
 
 // Ключ календарной даты «yyyy-mm-dd» по локальному времени: с ним сравниваются
 // дедлайны заданий, чтобы не зависеть от часового пояса и времени суток.
-export function dateKey(date: Date): string {
+export function dateKey(date: Date | null): string {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');

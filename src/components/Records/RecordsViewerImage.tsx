@@ -1,3 +1,4 @@
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useRef, useState } from 'react';
 
 const MAX_SCALE = 4;
@@ -6,13 +7,33 @@ const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_DISTANCE = 30;
 const MOVE_THRESHOLD = 4;
 
-const INITIAL_VIEW = { scale: 1, x: 0, y: 0 };
+type View = { scale: number; x: number; y: number };
+type Point = { x: number; y: number };
 
-const clampScale = (scale) => Math.min(MAX_SCALE, Math.max(1, scale));
+type PanGesture = {
+  mode: 'tap' | 'pan';
+  base: View;
+  startX: number;
+  startY: number;
+  moved: boolean;
+};
+
+type PinchGesture = {
+  mode: 'pinch';
+  base: View;
+  distance: number;
+  midpoint: Point;
+};
+
+type Gesture = PanGesture | PinchGesture;
+
+const INITIAL_VIEW: View = { scale: 1, x: 0, y: 0 };
+
+const clampScale = (scale: number) => Math.min(MAX_SCALE, Math.max(1, scale));
 
 // Кадр не должен уезжать за свой край: при увеличении разрешаем сдвиг ровно
 // на столько, на сколько картинка стала больше экрана, иначе она «теряется».
-function clampView({ scale, x, y }, width, height) {
+function clampView({ scale, x, y }: View, width: number, height: number): View {
   const minX = width * (1 - scale);
   const minY = height * (1 - scale);
   return {
@@ -22,7 +43,7 @@ function clampView({ scale, x, y }, width, height) {
   };
 }
 
-function startPinch(base, a, b, rect) {
+function startPinch(base: View, a: Point, b: Point, rect: DOMRect): PinchGesture {
   return {
     mode: 'pinch',
     base,
@@ -34,27 +55,32 @@ function startPinch(base, a, b, rect) {
   };
 }
 
+type RecordsViewerImageProps = {
+  url?: string | null;
+  alt?: string;
+};
+
 // Фото с жестами: щипок двумя пальцами (pinch), двойной тап/клик — приблизить
 // в точку нажатия или вернуть исходный масштаб, одним пальцем в увеличенном
 // виде фото можно двигать. transform-origin: 0 0 у картинки — тогда все
 // координаты жестов совпадают с координатами сцены без поправок на центр.
-export default function RecordsViewerImage({ url, alt }) {
-  const stageRef = useRef(null);
-  const viewRef = useRef(INITIAL_VIEW);
-  const pointersRef = useRef(new Map());
-  const gestureRef = useRef(null);
+export default function RecordsViewerImage({ url, alt }: RecordsViewerImageProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<View>(INITIAL_VIEW);
+  const pointersRef = useRef(new Map<number, Point>());
+  const gestureRef = useRef<Gesture | null>(null);
   const lastTapRef = useRef({ time: 0, x: 0, y: 0 });
-  const [view, setView] = useState(INITIAL_VIEW);
+  const [view, setView] = useState<View>(INITIAL_VIEW);
   const [gesturing, setGesturing] = useState(false);
 
-  const applyView = (next) => {
+  const applyView = (next: View) => {
     viewRef.current = next;
     setView(next);
   };
 
-  const stageRect = () => stageRef.current.getBoundingClientRect();
+  const stageRect = () => stageRef.current?.getBoundingClientRect() ?? new DOMRect();
 
-  const zoomAt = (clientX, clientY, targetScale) => {
+  const zoomAt = (clientX: number, clientY: number, targetScale: number) => {
     const rect = stageRect();
     const current = viewRef.current;
     const scale = clampScale(targetScale);
@@ -74,7 +100,7 @@ export default function RecordsViewerImage({ url, alt }) {
     );
   };
 
-  const toggleZoom = (clientX, clientY) => {
+  const toggleZoom = (clientX: number, clientY: number) => {
     if (viewRef.current.scale > 1) {
       applyView(INITIAL_VIEW);
       return;
@@ -82,7 +108,7 @@ export default function RecordsViewerImage({ url, alt }) {
     zoomAt(clientX, clientY, DOUBLE_TAP_SCALE);
   };
 
-  const handleTap = (event) => {
+  const handleTap = (event: { clientX: number; clientY: number }) => {
     const now = Date.now();
     const last = lastTapRef.current;
     const isDouble =
@@ -96,7 +122,7 @@ export default function RecordsViewerImage({ url, alt }) {
     lastTapRef.current = { time: now, x: event.clientX, y: event.clientY };
   };
 
-  const handlePointerDown = (event) => {
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -126,7 +152,7 @@ export default function RecordsViewerImage({ url, alt }) {
     }
   };
 
-  const handlePointerMove = (event) => {
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const pointers = pointersRef.current;
     if (!pointers.has(event.pointerId)) return;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -175,14 +201,14 @@ export default function RecordsViewerImage({ url, alt }) {
     );
   };
 
-  const forgetPointer = (event) => {
+  const forgetPointer = (event: ReactPointerEvent<HTMLDivElement>): Gesture | null => {
     const pointers = pointersRef.current;
     if (!pointers.has(event.pointerId)) return null;
     pointers.delete(event.pointerId);
     return gestureRef.current;
   };
 
-  const handlePointerUp = (event) => {
+  const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const gesture = forgetPointer(event);
     if (!gesture) return;
     const pointers = pointersRef.current;
@@ -207,7 +233,7 @@ export default function RecordsViewerImage({ url, alt }) {
     }
   };
 
-  const handlePointerCancel = (event) => {
+  const handlePointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
     const gesture = forgetPointer(event);
     if (!gesture) return;
     if (pointersRef.current.size === 0) {
@@ -232,7 +258,7 @@ export default function RecordsViewerImage({ url, alt }) {
       onPointerCancel={handlePointerCancel}
     >
       <img
-        src={url}
+        src={url ?? undefined}
         alt={alt}
         className={imageClass}
         draggable={false}

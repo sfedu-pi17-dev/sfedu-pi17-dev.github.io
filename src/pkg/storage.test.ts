@@ -5,6 +5,8 @@ import 'fake-indexeddb/auto';
 
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
+import type { RecordsMap, ScheduleRecord } from '@/pkg/types';
+
 import { ITEM_KIND_NOTE } from './records';
 import {
   loadArchiveRetention,
@@ -27,20 +29,20 @@ import {
 // Мок localStorage поднимаем на уровень модуля, чтобы оба describe (кэш и выбор
 // иностранной пары) делили один и тот же изолированный стор.
 function createStorageMock() {
-  const store = {};
+  const store: Record<string, string> = {};
   return {
-    getItem: (k) => (k in store ? store[k] : null),
-    setItem: (k, v) => {
+    getItem: (k: string) => (k in store ? store[k] : null),
+    setItem: (k: string, v: string) => {
       store[k] = String(v);
     },
-    removeItem: (k) => {
+    removeItem: (k: string) => {
       delete store[k];
     },
   };
 }
 
 function deleteRecordsDb() {
-  return new Promise((resolve, reject) => {
+  return new Promise<void>((resolve, reject) => {
     const request = indexedDB.deleteDatabase('sfedu.homework');
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
@@ -49,17 +51,18 @@ function deleteRecordsDb() {
 }
 
 beforeEach(async () => {
-  globalThis.localStorage = createStorageMock();
+  globalThis.localStorage = createStorageMock() as unknown as Storage;
   await deleteRecordsDb();
 });
 
 afterAll(() => {
-  delete globalThis.localStorage;
+  Reflect.deleteProperty(globalThis, 'localStorage');
 });
 
 describe('кэш в localStorage', () => {
   it('сохраняет и загружает расписание', () => {
-    const data = [{ week: 'upper', day: 'пн', lectureNumber: 1 }];
+    // storage не валидирует форму: кэш должен пережить и частичные записи.
+    const data = [{ week: 'upper', day: 'пн', lectureNumber: 1 }] as unknown as ScheduleRecord[];
     saveScheduleCache(data);
     expect(loadScheduleCache()).toEqual(data);
   });
@@ -205,7 +208,9 @@ describe('записи в IndexedDB', () => {
   });
 
   it('сохраняет вид «заметка» при загрузке', async () => {
-    const map = { Физика: [{ id: 'n1', text: 'Конспект', kind: ITEM_KIND_NOTE }] };
+    const map = {
+      Физика: [{ id: 'n1', text: 'Конспект', kind: ITEM_KIND_NOTE }],
+    } as unknown as RecordsMap;
     await persistRecords(map);
     expect(await loadRecords()).toEqual(map);
   });
@@ -246,7 +251,7 @@ describe('записи в IndexedDB', () => {
       Химия: 'not an array',
       '   ': [{ id: '3', text: 'пустой ключ' }],
       Биология: [],
-    });
+    } as unknown as RecordsMap);
     expect(await loadRecords()).toEqual({
       Физика: [
         {
@@ -296,8 +301,8 @@ describe('записи в IndexedDB', () => {
       [{ id: 'f1', name: 'note.txt', type: 'text/plain', size: 5, blob }],
     );
     const record = await loadRecordFile('f1');
-    expect(record.name).toBe('note.txt');
-    expect(await record.blob.text()).toBe('hello');
+    expect(record?.name).toBe('note.txt');
+    expect(await record?.blob.text()).toBe('hello');
   });
 
   it('удаляет файл по id', async () => {

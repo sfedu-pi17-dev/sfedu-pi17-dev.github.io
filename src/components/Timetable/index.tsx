@@ -4,7 +4,7 @@ import { Card, Container, Group, Text } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import PullToRefreshSpinner from '@/components/PullToRefresh/index.jsx';
+import PullToRefreshSpinner from '@/components/PullToRefresh';
 import RecordsScreen from '@/components/Records/RecordsScreen';
 import { useBackScreen } from '@/hooks/useBackScreen';
 import { useExtraPairs } from '@/hooks/useExtraPairs';

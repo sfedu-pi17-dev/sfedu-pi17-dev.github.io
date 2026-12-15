@@ -4,7 +4,7 @@ import { Fragment, type ReactNode, useMemo } from 'react';
 import type { Attachment } from '@/pkg/types';
 
 import { normalizeStoredHtml } from './legacyMarkup';
-import RecordsPhotoStrip from './RecordsPhotoStrip.jsx';
+import RecordsPhotoStrip from './RecordsPhotoStrip';
 
 const BOLD_TAGS = new Set(['B', 'STRONG']);
 const ITALIC_TAGS = new Set(['I', 'EM']);

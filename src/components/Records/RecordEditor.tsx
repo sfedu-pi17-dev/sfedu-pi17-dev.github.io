@@ -11,6 +11,14 @@ import {
   IconPaperclip,
   IconPhoto,
 } from '@tabler/icons-react';
+import type {
+  ChangeEvent,
+  ClipboardEvent,
+  KeyboardEvent,
+  MouseEvent,
+  PointerEvent,
+  RefObject,
+} from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
@@ -21,6 +29,7 @@ import {
   noteSegments,
 } from '@/pkg/records';
 import { loadRecordFile } from '@/pkg/storage';
+import type { Attachment, Item, ItemKind, ItemNote, RecordFile } from '@/pkg/types';
 
 import {
   cardTitleElement,
@@ -36,8 +45,10 @@ import {
   MOVE_MS,
   nextFrame,
   prefersReducedMotion,
+  type Rect,
   stackListAboveEditor,
   SWAP_MS,
+  type TitleStyle,
 } from './editorTransition';
 import { normalizeStoredHtml } from './legacyMarkup';
 
@@ -64,28 +75,75 @@ const ICON_ATTRS =
 const PAPERCLIP_ICON = `<svg ${ICON_ATTRS}><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 6 6l6.5 -6.5" /></svg>`;
 const CROSS_ICON = `<svg ${ICON_ATTRS}><path d="M18 6l-12 12" /><path d="M6 6l12 12" /></svg>`;
 
+type Direction = 'backward' | 'forward';
+type ActionKind = 'body' | 'title' | 'deadline' | 'format' | 'attachment' | 'kind';
+
+// Запись вложения, которой оперирует редактор: метаданные плюс либо blob в
+// IndexedDB, либо уже созданный object URL у только что добавленного файла.
+type AttachmentRecord = {
+  metadata: Attachment;
+  url: string | null;
+  blob: Blob | null;
+  isNew: boolean;
+};
+
+type AttachmentStore = Map<string, AttachmentRecord>;
+
+type Formats = { bold: boolean; italic: boolean; heading: boolean; check: boolean };
+
+type Snapshot = {
+  kind: ItemKind;
+  title: string;
+  deadline: string;
+  text: string;
+  attachments: Attachment[];
+  html: string;
+};
+
+type DragState = {
+  chip: HTMLElement;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  lastX: number;
+  lastY: number;
+  started: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
+  clone: HTMLElement | null;
+  line: HTMLElement | null;
+  range: Range | null;
+  offsetX: number;
+  offsetY: number;
+};
+
+type LineNode = { first: ChildNode; last: ChildNode };
+type LineRect = { top: number; bottom: number; height: number };
+type EditorPointerEvent = PointerEvent<HTMLDivElement>;
+
+export type EditorOrigin = Rect & TitleStyle & { text: string };
+
 function makeId() {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function isImageAttachment(attachment) {
+function isImageAttachment(attachment: { type?: string } | null | undefined) {
   return typeof attachment?.type === 'string' && attachment.type.startsWith('image/');
 }
 
 // «дд.мм.гг» — как в плейсхолдере; год из yyyy-mm-dd просто укорачиваем.
-function formatDeadlineShort(value) {
+function formatDeadlineShort(value: string) {
   const [year, month, day] = value.split('-');
   if (!year || !month || !day) return '';
   return `${day}.${month}.${year.slice(-2)}`;
 }
 
-function revokeUrls(urls) {
+function revokeUrls(urls: Set<string>) {
   for (const url of urls) URL.revokeObjectURL(url);
   urls.clear();
 }
 
-function createRemoveButton(className, label) {
+function createRemoveButton(className: string, label: string) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = className;
@@ -97,7 +155,7 @@ function createRemoveButton(className, label) {
 
 // Чип вложения — неделимая (contenteditable=false) часть текста: его можно
 // поставить в любое место потока, но нельзя случайно отредактировать по буквам.
-function createAttachmentElement(record) {
+function createAttachmentElement(record: AttachmentRecord) {
   const { metadata, url } = record;
   const image = isImageAttachment(metadata);
   const element = document.createElement('span');
@@ -131,9 +189,9 @@ function createAttachmentElement(record) {
   return element;
 }
 
-function syncBodyState(body) {
+function syncBodyState(body: HTMLElement | null): boolean {
   if (!body) return false;
-  const hasText = Boolean(body.textContent.replaceAll(CARET_PAD, '').trim());
+  const hasText = Boolean((body.textContent ?? '').replaceAll(CARET_PAD, '').trim());
   const hasAttachments = Boolean(body.querySelector('[data-attachment-id]'));
   const hasChecks = Boolean(body.querySelector(`.${CHECK_CLASS}`));
   body.classList.toggle('recordsEditorBodyEmpty', !hasText && !hasAttachments && !hasChecks);
@@ -146,10 +204,10 @@ function syncBodyState(body) {
 // собираются при открытии — blob-URL в хранилище всё равно не переживут.
 const ALLOWED_BODY_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'BR', 'SPAN']);
 
-function serializeBody(body) {
+function serializeBody(body: HTMLElement | null): string {
   if (!body) return '';
-  const clone = body.cloneNode(true);
-  for (const chip of clone.querySelectorAll('[data-attachment-id]')) {
+  const clone = body.cloneNode(true) as HTMLElement;
+  for (const chip of clone.querySelectorAll<HTMLElement>('[data-attachment-id]')) {
     const placeholder = document.createElement('span');
     placeholder.dataset.attachmentId = chip.dataset.attachmentId;
     chip.replaceWith(placeholder);
@@ -159,8 +217,8 @@ function serializeBody(body) {
 
 // Хранится только наша разметка, но лишнее (например, случайно попавший при
 // вставке элемент) вырезаем: неизвестные теги разворачиваем, атрибуты чистим.
-function sanitizeStoredBody(body) {
-  for (const element of [...body.querySelectorAll('*')]) {
+function sanitizeStoredBody(body: HTMLElement) {
+  for (const element of [...body.querySelectorAll<Element>('*')]) {
     if (!element.isConnected) continue;
     if (!ALLOWED_BODY_TAGS.has(element.tagName)) {
       element.replaceWith(...element.childNodes);
@@ -183,14 +241,15 @@ function sanitizeStoredBody(body) {
 // Переносы строк в плоском тексте — символы '\n', а строка-заголовок и чеклист
 // определяются границами строк. Разбиваем текстовые узлы на <br>, чтобы каждая
 // строка стала цепочкой соседних узлов между переносами.
-function normalizeLineBreaks(body) {
+function normalizeLineBreaks(body: HTMLElement) {
   const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-  const texts = [];
-  while (walker.nextNode()) texts.push(walker.currentNode);
+  const texts: Text[] = [];
+  while (walker.nextNode()) texts.push(walker.currentNode as Text);
   for (const node of texts) {
-    if (!node.nodeValue.includes('\n')) continue;
+    const value = node.nodeValue;
+    if (!value?.includes('\n')) continue;
     const fragment = document.createDocumentFragment();
-    node.nodeValue.split('\n').forEach((line, index) => {
+    value.split('\n').forEach((line, index) => {
       if (index > 0) fragment.appendChild(document.createElement('br'));
       if (line) fragment.appendChild(document.createTextNode(line));
     });
@@ -198,7 +257,7 @@ function normalizeLineBreaks(body) {
   }
 }
 
-function checkElement(checked) {
+function checkElement(checked: boolean) {
   const element = document.createElement('span');
   element.className = CHECK_CLASS;
   element.contentEditable = 'false';
@@ -208,18 +267,23 @@ function checkElement(checked) {
   return element;
 }
 
-function applyStoredBody(body, html, attachments, store) {
+function applyStoredBody(
+  body: HTMLElement,
+  html: string,
+  attachments: Attachment[],
+  store: AttachmentStore,
+) {
   body.innerHTML = normalizeStoredHtml(html);
   sanitizeStoredBody(body);
   const byId = new Map((attachments || []).map((attachment) => [attachment.id, attachment]));
-  for (const placeholder of [...body.querySelectorAll('[data-attachment-id]')]) {
+  for (const placeholder of [...body.querySelectorAll<HTMLElement>('[data-attachment-id]')]) {
     const id = placeholder.dataset.attachmentId;
-    const attachment = byId.get(id) || store.get(id)?.metadata;
-    if (!attachment) {
+    const attachment = id ? byId.get(id) || store.get(id)?.metadata : undefined;
+    if (!id || !attachment) {
       placeholder.remove();
       continue;
     }
-    const record = store.get(id) || {
+    const record: AttachmentRecord = store.get(id) || {
       metadata: attachment,
       url: null,
       blob: null,
@@ -229,7 +293,7 @@ function applyStoredBody(body, html, attachments, store) {
     store.set(id, record);
     placeholder.replaceWith(createAttachmentElement(record));
   }
-  for (const check of body.querySelectorAll(`.${CHECK_CLASS}`)) {
+  for (const check of body.querySelectorAll<HTMLElement>(`.${CHECK_CLASS}`)) {
     check.contentEditable = 'false';
     check.setAttribute('role', 'checkbox');
     check.setAttribute('aria-checked', check.dataset.checked === 'true' ? 'true' : 'false');
@@ -237,7 +301,7 @@ function applyStoredBody(body, html, attachments, store) {
   normalizeLineBreaks(body);
 }
 
-function fillBody(body, item, store) {
+function fillBody(body: HTMLElement, item: Item | null | undefined, store: AttachmentStore) {
   if (typeof item?.html === 'string' && item.html) {
     applyStoredBody(body, item.html, attachmentsOf(item), store);
     return;
@@ -260,7 +324,7 @@ function fillBody(body, item, store) {
 // Перерисовка тела из снимка истории. В отличие от fillBody не пересоздаёт
 // записи в store: у только что добавленного файла там лежит blob, и без него
 // отменённое добавление нельзя было бы ни показать, ни сохранить повторно.
-function renderBody(body, snapshot, store) {
+function renderBody(body: HTMLElement, snapshot: Snapshot, store: AttachmentStore) {
   if (typeof snapshot?.html === 'string' && snapshot.html) {
     applyStoredBody(body, snapshot.html, snapshot.attachments, store);
     return;
@@ -288,12 +352,12 @@ function renderBody(body, snapshot, store) {
 
 // Границы строки вокруг узла: соседние узлы между двумя <br>. Возвращает null,
 // если строка пустая (курсор стоит прямо между переносами).
-function lineNodes(body, node) {
-  let top = node;
+function lineNodes(body: HTMLElement, node: Node): LineNode | null {
+  let top: Node | null = node;
   while (top && top.parentNode && top.parentNode !== body) top = top.parentNode;
   if (!top || top.parentNode !== body) return null;
-  let first = top;
-  let last = top;
+  let first = top as ChildNode;
+  let last = top as ChildNode;
   while (first.previousSibling && first.previousSibling.nodeName !== 'BR') {
     first = first.previousSibling;
   }
@@ -303,16 +367,20 @@ function lineNodes(body, node) {
   return { first, last };
 }
 
-function closestInBody(node, selector, body) {
-  const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
-  const found = element?.closest(selector);
+function closestInBody(
+  node: Node | null | undefined,
+  selector: string,
+  body: HTMLElement,
+): HTMLElement | null {
+  const element = node?.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement;
+  const found = element?.closest<HTMLElement>(selector);
   return found && body.contains(found) ? found : null;
 }
 
 // Есть ли до курсора содержимое в текущей строке. Если есть, группе фото нужен
 // перенос: вложение начинается с новой строки, но следующие фото встают в ряд.
-function lineHasContentBefore(body, range) {
-  let start;
+function lineHasContentBefore(body: HTMLElement, range: Range) {
+  let start: Range;
   const line = lineNodes(body, range.startContainer);
   if (line) {
     start = document.createRange();
@@ -330,22 +398,26 @@ function lineHasContentBefore(body, range) {
   start.setEnd(range.startContainer, range.startOffset);
   if (start.collapsed) return false;
   const fragment = start.cloneContents();
-  if (fragment.querySelector?.('[data-attachment-id]')) return true;
-  return fragment.textContent.replaceAll(CARET_PAD, '').trim() !== '';
+  if (fragment.querySelector('[data-attachment-id]')) return true;
+  return (fragment.textContent ?? '').replaceAll(CARET_PAD, '').trim() !== '';
 }
 
 // Ближайший видимый лист от узла в направлении direction: буква или вложение.
 // Невидимые символы, пустые обёртки и переносы строк удаление проходит
 // насквозь (на переносе браузер заодно съедает первое вложение следующей
 // строки), поэтому их пропускаем и смотрим дальше.
-function edgeLeaf(node, direction) {
-  let current = node;
+function edgeLeaf(node: Node | null | undefined, direction: Direction): Node | null {
+  let current: Node | null = node ?? null;
   while (current) {
-    if (current.nodeType === Node.TEXT_NODE && current.nodeValue.replaceAll(CARET_PAD, '')) {
+    if (
+      current.nodeType === Node.TEXT_NODE &&
+      (current.nodeValue ?? '').replaceAll(CARET_PAD, '')
+    ) {
       return current;
     }
     if (current.nodeType === Node.ELEMENT_NODE && current.nodeName !== 'BR') {
-      if (current.hasAttribute('data-attachment-id')) return current;
+      const element = current as Element;
+      if (element.hasAttribute('data-attachment-id')) return current;
       const inner = edgeLeaf(
         direction === 'backward' ? current.lastChild : current.firstChild,
         direction,
@@ -360,19 +432,23 @@ function edgeLeaf(node, direction) {
 // Стирание клавиатурой не должно уносить вложения: Backspace у чипа удаляет его
 // целиком, а вернуть файл можно только отменой. Поэтому спрашиваем, что именно
 // удалится, и такое удаление отменяем — вложения убираются крестиком.
-function deletionHitsAttachment(body, range, direction) {
+function deletionHitsAttachment(
+  body: HTMLElement | null,
+  range: Range | null,
+  direction: Direction,
+): boolean {
   if (!body || !range) return false;
   if (!range.collapsed) {
-    return Boolean(range.cloneContents().querySelector?.('[data-attachment-id]'));
+    return Boolean(range.cloneContents().querySelector('[data-attachment-id]'));
   }
-  const isAttachment = (leaf) =>
-    leaf?.nodeType === Node.ELEMENT_NODE && leaf.hasAttribute('data-attachment-id');
-  let node = range.startContainer;
+  const isAttachment = (leaf: Node | null) =>
+    leaf?.nodeType === Node.ELEMENT_NODE && (leaf as Element).hasAttribute('data-attachment-id');
+  let node: Node | null = range.startContainer;
   let offset = range.startOffset;
   while (node) {
-    let leaf;
+    let leaf: Node | null;
     if (node.nodeType === Node.TEXT_NODE) {
-      const value = node.nodeValue;
+      const value = node.nodeValue ?? '';
       if (value.replaceAll(CARET_PAD, '')) {
         const atEdge = direction === 'backward' ? offset === 0 : offset === value.length;
         // Курсор внутри слова удаляет букву, до вложения дело не дойдёт.
@@ -388,17 +464,18 @@ function deletionHitsAttachment(body, range, direction) {
     }
     if (leaf) return isAttachment(leaf);
     if (node === body) return false;
+    const parent: Node | null = node.parentNode;
+    if (!parent) return false;
     offset =
-      Array.prototype.indexOf.call(node.parentNode.childNodes, node) +
-      (direction === 'backward' ? 0 : 1);
-    node = node.parentNode;
+      Array.prototype.indexOf.call(parent.childNodes, node) + (direction === 'backward' ? 0 : 1);
+    node = parent;
   }
   return false;
 }
 
-const EMPTY_FORMATS = { bold: false, italic: false, heading: false, check: false };
+const EMPTY_FORMATS: Formats = { bold: false, italic: false, heading: false, check: false };
 
-function sameFormats(a, b) {
+function sameFormats(a: Formats, b: Formats) {
   return (
     a.bold === b.bold && a.italic === b.italic && a.heading === b.heading && a.check === b.check
   );
@@ -407,17 +484,18 @@ function sameFormats(a, b) {
 // Состояние панели форматирования определяем по разметке вокруг начала
 // выделения: queryCommandState на границе форматированных блоков врёт и
 // подсвечивал жирный там, где его нет.
-function formatsAt(body, range) {
+function formatsAt(body: HTMLElement, range: Range): Formats {
   const bold = Boolean(closestInBody(range.startContainer, 'b, strong', body));
   const italic = Boolean(closestInBody(range.startContainer, 'i, em', body));
   const heading = Boolean(closestInBody(range.startContainer, `.${HEADING_CLASS}`, body));
   let check = false;
   const line = lineNodes(body, range.startContainer);
   if (line) {
-    let node = line.first;
+    let node: ChildNode | null = line.first;
     while (node) {
+      const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : null;
       // Строка может быть обёрнута заголовком, и чекбокс тогда лежит внутри.
-      if (node.classList?.contains(CHECK_CLASS) || node.querySelector?.(`.${CHECK_CLASS}`)) {
+      if (element?.classList.contains(CHECK_CLASS) || element?.querySelector(`.${CHECK_CLASS}`)) {
         check = true;
         break;
       }
@@ -428,15 +506,15 @@ function formatsAt(body, range) {
   return { bold, italic, heading, check };
 }
 
-function loadAttachmentImages(body, store, urls) {
+function loadAttachmentImages(body: HTMLElement, store: AttachmentStore, urls: Set<string>) {
   for (const [id, record] of store) {
     if (!isImageAttachment(record.metadata)) continue;
-    loadRecordFile(id).then((file) => {
+    void loadRecordFile(id).then((file) => {
       if (!file?.blob || store.get(id) !== record || !body.isConnected) return;
       const url = URL.createObjectURL(file.blob);
       record.url = url;
       urls.add(url);
-      const element = [...body.querySelectorAll('[data-attachment-id]')].find(
+      const element = [...body.querySelectorAll<HTMLElement>('[data-attachment-id]')].find(
         (node) => node.dataset.attachmentId === id,
       );
       const img = element?.querySelector('img');
@@ -452,16 +530,17 @@ const BLOCK_TAGS = new Set(['DIV', 'P', 'LI', 'BLOCKQUOTE']);
 
 // Текст и вложения читаются в том порядке, в котором стоят в DOM: offset вложения
 // — длина уже пройденного текста без служебных символов.
-function readBody(body, store) {
+function readBody(body: HTMLElement, store: AttachmentStore) {
   let text = '';
-  const found = [];
-  const walk = (node) => {
+  const found: (Attachment & { offset: number })[] = [];
+  const walk = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) {
-      text += node.nodeValue.replaceAll(CARET_PAD, '');
+      text += (node.nodeValue ?? '').replaceAll(CARET_PAD, '');
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
-    const attachmentId = node.dataset?.attachmentId;
+    const element = node as HTMLElement;
+    const attachmentId = element.dataset.attachmentId;
     if (attachmentId) {
       const record = store.get(attachmentId);
       if (record) found.push({ ...record.metadata, offset: text.length });
@@ -470,21 +549,21 @@ function readBody(body, store) {
     // Чекбокс чеклиста — элемент без текста, но в плоском превью ему нужно
     // место: «☐ » / «☑ » сохраняются в text, а из html при открытии
     // разворачивается обратно в элемент.
-    if (node.classList?.contains(CHECK_CLASS)) {
-      text += node.dataset.checked === 'true' ? '☑ ' : '☐ ';
+    if (element.classList.contains(CHECK_CLASS)) {
+      text += element.dataset.checked === 'true' ? '☑ ' : '☐ ';
       return;
     }
-    if (node.tagName === 'BR') {
+    if (element.tagName === 'BR') {
       text += '\n';
       return;
     }
-    if (BLOCK_TAGS.has(node.tagName)) {
+    if (BLOCK_TAGS.has(element.tagName)) {
       if (text && !text.endsWith('\n')) text += '\n';
-      for (const child of node.childNodes) walk(child);
+      for (const child of element.childNodes) walk(child);
       if (!text.endsWith('\n')) text += '\n';
       return;
     }
-    for (const child of node.childNodes) walk(child);
+    for (const child of element.childNodes) walk(child);
   };
   walk(body);
   const leading = text.length - text.trimStart().length;
@@ -498,12 +577,18 @@ function readBody(body, store) {
 
 // Точка вставки под пальцем или курсором. Внутри чипа курсор не нужен: вложение —
 // неделимый блок, поэтому точка заменяется на позицию перед ним или после него.
-function pointRange(x, y) {
-  if (typeof document.caretRangeFromPoint === 'function') {
-    return document.caretRangeFromPoint(x, y);
+type DocumentWithCaret = Document & {
+  caretRangeFromPoint?: (x: number, y: number) => Range | null;
+  caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+};
+
+function pointRange(x: number, y: number): Range | null {
+  const doc = document as DocumentWithCaret;
+  if (typeof doc.caretRangeFromPoint === 'function') {
+    return doc.caretRangeFromPoint(x, y);
   }
-  if (typeof document.caretPositionFromPoint === 'function') {
-    const position = document.caretPositionFromPoint(x, y);
+  if (typeof doc.caretPositionFromPoint === 'function') {
+    const position = doc.caretPositionFromPoint(x, y);
     if (!position) return null;
     const range = document.createRange();
     range.setStart(position.offsetNode, position.offset);
@@ -513,7 +598,7 @@ function pointRange(x, y) {
   return null;
 }
 
-function dropRangeAt(body, x, y) {
+function dropRangeAt(body: HTMLElement, x: number, y: number): Range | null {
   const bodyRect = body.getBoundingClientRect();
   const edge = document.createRange();
   if (y < bodyRect.top) {
@@ -530,7 +615,7 @@ function dropRangeAt(body, x, y) {
   if (!range || !body.contains(range.startContainer)) return null;
   const element =
     range.startContainer.nodeType === Node.ELEMENT_NODE
-      ? range.startContainer
+      ? (range.startContainer as Element)
       : range.startContainer.parentElement;
   const chip = element?.closest('[data-attachment-id]');
   if (chip) {
@@ -546,7 +631,7 @@ function dropRangeAt(body, x, y) {
     // иначе чип разрывал бы слово на две строки. Верхняя половина строки —
     // перед абзацем, нижняя — после.
     const { rect } = rangeLine(range, body);
-    const value = node.nodeValue;
+    const value = node.nodeValue ?? '';
     let offset;
     if (y < rect.top + rect.height / 2) {
       const prev = value.lastIndexOf('\n', range.startOffset - 1);
@@ -561,15 +646,15 @@ function dropRangeAt(body, x, y) {
   return range;
 }
 
-function nodeRect(node) {
+function nodeRect(node: Node | null | undefined): DOMRect | null {
   if (node?.nodeType === Node.ELEMENT_NODE) {
-    const rect = node.getBoundingClientRect();
+    const rect = (node as Element).getBoundingClientRect();
     return rect.height ? rect : null;
   }
   if (node?.nodeType === Node.TEXT_NODE) {
     const range = document.createRange();
     range.selectNodeContents(node);
-    for (const rect of range.getClientRects()) {
+    for (const rect of Array.from(range.getClientRects())) {
       if (rect.height) return rect;
     }
   }
@@ -579,8 +664,8 @@ function nodeRect(node) {
 // У пустого range в конце строки getBoundingClientRect может быть нулевым,
 // поэтому линия-указатель ищет подходящий прямоугольник с запасом. side говорит,
 // рисовать линию над целью (перед) или под ней (после).
-function rangeLine(range, body) {
-  for (const rect of range.getClientRects()) {
+function rangeLine(range: Range, body: HTMLElement): { rect: LineRect; side: 'before' | 'after' } {
+  for (const rect of Array.from(range.getClientRects())) {
     if (rect.height) return { rect, side: 'before' };
   }
   const node = range.startContainer;
@@ -600,6 +685,20 @@ function rangeLine(range, body) {
 
 // Редактор задания — страница как в заметках: крупный заголовок, мета-строка
 // дедлайна и тело прямо на фоне, без карточки и подписей-полей.
+type RecordEditorProps = {
+  opened: boolean;
+  item: Item | null;
+  defaultKind?: ItemKind;
+  origin: EditorOrigin | null;
+  exitRef: RefObject<(() => unknown) | null>;
+  onSave: (note: ItemNote, newFiles: RecordFile[], removedFileIds: string[]) => void;
+  onOpenImage?: (
+    attachment: Attachment & { previewUrl?: string },
+    photos: (Attachment & { previewUrl?: string })[],
+  ) => void;
+  onClose: () => void;
+};
+
 export default function RecordEditor({
   opened,
   item,
@@ -609,32 +708,32 @@ export default function RecordEditor({
   onSave,
   onOpenImage,
   onClose,
-}) {
-  const [kind, setKind] = useState(ITEM_KIND_TASK);
+}: RecordEditorProps) {
+  const [kind, setKind] = useState<ItemKind>(ITEM_KIND_TASK);
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
   const [deadlineFocused, setDeadlineFocused] = useState(false);
   const [bodyReady, setBodyReady] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
-  const [formats, setFormats] = useState(EMPTY_FORMATS);
+  const [formats, setFormats] = useState<Formats>(EMPTY_FORMATS);
 
-  const bodyRef = useRef(null);
-  const titleInputRef = useRef(null);
-  const openedKeyRef = useRef(null);
-  const photoInputRef = useRef(null);
-  const fileInputRef = useRef(null);
-  const savedRangeRef = useRef(null);
-  const dragRef = useRef(null);
-  const storeRef = useRef(new Map());
-  const urlsRef = useRef(new Set());
-  const initializedRef = useRef(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const titleInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const openedKeyRef = useRef<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const savedRangeRef = useRef<Range | null>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const storeRef = useRef<AttachmentStore>(new Map());
+  const urlsRef = useRef<Set<string>>(new Set());
+  const initializedRef = useRef<string | null>(null);
   // Снимки для отмены/повтора: currentRef — состояние после последней правки,
   // undo/redo — стеки. Живут только в пределах открытого редактора.
-  const currentRef = useRef(null);
-  const undoRef = useRef([]);
-  const redoRef = useRef([]);
-  const lastActionRef = useRef({ kind: '', at: 0 });
+  const currentRef = useRef<Snapshot | null>(null);
+  const undoRef = useRef<Snapshot[]>([]);
+  const redoRef = useRef<Snapshot[]>([]);
+  const lastActionRef = useRef<{ kind: string; at: number }>({ kind: '', at: 0 });
   // Закрытие могло запроситься дважды (стрелка и системный жест подряд):
   // сохраняем только один раз за сеанс.
   const savedRef = useRef(false);
@@ -642,7 +741,7 @@ export default function RecordEditor({
   // Mantine монтирует содержимое модалки не в тот же коммит, в котором opened
   // становится true, поэтому заполнять тело можно только после появления ref.
   // Новое тело — это и новый сеанс: история предыдущего не переживает выход.
-  const attachBody = useCallback((node) => {
+  const attachBody = useCallback((node: HTMLDivElement | null) => {
     bodyRef.current = node;
     setBodyReady(Boolean(node));
     if (!node) return;
@@ -699,7 +798,7 @@ export default function RecordEditor({
   // отмена. Снимок берётся до изменения: у поля ввода React ещё хранит прежнее
   // значение, а у тела DOM читается до мутации. Непрерывный набор в одном поле
   // не плодит по снимку на символ, а склеивается в одно действие.
-  const beginAction = (kind) => {
+  const beginAction = (kind: ActionKind) => {
     const base = currentRef.current;
     if (!base) return;
     const now = performance.now();
@@ -723,7 +822,7 @@ export default function RecordEditor({
     setCanRedo(false);
   };
 
-  const restoreSnapshot = (snapshot) => {
+  const restoreSnapshot = (snapshot: Snapshot) => {
     const body = bodyRef.current;
     if (!body) return;
     setKind(snapshot.kind || ITEM_KIND_TASK);
@@ -745,6 +844,7 @@ export default function RecordEditor({
     const undo = undoRef.current;
     if (!undo.length) return;
     const previous = undo.pop();
+    if (!previous) return;
     if (currentRef.current) redoRef.current.push(currentRef.current);
     lastActionRef.current = { kind: '', at: 0 };
     restoreSnapshot(previous);
@@ -756,6 +856,7 @@ export default function RecordEditor({
     const redo = redoRef.current;
     if (!redo.length) return;
     const next = redo.pop();
+    if (!next) return;
     if (currentRef.current) {
       undoRef.current.push(currentRef.current);
       if (undoRef.current.length > HISTORY_LIMIT) undoRef.current.shift();
@@ -833,7 +934,7 @@ export default function RecordEditor({
     // небольшой задержкой — взгляд успевает поймать копию раньше остального.
     const flyStart = SWAP_MS + LIST_FADE_MS;
     const flyEnd = flyStart + MOVE_MS;
-    if (origin && titleTarget) {
+    if (origin && titleTarget && titleElement) {
       const clone = transition.flyTitle(origin, origin.text || item?.title || '', origin);
       const titleStyle = getComputedStyle(titleElement);
       const titleFontSize = parseFloat(titleStyle.fontSize) || 24;
@@ -868,7 +969,7 @@ export default function RecordEditor({
     // и любое движение отвлекало бы от летящей копии.
     const contentDelay = flyStart + CONTENT_LAG_MS;
     const parts = editorParts(content, bodyRef.current);
-    const fadeIn = (element, duration, extraDelay = 0) =>
+    const fadeIn = (element: Element | null, duration: number, extraDelay = 0) =>
       animate(element, [{ opacity: 0 }, { opacity: 1 }], {
         duration,
         delay: contentDelay + extraDelay,
@@ -900,11 +1001,11 @@ export default function RecordEditor({
       .map((attachment) => attachment.id)
       .filter((id) => !kept.has(id));
     const newFiles = attachments
-      .map((attachment) => {
+      .map((attachment): RecordFile | null => {
         const record = storeRef.current.get(attachment.id);
         return record?.isNew && record.blob ? { ...attachment, blob: record.blob } : null;
       })
-      .filter(Boolean);
+      .filter((file): file is RecordFile => file !== null);
     onSave(
       { kind, title: trimmedTitle, text, deadline, attachments, html },
       newFiles,
@@ -917,7 +1018,7 @@ export default function RecordEditor({
   // список, и в конце заголовки меняются местами. useBackScreen ждёт этот
   // promise, поэтому слой не пропадёт раньше времени (работает и при системном
   // «назад»).
-  const playClose = useCallback(async () => {
+  const playClose = useCallback(async (): Promise<void> => {
     // Любой выход — это сохранение: отдельной галочки в шапке больше нет.
     saveNote();
     if (prefersReducedMotion()) return undefined;
@@ -940,7 +1041,7 @@ export default function RecordEditor({
     // обе прозрачности идут навстречу коротким шагом. Затем контент страницы
     // гаснет, остаются фон редактора и копия заголовка, и только после этого
     // копия начинает путь к карточке.
-    let clone = null;
+    let clone: HTMLElement | null = null;
     if (titleRect && titleStyle && text) {
       clone = transition.flyTitle(titleRect, text, {
         fontSize: parseFloat(titleStyle.fontSize) || 24,
@@ -994,7 +1095,7 @@ export default function RecordEditor({
           fontSize: targetFontSize,
           lineHeight:
             (cardStyle && parseFloat(cardStyle.lineHeight)) ||
-            parseFloat(origin?.lineHeight) ||
+            parseFloat(origin?.lineHeight ?? '') ||
             targetFontSize * 1.2,
         },
         flyStart,
@@ -1127,32 +1228,32 @@ export default function RecordEditor({
     return () => document.removeEventListener('selectionchange', track);
   }, [bodyReady]);
 
-  const currentRange = () => {
+  const currentRange = (): Range | null => {
     const body = bodyRef.current;
     if (!body) return null;
     const saved = savedRangeRef.current;
-    const savedOk = saved && body.contains(saved.startContainer);
+    const savedOk = saved ? body.contains(saved.startContainer) : false;
     const selection = window.getSelection();
     if (selection?.rangeCount) {
       const live = selection.getRangeAt(0);
       if (body.contains(live.startContainer)) {
         // Тап по панели на телефоне может свернуть выделение внутри тела ещё до
         // клика. В таком случае для форматирования берём последнее выделение.
-        if (live.collapsed && savedOk && !saved.collapsed) return saved;
+        if (live.collapsed && savedOk && saved && !saved.collapsed) return saved;
         return live;
       }
     }
-    return savedOk ? saved : null;
+    return savedOk && saved ? saved : null;
   };
 
-  const selectRange = (range) => {
+  const selectRange = (range: Range) => {
     const selection = window.getSelection();
     if (!selection) return;
     selection.removeAllRanges();
     selection.addRange(range);
   };
 
-  const applyInlineFormat = (command) => {
+  const applyInlineFormat = (command: string) => {
     const body = bodyRef.current;
     if (!body) return;
     const range = currentRange();
@@ -1213,23 +1314,24 @@ export default function RecordEditor({
     if (!range) return;
     beginAction('format');
     const line = lineNodes(body, range.startContainer);
-    let existing = null;
+    let existing: HTMLElement | null = null;
     if (line) {
-      let node = line.first;
+      let node: ChildNode | null = line.first;
       while (node && node !== line.last.nextSibling) {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          if (node.classList?.contains(CHECK_CLASS)) {
-            existing = node;
+        const element = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : null;
+        if (element) {
+          if (element.classList.contains(CHECK_CLASS)) {
+            existing = element;
             break;
           }
           // Строка-заголовок прячет чекбокс внутри своей обёртки.
-          const nested = node.querySelector?.(`.${CHECK_CLASS}`);
+          const nested = element.querySelector<HTMLElement>(`.${CHECK_CLASS}`);
           if (nested) {
             existing = nested;
             break;
           }
-          if (node.nodeName !== 'BR') break;
-        } else if (node.nodeType === Node.TEXT_NODE && node.nodeValue.trim()) {
+          if (element.nodeName !== 'BR') break;
+        } else if (node.nodeType === Node.TEXT_NODE && (node.nodeValue ?? '').trim()) {
           break;
         }
         node = node.nextSibling;
@@ -1238,8 +1340,9 @@ export default function RecordEditor({
     if (existing) {
       const after = existing.nextSibling;
       existing.remove();
-      if (after?.nodeType === Node.TEXT_NODE && after.nodeValue.startsWith(' ')) {
-        if (after.nodeValue.length > 1) after.nodeValue = after.nodeValue.slice(1);
+      const afterText = after?.nodeType === Node.TEXT_NODE ? after.nodeValue : null;
+      if (after && afterText?.startsWith(' ')) {
+        if (afterText.length > 1) after.nodeValue = afterText.slice(1);
         else after.remove();
       }
       refreshBody();
@@ -1265,7 +1368,7 @@ export default function RecordEditor({
   const stopDrag = () => {
     const drag = dragRef.current;
     if (!drag) return;
-    clearTimeout(drag.timer);
+    if (drag.timer) clearTimeout(drag.timer);
     drag.clone?.remove();
     drag.line?.remove();
     drag.chip?.classList.remove('recordsEditorChipGhost');
@@ -1273,7 +1376,7 @@ export default function RecordEditor({
     dragRef.current = null;
   };
 
-  const moveDrag = (drag, x, y) => {
+  const moveDrag = (drag: DragState, x: number, y: number) => {
     drag.lastX = x;
     drag.lastY = y;
     if (drag.clone) {
@@ -1302,17 +1405,17 @@ export default function RecordEditor({
     line.style.width = `${bodyRect.width}px`;
   };
 
-  const beginDrag = (drag, x, y) => {
+  const beginDrag = (drag: DragState, x: number, y: number) => {
     const body = bodyRef.current;
     const chip = drag.chip;
     if (!body || !chip) return;
-    clearTimeout(drag.timer);
+    if (drag.timer) clearTimeout(drag.timer);
     drag.timer = null;
     const rect = chip.getBoundingClientRect();
     drag.started = true;
     drag.offsetX = rect.width / 2;
     drag.offsetY = rect.height / 2;
-    const clone = chip.cloneNode(true);
+    const clone = chip.cloneNode(true) as HTMLElement;
     clone.classList.add('recordsEditorChipClone');
     clone.setAttribute('aria-hidden', 'true');
     for (const button of clone.querySelectorAll('[data-attachment-remove]')) button.remove();
@@ -1334,7 +1437,7 @@ export default function RecordEditor({
     moveDrag(drag, x, y);
   };
 
-  const finishDrag = (drag, x, y) => {
+  const finishDrag = (drag: DragState, x: number, y: number) => {
     const body = bodyRef.current;
     const chip = drag.chip;
     moveDrag(drag, x, y);
@@ -1357,14 +1460,15 @@ export default function RecordEditor({
     refreshBody();
   };
 
-  const handleBodyPointerDown = (event) => {
-    const chip = event.target.closest?.('[data-attachment-id]');
+  const handleBodyPointerDown = (event: EditorPointerEvent) => {
+    const target = event.target as Element | null;
+    const chip = target?.closest<HTMLElement>('[data-attachment-id]');
     if (!chip || !bodyRef.current?.contains(chip)) return;
     // Крестик удаления — обычная кнопка, а не ручка переноса.
-    if (event.target.closest('[data-attachment-remove]')) return;
+    if (target?.closest('[data-attachment-remove]')) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     stopDrag();
-    const drag = {
+    const drag: DragState = {
       chip,
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -1376,6 +1480,8 @@ export default function RecordEditor({
       clone: null,
       line: null,
       range: null,
+      offsetX: 0,
+      offsetY: 0,
     };
     dragRef.current = drag;
     if (event.pointerType === 'mouse') {
@@ -1391,7 +1497,7 @@ export default function RecordEditor({
     }, DRAG_HOLD_MS);
   };
 
-  const handleBodyPointerMove = (event) => {
+  const handleBodyPointerMove = (event: EditorPointerEvent) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     drag.lastX = event.clientX;
@@ -1401,7 +1507,7 @@ export default function RecordEditor({
       if (moved <= DRAG_MOVE_PX) return;
       if (drag.timer || event.pointerType !== 'mouse') {
         // Палец пошёл раньше, чем сработало удержание: это прокрутка.
-        clearTimeout(drag.timer);
+        if (drag.timer) clearTimeout(drag.timer);
         dragRef.current = null;
         return;
       }
@@ -1417,9 +1523,9 @@ export default function RecordEditor({
     const body = bodyRef.current;
     const store = storeRef.current;
     if (!body) return [];
-    const photos = [];
-    for (const chip of body.querySelectorAll('[data-attachment-id]')) {
-      const record = store.get(chip.dataset.attachmentId);
+    const photos: (Attachment & { previewUrl?: string })[] = [];
+    for (const chip of body.querySelectorAll<HTMLElement>('[data-attachment-id]')) {
+      const record = chip.dataset.attachmentId ? store.get(chip.dataset.attachmentId) : undefined;
       if (!record || !isImageAttachment(record.metadata)) continue;
       photos.push({ ...record.metadata, previewUrl: record.url || undefined });
     }
@@ -1428,19 +1534,21 @@ export default function RecordEditor({
 
   // Тап/клик по фото (без переноса) открывает его на весь экран. Пока задание не
   // сохранено, blob живёт только в памяти — отдаём уже созданный object URL.
-  const openChipPhoto = (chip) => {
+  const openChipPhoto = (chip: HTMLElement | null) => {
     if (!onOpenImage || !chip) return;
-    const record = storeRef.current.get(chip.dataset.attachmentId);
+    const record = chip.dataset.attachmentId
+      ? storeRef.current.get(chip.dataset.attachmentId)
+      : undefined;
     if (!record || !isImageAttachment(record.metadata)) return;
     const photos = photosInBody();
     if (!photos.length) return;
     onOpenImage({ ...record.metadata, previewUrl: record.url || undefined }, photos);
   };
 
-  const handleBodyPointerUp = (event) => {
+  const handleBodyPointerUp = (event: EditorPointerEvent) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    clearTimeout(drag.timer);
+    if (drag.timer) clearTimeout(drag.timer);
     if (!drag.started) {
       dragRef.current = null;
       openChipPhoto(drag.chip);
@@ -1450,7 +1558,7 @@ export default function RecordEditor({
     finishDrag(drag, event.clientX, event.clientY);
   };
 
-  const handleBodyPointerCancel = (event) => {
+  const handleBodyPointerCancel = (event: EditorPointerEvent) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     stopDrag();
@@ -1463,7 +1571,7 @@ export default function RecordEditor({
     if (!bodyReady) return undefined;
     const body = bodyRef.current;
     if (!body) return undefined;
-    const handleTouchMove = (event) => {
+    const handleTouchMove = (event: TouchEvent) => {
       if (dragRef.current?.started) event.preventDefault();
     };
     body.addEventListener('touchmove', handleTouchMove, { passive: false });
@@ -1477,7 +1585,7 @@ export default function RecordEditor({
     if (!bodyReady) return undefined;
     const body = bodyRef.current;
     if (!body) return undefined;
-    const handleBeforeInput = (event) => {
+    const handleBeforeInput = (event: InputEvent) => {
       const type = event.inputType;
       if (!type?.startsWith('delete')) return;
       const selection = window.getSelection();
@@ -1495,7 +1603,7 @@ export default function RecordEditor({
     () => () => {
       const drag = dragRef.current;
       if (!drag) return;
-      clearTimeout(drag.timer);
+      if (drag.timer) clearTimeout(drag.timer);
       drag.clone?.remove();
       drag.line?.remove();
       drag.chip?.classList.remove('recordsEditorChipGhost');
@@ -1505,14 +1613,14 @@ export default function RecordEditor({
     [],
   );
 
-  const insertNodes = (nodes, { blockStart = false } = {}) => {
+  const insertNodes = (nodes: Node[], { blockStart = false }: { blockStart?: boolean } = {}) => {
     const body = bodyRef.current;
     if (!body) return;
     const selection = window.getSelection();
     // Живое выделение актуальнее запомненного, когда фокус ещё в теле (Enter,
     // вставка из буфера); после клика по кнопке «Фото»/«Файл» оно уже снаружи.
     // Снимаем его до focus(): focus мог бы переставить курсор в начало тела.
-    let range = null;
+    let range: Range | null = null;
     if (selection?.rangeCount) {
       const current = selection.getRangeAt(0);
       if (body.contains(current.startContainer)) range = current;
@@ -1522,7 +1630,8 @@ export default function RecordEditor({
     body.focus({ preventScroll: true });
     // Вставка внутри чипа разорвала бы его; в таком случае дописываем в конец.
     const anchor = range?.startContainer;
-    const anchorElement = anchor?.nodeType === Node.ELEMENT_NODE ? anchor : anchor?.parentElement;
+    const anchorElement =
+      anchor?.nodeType === Node.ELEMENT_NODE ? (anchor as Element) : anchor?.parentElement;
     if (anchorElement?.closest('[data-attachment-id]')) range = null;
     if (!range) {
       range = document.createRange();
@@ -1541,7 +1650,7 @@ export default function RecordEditor({
       // Курсор внутри текстового узла стабильнее, чем «после узла»: Chrome может
       // нормализовать его обратно за <br>, и следующий символ окажется выше.
       if (last.nodeType === Node.TEXT_NODE) {
-        range.setStart(last, last.nodeValue.length);
+        range.setStart(last, (last.nodeValue ?? '').length);
       } else {
         range.setStartAfter(last);
       }
@@ -1557,8 +1666,8 @@ export default function RecordEditor({
 
   // Текстовый узел с «\n» браузер схлопывает и при наборе возвращает курсор
   // перед ним, поэтому строки разделяем настоящими <br>.
-  const makeTextNodes = (value) => {
-    const nodes = [];
+  const makeTextNodes = (value: string) => {
+    const nodes: Node[] = [];
     value.split('\n').forEach((line, index) => {
       if (index > 0) nodes.push(document.createElement('br'));
       if (line) nodes.push(document.createTextNode(line));
@@ -1566,23 +1675,23 @@ export default function RecordEditor({
     return nodes;
   };
 
-  const insertText = (value) => {
+  const insertText = (value: string) => {
     const nodes = makeTextNodes(value);
     if (nodes.length) insertNodes(nodes);
   };
 
-  const insertFiles = (files) => {
+  const insertFiles = (files: File[]) => {
     if (!files.length) return;
     beginAction('attachment');
-    const nodes = [];
+    const nodes: Node[] = [];
     for (const file of files) {
-      const metadata = {
+      const metadata: Attachment = {
         id: makeId(),
         name: file.name,
         type: file.type || '',
         size: file.size || 0,
       };
-      const record = { metadata, blob: file, isNew: true, url: null };
+      const record: AttachmentRecord = { metadata, blob: file, isNew: true, url: null };
       if (isImageAttachment(metadata)) {
         record.url = URL.createObjectURL(file);
         urlsRef.current.add(record.url);
@@ -1593,26 +1702,26 @@ export default function RecordEditor({
     insertNodes(nodes, { blockStart: isImageAttachment({ type: files[0].type }) });
   };
 
-  const handleFilesPicked = (event) => {
+  const handleFilesPicked = (event: ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(event.currentTarget.files || []);
     event.currentTarget.value = '';
     if (picked.length) insertFiles(picked);
   };
 
-  const pickFiles = (input) => {
+  const pickFiles = (input: HTMLInputElement | null) => {
     if (!input) return;
     input.value = '';
     input.click();
   };
 
-  const handleKindChange = (value) => {
+  const handleKindChange = (value: string) => {
     if (value !== ITEM_KIND_NOTE && value !== ITEM_KIND_TASK) return;
     beginAction('kind');
     setKind(value);
     if (currentRef.current) currentRef.current = { ...currentRef.current, kind: value };
   };
 
-  const handleTitleChange = (event) => {
+  const handleTitleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     const value = event.currentTarget.value;
     beginAction('title');
     setTitle(value);
@@ -1632,11 +1741,11 @@ export default function RecordEditor({
 
   // Enter в заголовке не создаёт новую строку: карточка показывает заголовок
   // одним абзацем, а перенос на экране и так даёт сам textarea.
-  const handleTitleKeyDown = (event) => {
-    if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
+  const handleTitleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
   };
 
-  const handleDeadlineChange = (event) => {
+  const handleDeadlineChange = (event: ChangeEvent<HTMLInputElement>) => {
     const value = event.currentTarget.value;
     beginAction('deadline');
     setDeadline(value);
@@ -1648,7 +1757,7 @@ export default function RecordEditor({
     refreshBody();
   };
 
-  const handleBodyKeyDown = (event) => {
+  const handleBodyKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     beginAction('body');
@@ -1667,7 +1776,7 @@ export default function RecordEditor({
     insertNodes([document.createElement('br'), document.createTextNode(CARET_PAD)]);
   };
 
-  const handleBodyPaste = (event) => {
+  const handleBodyPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
     const pasted = event.clipboardData?.getData('text/plain') || '';
     if (pasted) {
@@ -1678,12 +1787,14 @@ export default function RecordEditor({
 
   // Долгое нажатие на фото на телефоне иначе открыло бы системное меню
   // «сохранить изображение» прямо во время переноса.
-  const handleBodyContextMenu = (event) => {
-    if (event.target.closest?.('[data-attachment-id]')) event.preventDefault();
+  const handleBodyContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target as Element | null;
+    if (target?.closest('[data-attachment-id]')) event.preventDefault();
   };
 
-  const handleBodyClick = (event) => {
-    const check = event.target.closest?.(`.${CHECK_CLASS}`);
+  const handleBodyClick = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target as Element | null;
+    const check = target?.closest<HTMLElement>(`.${CHECK_CLASS}`);
     if (check && bodyRef.current?.contains(check)) {
       event.preventDefault();
       event.stopPropagation();
@@ -1694,7 +1805,7 @@ export default function RecordEditor({
       refreshBody();
       return;
     }
-    const removeButton = event.target.closest?.('[data-attachment-remove]');
+    const removeButton = target?.closest('[data-attachment-remove]');
     if (!removeButton) return;
     event.preventDefault();
     event.stopPropagation();

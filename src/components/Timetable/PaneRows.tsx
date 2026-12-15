@@ -15,7 +15,7 @@ import type {
   WeekType,
 } from '@/pkg/types';
 
-import { ChangedAudience, ChangedDiscipline } from './DiffCells.jsx';
+import { ChangedAudience, ChangedDiscipline } from './DiffCells';
 import TimeRange from './TimeRange';
 import { formatRemainingLabel, isNumericAudience } from './utils';
 

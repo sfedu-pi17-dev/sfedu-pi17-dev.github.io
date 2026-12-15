@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import type { ScheduleRecord } from '@/pkg/types';
+
 import {
   buildDayTimes,
   dateKey,
@@ -20,6 +22,22 @@ import {
   parseDiscipline,
   shiftDay,
 } from './domain';
+
+const record = (over: Partial<ScheduleRecord> = {}): ScheduleRecord => ({
+  week: 'upper',
+  day: 'пн',
+  lectureNumber: 1,
+  discipline: '',
+  format: '',
+  teacher: '',
+  audience: '',
+  subgroup: '',
+  cancelDate: '',
+  overrideTime: null,
+  isSelectable: false,
+  isExtra: false,
+  ...over,
+});
 
 describe('parseDiscipline', () => {
   it('выделяет тип занятия из скобок', () => {
@@ -117,7 +135,7 @@ describe('getDayDates', () => {
 });
 
 describe('getCurrentLectureNumber', () => {
-  const at = (hhmm) => {
+  const at = (hhmm: string) => {
     const [h, m] = hhmm.split(':').map(Number);
     const d = new Date();
     d.setHours(h, m, 0, 0);
@@ -148,7 +166,7 @@ describe('getCurrentLectureNumber', () => {
 });
 
 describe('getLectureTimeState', () => {
-  const at = (hhmm) => {
+  const at = (hhmm: string) => {
     const [h, m] = hhmm.split(':').map(Number);
     const d = new Date();
     d.setHours(h, m, 0, 0);
@@ -210,7 +228,7 @@ describe('getLectureTimeState', () => {
 });
 
 describe('getMinutesRemaining', () => {
-  const at = (hhmm) => {
+  const at = (hhmm: string) => {
     const [h, m] = hhmm.split(':').map(Number);
     const d = new Date();
     d.setHours(h, m, 0, 0);
@@ -234,7 +252,7 @@ describe('getMinutesRemaining', () => {
 });
 
 describe('getPairBreakInfo', () => {
-  const at = (hhmm) => {
+  const at = (hhmm: string) => {
     const [h, m] = hhmm.split(':').map(Number);
     const d = new Date();
     d.setHours(h, m, 0, 0);
@@ -286,7 +304,7 @@ describe('normalizeOverrideTime', () => {
 });
 
 describe('getLectureTimeState с переопределением', () => {
-  const at = (hhmm) => {
+  const at = (hhmm: string) => {
     const [h, m] = hhmm.split(':').map(Number);
     const d = new Date();
     d.setHours(h, m, 0, 0);
@@ -355,39 +373,37 @@ describe('buildDayTimes', () => {
 });
 
 describe('diffSchedule учитывает overrideTime', () => {
-  const base = (over = {}) => ({
-    week: 'upper',
-    day: 'вт',
-    lectureNumber: 2,
-    discipline: 'Высшая математика',
-    format: 'практ',
-    teacher: 'Каплицкий',
-    audience: '502',
-    subgroup: '',
-    ...over,
-  });
+  const base = (over: Partial<ScheduleRecord> = {}) =>
+    record({
+      day: 'вт',
+      lectureNumber: 2,
+      discipline: 'Высшая математика',
+      format: 'практ',
+      teacher: 'Каплицкий',
+      audience: '502',
+      ...over,
+    });
 
   it('изменённое время пары -> old/new', () => {
     const a = [base({ overrideTime: null })];
     const b = [base({ overrideTime: '17:00 - 18:35' })];
     const diff = diffSchedule(a, b);
-    expect(diff.upper.вт[2].old.overrideTime).toBeNull();
-    expect(diff.upper.вт[2].new.overrideTime).toBe('17:00 - 18:35');
+    expect(diff.upper.вт[2].old?.overrideTime).toBeNull();
+    expect(diff.upper.вт[2].new?.overrideTime).toBe('17:00 - 18:35');
   });
 });
 
 describe('diffSchedule', () => {
-  const base = (over = {}) => ({
-    week: 'upper',
-    day: 'вт',
-    lectureNumber: 2,
-    discipline: 'Высшая математика',
-    format: 'практ',
-    teacher: 'Каплицкий',
-    audience: '502',
-    subgroup: '',
-    ...over,
-  });
+  const base = (over: Partial<ScheduleRecord> = {}) =>
+    record({
+      day: 'вт',
+      lectureNumber: 2,
+      discipline: 'Высшая математика',
+      format: 'практ',
+      teacher: 'Каплицкий',
+      audience: '502',
+      ...over,
+    });
 
   it('пустые старые данные -> пустой diff', () => {
     const list = [base()];
@@ -404,8 +420,8 @@ describe('diffSchedule', () => {
     const a = [base({ audience: '502' })];
     const b = [base({ audience: '503' })];
     const diff = diffSchedule(a, b);
-    expect(diff.upper.вт[2].old.audience).toBe('502');
-    expect(diff.upper.вт[2].new.audience).toBe('503');
+    expect(diff.upper.вт[2].old?.audience).toBe('502');
+    expect(diff.upper.вт[2].new?.audience).toBe('503');
   });
 
   it('добавленная пара -> old: null', () => {
@@ -413,7 +429,7 @@ describe('diffSchedule', () => {
     const b = [base(), base({ day: 'пт', lectureNumber: 5, discipline: 'История России' })];
     const diff = diffSchedule(a, b);
     expect(diff.upper.пт[5].old).toBeNull();
-    expect(diff.upper.пт[5].new.discipline).toBe('История России');
+    expect(diff.upper.пт[5].new?.discipline).toBe('История России');
   });
 
   it('удалённая пара -> new: null', () => {
@@ -431,7 +447,7 @@ describe('diffSchedule', () => {
       base({ week: 'lower', day: 'сб', lectureNumber: 4, subgroup: 'группа I' }),
     ];
     const diff = diffSchedule(a, b);
-    expect(diff.lower.сб[4].new.subgroup).toBe('группа I');
+    expect(diff.lower.сб[4].new?.subgroup).toBe('группа I');
   });
 });
 
@@ -458,27 +474,23 @@ describe('shiftDay', () => {
 });
 
 describe('выбор пары', () => {
-  const eng = {
-    week: 'upper',
+  const eng = record({
     day: 'пн',
     lectureNumber: 1,
     discipline: 'Иностранный язык',
     isSelectable: true,
-  };
-  const prog = {
-    week: 'upper',
+  });
+  const prog = record({
     day: 'ср',
     lectureNumber: 2,
     discipline: 'Программирование',
     isSelectable: true,
-  };
-  const math = {
-    week: 'upper',
+  });
+  const math = record({
     day: 'вт',
     lectureNumber: 3,
     discipline: 'Матанализ',
-    isSelectable: false,
-  };
+  });
 
   it('isSelectable отмечает пары, которые можно выбрать', () => {
     expect(isSelectableRecord(eng)).toBe(true);
@@ -495,32 +507,29 @@ describe('выбор пары', () => {
   it('изменение флага isSelectable учитывается в diff', () => {
     const a = [eng];
     const b = [{ ...eng, isSelectable: false }];
-    expect(diffSchedule(a, b).upper.пн[1].new.isSelectable).toBe(false);
+    expect(diffSchedule(a, b).upper.пн[1].new?.isSelectable).toBe(false);
   });
 
   it('изменение флага isExtra учитывается в diff', () => {
     const a = [{ ...eng, isExtra: false }];
     const b = [{ ...eng, isExtra: true }];
-    expect(diffSchedule(a, b).upper.пн[1].new.isExtra).toBe(true);
+    expect(diffSchedule(a, b).upper.пн[1].new?.isExtra).toBe(true);
   });
 });
 
 describe('состояние слота', () => {
-  const eng = {
-    week: 'upper',
+  const eng = record({
     day: 'пн',
     lectureNumber: 1,
     discipline: 'Иностранный язык',
     isSelectable: true,
-  };
-  const math = {
-    week: 'upper',
+  });
+  const math = record({
     day: 'вт',
     lectureNumber: 2,
     discipline: 'Матанализ',
-    isSelectable: false,
-  };
-  const empty = { week: 'upper', day: 'ср', lectureNumber: 3 };
+  });
+  const empty = record({ day: 'ср', lectureNumber: 3 });
   // Предикаты-заглушки: getSlotState прокидывает слот, но для логики важны только флаги.
   const preds = ({ inactive = false, gym = false } = {}) => ({
     isActive: () => !inactive,
@@ -595,14 +604,12 @@ describe('состояние слота', () => {
 });
 
 describe('состояние доборной пары', () => {
-  const prog = {
-    week: 'upper',
+  const prog = record({
     day: 'сб',
     lectureNumber: 4,
     discipline: 'Программирование',
-    isSelectable: false,
     isExtra: true,
-  };
+  });
   const preds = ({ inactive = false, gym = false, extraDisabled = false } = {}) => ({
     isActive: () => !inactive,
     isInactive: () => inactive,
@@ -645,13 +652,7 @@ describe('состояние доборной пары', () => {
   });
 
   it('обычная пара не получает пункт добора', () => {
-    const math = {
-      week: 'upper',
-      day: 'вт',
-      lectureNumber: 2,
-      discipline: 'Матанализ',
-      isExtra: false,
-    };
+    const math = record({ day: 'вт', lectureNumber: 2, discipline: 'Матанализ' });
     const s = getSlotState(math, { week: 'upper', day: 'вт', lectureNumber: 2, ...preds() });
     expect(s.extra).toBe(false);
     expect(s.showExtraItem).toBe(false);
@@ -671,13 +672,8 @@ describe('dateKey', () => {
 describe('getNextDisciplinePairDate', () => {
   const monday = new Date(2026, 11, 14); // понедельник
   const week = getCurrentWeekType(monday);
-  const pair = (day, overrides = {}) => ({
-    week,
-    day,
-    lectureNumber: 1,
-    discipline: 'Физика',
-    ...overrides,
-  });
+  const pair = (day: string, overrides: Partial<ScheduleRecord> = {}) =>
+    record({ week, day, discipline: 'Физика', ...overrides });
 
   it('находит пару сегодня и возвращает начало суток', () => {
     expect(

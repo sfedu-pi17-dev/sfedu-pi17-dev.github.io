@@ -1,9 +1,25 @@
 import './PullToRefresh.css';
 
+import type { CSSProperties } from 'react';
+
+type PullToRefreshSpinnerProps = {
+  pull: number;
+  spin: number;
+  refreshing: boolean;
+  settling: boolean;
+  threshold: number;
+};
+
 // Индикатор свайпа-обновления: тот же кружок на экране расписания и на экранах
 // записей, поэтому логика тяги остаётся в usePullToRefresh, а сюда приходят только
 // её значения.
-export default function PullToRefreshSpinner({ pull, spin, refreshing, settling, threshold }) {
+export default function PullToRefreshSpinner({
+  pull,
+  spin,
+  refreshing,
+  settling,
+  threshold,
+}: PullToRefreshSpinnerProps) {
   return (
     <div
       className="ptrSpinner"
@@ -20,16 +36,18 @@ export default function PullToRefreshSpinner({ pull, spin, refreshing, settling,
     >
       <div
         className={refreshing ? 'ptrArrow ptrSpinning' : 'ptrArrow'}
-        style={{
-          transform: `rotate(${spin}deg)`,
-          // Откат (spin→0) анимируем через transition. При перезагрузке transition выключен:
-          // угол держится на стартовом, а непрерывное вращение ведёт CSS-анимация .ptrSpinning
-          // (на compositor-треде, без JS-перерендеров тяжёлого расписания). --ptr-spin-from —
-          // стартовый угол, чтобы анимация стартовала с текущего положения стрелки, без прыжка.
-          transition:
-            settling && !refreshing ? 'transform 0.32s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
-          '--ptr-spin-from': `${spin}deg`,
-        }}
+        style={
+          {
+            transform: `rotate(${spin}deg)`,
+            // Откат (spin→0) анимируем через transition. При перезагрузке transition выключен:
+            // угол держится на стартовом, а непрерывное вращение ведёт CSS-анимация .ptrSpinning
+            // (на compositor-треде, без JS-перерендеров тяжёлого расписания). --ptr-spin-from —
+            // стартовый угол, чтобы анимация стартовала с текущего положения стрелки, без прыжка.
+            transition:
+              settling && !refreshing ? 'transform 0.32s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
+            '--ptr-spin-from': `${spin}deg`,
+          } as CSSProperties
+        }
       >
         <svg viewBox="0 0 612 612" width="22" height="22" aria-hidden="true">
           <path

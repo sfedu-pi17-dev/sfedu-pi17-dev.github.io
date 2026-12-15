@@ -17,7 +17,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
-    "type-coverage": "type-coverage --at-least 97 --strict --ignore-files \"src/components/**/*.jsx\"",
+    "type-coverage": "type-coverage --at-least 97 --strict",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test",
     "check:full": "npm run check && npm run type-coverage && npm run test:coverage",
     "prepare": "husky"
@@ -46,6 +46,7 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.0",

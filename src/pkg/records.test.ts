@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import type { Item, NoteSegment, RecordsMap } from '@/pkg/types';
+
 import {
   activeItems,
   addItem,
@@ -57,7 +59,7 @@ describe('вид записи', () => {
   });
 
   it('filterItems отдаёт нужный вид, а «все» — исходный массив', () => {
-    const items = [
+    const items: Item[] = [
       { id: '1', text: 'a' },
       { id: '2', text: 'b', kind: ITEM_KIND_NOTE },
     ];
@@ -301,6 +303,12 @@ describe('updateItem', () => {
   });
 });
 
+// Фрагменты тела проверяются по порядку, поэтому в тестах удобно обращаться
+// к тексту и вложению, не сужая тип каждого элемента вручную.
+const textOf = (segment: NoteSegment) => (segment.type === 'text' ? segment.text : '');
+const attachmentOf = (segment: NoteSegment) =>
+  segment.type === 'attachment' ? segment.attachment : null;
+
 describe('noteSegments', () => {
   const image = { id: 'img', name: 'a.png', type: 'image/png', size: 1, offset: 6 };
   const file = { id: 'doc', name: 'b.pdf', type: 'application/pdf', size: 1, offset: 12 };
@@ -314,11 +322,11 @@ describe('noteSegments', () => {
       'attachment',
       'text',
     ]);
-    expect(segments[0].text).toBe('До фот');
-    expect(segments[1].attachment.id).toBe('img');
-    expect(segments[2].text).toBe('о посл');
-    expect(segments[3].attachment.id).toBe('doc');
-    expect(segments[4].text).toBe('е файла');
+    expect(textOf(segments[0])).toBe('До фот');
+    expect(attachmentOf(segments[1])?.id).toBe('img');
+    expect(textOf(segments[2])).toBe('о посл');
+    expect(attachmentOf(segments[3])?.id).toBe('doc');
+    expect(textOf(segments[4])).toBe('е файла');
   });
 
   it('вложения без offset считаются дописанными в конец', () => {
@@ -333,9 +341,9 @@ describe('noteSegments', () => {
       'text',
       'attachment',
     ]);
-    expect(segments[1].attachment.id).toBe('img');
-    expect(segments[2].text).toBe('ст');
-    expect(segments[3].attachment.id).toBe('old');
+    expect(attachmentOf(segments[1])?.id).toBe('img');
+    expect(textOf(segments[2])).toBe('ст');
+    expect(attachmentOf(segments[3])?.id).toBe('old');
   });
 
   it('зажимает offset в границы текста', () => {
@@ -346,9 +354,9 @@ describe('noteSegments', () => {
         { ...image, id: 'left', offset: -5 },
       ],
     });
-    expect(segments[0].attachment.id).toBe('left');
-    expect(segments[1].text).toBe('abc');
-    expect(segments[2].attachment.id).toBe('right');
+    expect(attachmentOf(segments[0])?.id).toBe('left');
+    expect(textOf(segments[1])).toBe('abc');
+    expect(attachmentOf(segments[2])?.id).toBe('right');
   });
 
   it('без текста отдаёт только вложения, без вложений — только текст', () => {
@@ -427,7 +435,7 @@ describe('attachmentsOf', () => {
 });
 
 describe('attachFiles', () => {
-  const map = { Физика: [{ id: '1', text: 'Лаба' }] };
+  const map: RecordsMap = { Физика: [{ id: '1', text: 'Лаба' }] };
   const attachment = { id: 'f1', name: 'лаб.pdf', type: 'application/pdf', size: 10 };
 
   it('дописывает вложения к нужному заданию', () => {
@@ -439,7 +447,7 @@ describe('attachFiles', () => {
   it('дописывает к существующим вложениям', () => {
     const withFile = attachFiles(map, 'Физика', '1', [attachment]);
     const next = attachFiles(withFile, 'Физика', '1', [{ ...attachment, id: 'f2' }]);
-    expect(next.Физика[0].attachments.map((a) => a.id)).toEqual(['f1', 'f2']);
+    expect((next.Физика[0].attachments ?? []).map((a) => a.id)).toEqual(['f1', 'f2']);
   });
 
   it('неизвестное задание или пустой список -> тот же объект', () => {
@@ -450,7 +458,7 @@ describe('attachFiles', () => {
 
 describe('removeAttachment', () => {
   const attachment = { id: 'f1', name: 'лаб.pdf', type: 'application/pdf', size: 10 };
-  const map = {
+  const map: RecordsMap = {
     Физика: [{ id: '1', text: 'Лаба', attachments: [attachment] }],
   };
 
@@ -463,7 +471,7 @@ describe('removeAttachment', () => {
   it('оставляет остальные вложения', () => {
     const two = attachFiles(map, 'Физика', '1', [{ ...attachment, id: 'f2' }]);
     const next = removeAttachment(two, 'Физика', '1', 'f1');
-    expect(next.Физика[0].attachments.map((a) => a.id)).toEqual(['f2']);
+    expect((next.Физика[0].attachments ?? []).map((a) => a.id)).toEqual(['f2']);
   });
 
   it('неизвестное задание или вложение -> тот же объект', () => {
@@ -474,7 +482,7 @@ describe('removeAttachment', () => {
 
 describe('archiveItem', () => {
   it('помечает только нужный id моментом выполнения', () => {
-    const map = {
+    const map: RecordsMap = {
       Физика: [
         { id: '1', text: 'Лаба 2' },
         { id: '2', text: 'Лаба 3' },

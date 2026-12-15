@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { loadRecordFile } from '@/pkg/storage';
 import type { Attachment } from '@/pkg/types';
 
-import RecordsViewerImage from './RecordsViewerImage.jsx';
+import RecordsViewerImage from './RecordsViewerImage';
 
 // У ещё не сохранённого фото из редактора есть готовый object URL.
 type ViewerPhoto = Attachment & { previewUrl?: string };

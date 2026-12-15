@@ -14,13 +14,21 @@ import {
 
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/records';
+import type { ArchiveRetention } from '@/pkg/types';
+
+type ThemeMenuProps = {
+  recordsEnabled: boolean;
+  onToggleRecords: () => void;
+  archiveRetention: ArchiveRetention;
+  onChangeArchiveRetention: (value: ArchiveRetention) => void;
+};
 
 export default function ThemeMenu({
   recordsEnabled,
   onToggleRecords,
   archiveRetention,
   onChangeArchiveRetention,
-}) {
+}: ThemeMenuProps) {
   // Mantine — единственный источник правды. defaultColorScheme="auto" в MantineProvider
   // заставляет приложение следовать системной теме, выбор в меню переключает явно.
   const { colorScheme, setColorScheme } = useMantineColorScheme();
@@ -99,7 +107,10 @@ export default function ThemeMenu({
         {canInstall && (
           <>
             <Menu.Divider />
-            <Menu.Item leftSection={<IconDownload size={14} />} onClick={promptInstall}>
+            <Menu.Item
+              leftSection={<IconDownload size={14} />}
+              onClick={() => void promptInstall()}
+            >
               Установить app
             </Menu.Item>
           </>

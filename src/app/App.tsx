@@ -7,7 +7,7 @@ import { useState } from 'react';
 import ConnectingText from '@/components/ConnectingText';
 import ThemeMenu from '@/components/ThemeMenu';
 import Timetable from '@/components/Timetable/index';
-import WhatsNewModal from '@/components/WhatsNewModal.jsx';
+import WhatsNewModal from '@/components/WhatsNewModal';
 import { useIsOnline } from '@/hooks/useIsOnline';
 import { useRecords } from '@/hooks/useRecords';
 import { useScheduleStatus } from '@/hooks/useScheduleStatus';

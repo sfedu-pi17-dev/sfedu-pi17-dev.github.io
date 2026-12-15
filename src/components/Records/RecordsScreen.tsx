@@ -4,7 +4,7 @@ import { ActionIcon, Button, Group, Modal, SegmentedControl, Text, Title } from 
 import { IconArchive, IconArrowLeft, IconListCheck, IconPlus, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import PullToRefreshSpinner from '@/components/PullToRefresh/index.jsx';
+import PullToRefreshSpinner from '@/components/PullToRefresh';
 import { useBackScreen } from '@/hooks/useBackScreen';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import {
@@ -26,10 +26,10 @@ import type {
   RecordFile,
 } from '@/pkg/types';
 
-import ArchiveRetentionMenu from './ArchiveRetentionMenu.jsx';
+import ArchiveRetentionMenu from './ArchiveRetentionMenu';
 import RecordCard from './RecordCard';
-import RecordEditor from './RecordEditor.jsx';
-import RecordsConfirmDialog from './RecordsConfirmDialog.jsx';
+import RecordEditor from './RecordEditor';
+import RecordsConfirmDialog from './RecordsConfirmDialog';
 import RecordsImageViewer from './RecordsImageViewer.jsx';
 
 type SortPoint = { x: number; y: number };

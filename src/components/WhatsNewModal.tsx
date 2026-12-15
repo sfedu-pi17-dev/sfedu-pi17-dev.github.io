@@ -16,7 +16,8 @@ export default function WhatsNewModal() {
   const [opened, { close }] = useDisclosure(changes.length > 0);
 
   const handleDone = () => {
-    saveSeenVersion(latestVersion(WHATS_NEW));
+    const version = latestVersion(WHATS_NEW);
+    if (version) saveSeenVersion(version);
     close();
   };
 
@@ -31,11 +32,7 @@ export default function WhatsNewModal() {
       closeOnEscape={false}
     >
       <Stack gap="md">
-        <List
-          spacing="sm"
-          icon={<IconSparkles size={16} />}
-          styles={{ icon: { color: 'var(--mantine-color-blue-6)' } }}
-        >
+        <List spacing="sm" icon={<IconSparkles size={16} color="var(--mantine-color-blue-6)" />}>
           {changes.map((text) => (
             <List.Item key={text}>{text}</List.Item>
           ))}

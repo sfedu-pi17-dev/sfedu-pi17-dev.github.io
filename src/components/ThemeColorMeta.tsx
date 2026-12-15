@@ -4,7 +4,10 @@ import { useEffect } from 'react';
 // <meta name="theme-color"> красит панель браузера. В манифесте vite тег статичный
 // (собирается на билде), а схема Mantine выбирается в рантайме — поэтому красим
 // рантайм-тегом, чтобы панель следовала включённой теме.
-const COLOR_BY_SCHEME = { light: '#e9ecef', dark: '#161616' };
+const COLOR_BY_SCHEME: Record<'light' | 'dark', string> = {
+  light: '#e9ecef',
+  dark: '#161616',
+};
 
 export function ThemeColorMeta() {
   const scheme = useComputedColorScheme();
