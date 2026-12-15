@@ -93,7 +93,7 @@ export default function RecordsImageViewer({
     >
       <div className="recordsViewer">
         <button type="button" className="recordsViewerClose" aria-label="Закрыть" onClick={onClose}>
-          <IconX size={22} />
+          <IconX size={24} />
         </button>
         {url && <RecordsViewerImage key={current?.id} url={url} alt={current?.name} />}
         {previous && (
@@ -103,7 +103,7 @@ export default function RecordsImageViewer({
             aria-label="Предыдущее фото"
             onClick={() => setNavigated({ from: attachmentId, id: previous.id })}
           >
-            <IconChevronLeft size={26} />
+            <IconChevronLeft size={28} />
           </button>
         )}
         {next && (
@@ -113,7 +113,7 @@ export default function RecordsImageViewer({
             aria-label="Следующее фото"
             onClick={() => setNavigated({ from: attachmentId, id: next.id })}
           >
-            <IconChevronRight size={26} />
+            <IconChevronRight size={28} />
           </button>
         )}
       </div>

@@ -50,24 +50,24 @@ export default function ThemeMenu({
       <Menu.Dropdown className="settingsMenu">
         <Menu.Label>Тема оформления</Menu.Label>
         <Menu.Item
-          leftSection={<IconDeviceLaptop size={14} />}
-          rightSection={colorScheme === 'auto' ? <IconCheck size={14} /> : null}
+          leftSection={<IconDeviceLaptop size={16} />}
+          rightSection={colorScheme === 'auto' ? <IconCheck size={16} /> : null}
           color={colorScheme === 'auto' ? 'blue' : undefined}
           onClick={() => setColorScheme('auto')}
         >
           Системная
         </Menu.Item>
         <Menu.Item
-          leftSection={<IconSun size={14} />}
-          rightSection={colorScheme === 'light' ? <IconCheck size={14} /> : null}
+          leftSection={<IconSun size={16} />}
+          rightSection={colorScheme === 'light' ? <IconCheck size={16} /> : null}
           color={colorScheme === 'light' ? 'blue' : undefined}
           onClick={() => setColorScheme('light')}
         >
           Светлая
         </Menu.Item>
         <Menu.Item
-          leftSection={<IconMoon size={14} />}
-          rightSection={colorScheme === 'dark' ? <IconCheck size={14} /> : null}
+          leftSection={<IconMoon size={16} />}
+          rightSection={colorScheme === 'dark' ? <IconCheck size={16} /> : null}
           color={colorScheme === 'dark' ? 'blue' : undefined}
           onClick={() => setColorScheme('dark')}
         >
@@ -76,8 +76,8 @@ export default function ThemeMenu({
         <Menu.Divider />
         {/* Галочка — как у выбранной темы: пункт работает как переключатель */}
         <Menu.Item
-          leftSection={<IconChecklist size={14} />}
-          rightSection={recordsEnabled ? <IconCheck size={14} /> : null}
+          leftSection={<IconChecklist size={16} />}
+          rightSection={recordsEnabled ? <IconCheck size={16} /> : null}
           color={recordsEnabled ? 'blue' : undefined}
           onClick={onToggleRecords}
         >
@@ -86,7 +86,7 @@ export default function ThemeMenu({
         {recordsEnabled && (
           <Menu.Sub>
             <Menu.Sub.Target>
-              <Menu.Sub.Item leftSection={<IconArchive size={14} />}>
+              <Menu.Sub.Item leftSection={<IconArchive size={16} />}>
                 Очищать архив через
               </Menu.Sub.Item>
             </Menu.Sub.Target>
@@ -94,7 +94,7 @@ export default function ThemeMenu({
               {ARCHIVE_RETENTION_OPTIONS.map((option) => (
                 <Menu.Item
                   key={option.value}
-                  rightSection={archiveRetention === option.value ? <IconCheck size={14} /> : null}
+                  rightSection={archiveRetention === option.value ? <IconCheck size={16} /> : null}
                   color={archiveRetention === option.value ? 'blue' : undefined}
                   onClick={() => onChangeArchiveRetention(option.value)}
                 >
@@ -108,7 +108,7 @@ export default function ThemeMenu({
           <>
             <Menu.Divider />
             <Menu.Item
-              leftSection={<IconDownload size={14} />}
+              leftSection={<IconDownload size={16} />}
               onClick={() => void promptInstall()}
             >
               Установить app

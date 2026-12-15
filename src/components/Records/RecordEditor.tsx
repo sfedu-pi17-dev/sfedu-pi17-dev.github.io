@@ -1838,7 +1838,7 @@ export default function RecordEditor({
       title={
         <Group justify="space-between" wrap="nowrap" w="100%">
           <ActionIcon variant="subtle" color="gray" size={36} onClick={onClose} aria-label="Назад">
-            <IconArrowLeft size={22} />
+            <IconArrowLeft size={24} />
           </ActionIcon>
           <Group gap={2} wrap="nowrap">
             <ActionIcon
@@ -1850,7 +1850,7 @@ export default function RecordEditor({
               disabled={!canUndo}
               aria-label="Отменить"
             >
-              <IconArrowBackUp size={22} />
+              <IconArrowBackUp size={24} />
             </ActionIcon>
             <ActionIcon
               variant="transparent"
@@ -1861,7 +1861,7 @@ export default function RecordEditor({
               disabled={!canRedo}
               aria-label="Повторить"
             >
-              <IconArrowForwardUp size={22} />
+              <IconArrowForwardUp size={24} />
             </ActionIcon>
           </Group>
         </Group>
@@ -1919,7 +1919,7 @@ export default function RecordEditor({
                     {deadline ? `Дедлайн: ${formatDeadlineShort(deadline)}` : 'Дедлайн: дд.мм.гг'}
                   </span>
                   <span className="recordsEditorDeadlineIcon" aria-hidden="true">
-                    <IconCalendarEvent size={14} />
+                    <IconCalendarEvent size={16} />
                   </span>
                 </span>
                 {/* Прозрачный нативный date-инпут поверх строки: на телефоне сам

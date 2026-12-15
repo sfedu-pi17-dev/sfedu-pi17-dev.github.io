@@ -21,7 +21,7 @@ export default function WeekHeader({
 }: WeekHeaderProps) {
   return (
     <Group className="weekHeader" wrap="nowrap" align="center" gap="xs">
-      <Group justify="flex-start" gap={6} className="weekToggle">
+      <Group justify="flex-start" gap={8} className="weekToggle">
         <ActionIcon
           variant="default"
           aria-label="Предыдущая неделя"

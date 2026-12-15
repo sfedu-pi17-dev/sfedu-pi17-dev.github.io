@@ -65,7 +65,7 @@ export const theme = createTheme({
   radius: {
     xs: '2px',
     sm: '4px',
-    md: '6px',
+    md: '8px',
     lg: '8px',
     xl: '12px',
     '2xl': '16px',

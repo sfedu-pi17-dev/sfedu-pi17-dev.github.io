@@ -22,7 +22,7 @@ export default function ChangesBanner({
   return (
     <Group className="changesBanner" justify="space-between" align="center" gap="xs">
       <Group gap="xs">
-        <IconAlertCircle size={18} />
+        <IconAlertCircle size={20} />
         <Text size="sm" fw={600}>
           В расписании есть изменения
         </Text>

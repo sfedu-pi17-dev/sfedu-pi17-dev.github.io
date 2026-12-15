@@ -44,7 +44,7 @@
   right: 16px;
   bottom: 16px;
   z-index: 1000;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-radius: var(--mantine-radius-md);
   background: var(--mantine-color-red-light);
   color: var(--mantine-color-red-light-color);
@@ -52,14 +52,14 @@
 }
 
 .weekName {
-  width: 70px;
+  width: 72px;
   text-align: center;
   white-space: nowrap;
 }
 
 .dayBar {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   flex-wrap: wrap;
   justify-content: center;
   padding: 0 var(--mantine-spacing-sm);
@@ -73,7 +73,7 @@
   align-items: center;
   gap: 1px;
   border-radius: var(--mantine-radius-md);
-  padding: 6px 4px;
+  padding: 8px 4px;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
@@ -183,7 +183,7 @@
 .scheduleHead,
 .scheduleRow {
   display: grid;
-  grid-template-columns: 125px 1fr 88px;
+  grid-template-columns: 124px 1fr 88px;
   min-height: 0;
 }
 
@@ -222,7 +222,7 @@
 /* Ячейки */
 .scheduleHead > div,
 .scheduleRow > div {
-  padding: 8px 6px;
+  padding: 8px;
   overflow: hidden;
   min-width: 0;
 }
@@ -246,21 +246,21 @@
   line-height: 1.3;
 }
 
-/* Колонка «№+время» и в заголовке, и в строке: № — фиксированные 18px, затем gap
-   как между ячейками (6px) и всё оставшееся место под время. Всё к левому краю и
+/* Колонка «№+время» и в заголовке, и в строке: № — фиксированные 20px, затем gap
+   как между ячейками (8px) и всё оставшееся место под время. Всё к левому краю и
    верхнему краю ячейки, с тем же горизонтальным padding, что и у остальных ячеек. */
 .scheduleHead > .colNumTime,
 .scheduleRow > .colNumTime {
   display: grid;
-  grid-template-columns: 18px 1fr;
+  grid-template-columns: 20px 1fr;
   grid-template-rows: auto 1fr;
-  column-gap: 6px;
+  column-gap: 8px;
   row-gap: 2px;
   justify-items: start;
   align-items: start;
   /* Слева отступ чуть больше — это крайняя левая ячейка таблицы */
   padding-left: 12px;
-  padding-right: 6px;
+  padding-right: 8px;
   font-variant-numeric: tabular-nums;
   color: var(--mantine-color-dimmed);
   font-size: 12px;
@@ -366,7 +366,7 @@
   white-space: nowrap;
   text-align: right;
   color: var(--mantine-color-dimmed);
-  padding-right: 10px;
+  padding-right: 8px;
 }
 
 /* Сокращённая подпись «Ауд.» показывается только на узких экранах */
@@ -487,8 +487,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: var(--mantine-radius-sm);
@@ -507,7 +507,7 @@
    а обрезается многоточием. label внутри flex-пункта получает min-width: 0, чтобы
    не распирать меню, иначе text-overflow не сработает. */
 .pairMenu .mantine-Menu-item {
-  max-width: 230px;
+  max-width: 232px;
 }
 .pairMenu .mantine-Menu-itemLabel {
   white-space: nowrap;
@@ -565,7 +565,7 @@
   font-size: 12px;
   font-weight: 700;
   margin-top: 2px;
-  margin-left: 6px;
+  margin-left: 8px;
   padding: 1px 8px;
   border-radius: var(--mantine-radius-sm);
   background: var(--mantine-primary-color-light);
@@ -577,12 +577,12 @@
 @media (max-width: 420px) {
   .scheduleHead,
   .scheduleRow {
-    grid-template-columns: 79px 1fr 54px;
+    grid-template-columns: 80px 1fr 56px;
   }
   .scheduleRow > .colNumTime {
     font-size: 11px;
-    padding-top: 6px;
-    padding-bottom: 6px;
+    padding-top: 8px;
+    padding-bottom: 8px;
     padding-right: 8px;
   }
   /* На узком экране время «8:00 - 9:35» свернуто в столбик, дефис скрыт.

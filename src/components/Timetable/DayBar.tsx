@@ -25,7 +25,7 @@ export default function DayBar({
   onSelectDay,
 }: DayBarProps) {
   return (
-    <Group gap={6} className="dayBar">
+    <Group gap={8} className="dayBar">
       {DAY_ORDER.map((day) => {
         const isToday = day === todayDay;
         const isSelected = day === selectedDay;

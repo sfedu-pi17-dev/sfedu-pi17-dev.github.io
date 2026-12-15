@@ -474,7 +474,7 @@ export default function RecordCard({
             mt={2}
           >
             <IconChevronUp
-              size={18}
+              size={20}
               style={expanded ? undefined : { transform: 'rotate(180deg)' }}
             />
           </ActionIcon>
@@ -484,7 +484,7 @@ export default function RecordCard({
         <span
           className={dueOnNextPair ? 'recordsDeadline recordsDeadlineUrgent' : 'recordsDeadline'}
         >
-          <IconCalendarEvent size={13} />
+          <IconCalendarEvent size={12} />
           Дедлайн: {formatDeadline(item.deadline)}
           {dueOnNextPair ? ' · следующая пара' : ''}
         </span>

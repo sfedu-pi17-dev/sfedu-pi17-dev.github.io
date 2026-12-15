@@ -461,7 +461,7 @@ export default function RecordsScreen({
           }}
           aria-label={`Архив: ${archivedItems.length}`}
         >
-          <IconArchive size={22} />
+          <IconArchive size={24} />
         </ActionIcon>
         <span className="recordsBadge" aria-hidden="true">
           {archivedItems.length > 9 ? '9+' : archivedItems.length}
@@ -528,7 +528,7 @@ export default function RecordsScreen({
               onClick={onClose}
               aria-label="Назад"
             >
-              <IconArrowLeft size={22} />
+              <IconArrowLeft size={24} />
             </ActionIcon>
             <Title order={3} className="recordsScreenTitle" title={discipline || ''}>
               {discipline || ''}
@@ -637,7 +637,7 @@ export default function RecordsScreen({
                 onClick={exitSelection}
                 aria-label="Выйти из выбора"
               >
-                <IconX size={22} />
+                <IconX size={24} />
               </ActionIcon>
             ) : (
               <ActionIcon
@@ -647,7 +647,7 @@ export default function RecordsScreen({
                 onClick={closeArchiveScreen}
                 aria-label="Назад"
               >
-                <IconArrowLeft size={22} />
+                <IconArrowLeft size={24} />
               </ActionIcon>
             )}
             <Title order={3} className="recordsScreenTitle">
@@ -662,7 +662,7 @@ export default function RecordsScreen({
                 onClick={toggleSelectAll}
                 aria-label={allSelected ? 'Снять выделение' : 'Отметить все'}
               >
-                <IconListCheck size={22} />
+                <IconListCheck size={24} />
               </ActionIcon>
             ) : (
               <ArchiveRetentionMenu

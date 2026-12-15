@@ -5,8 +5,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: var(--mantine-radius-sm);
@@ -35,17 +35,17 @@
 
 .recordsBadge {
   position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 13px;
-  height: 13px;
-  padding: 0 3px;
-  border-radius: 999px;
+  top: -2px;
+  right: -2px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 2px;
+  border-radius: 1000px;
   background: var(--mantine-color-blue-filled);
   color: var(--mantine-color-white);
   font-size: 9px;
   font-weight: 700;
-  line-height: 13px;
+  line-height: 12px;
   text-align: center;
 }
 
@@ -88,12 +88,12 @@
    различались бы по высоте. */
 .recordsFilter.recordsFilter,
 .recordsEditorKind.recordsEditorKind {
-  padding: 2.5px;
+  padding: 2px;
 }
 
 .recordsFilter .mantine-SegmentedControl-label,
 .recordsEditorKind .mantine-SegmentedControl-label {
-  padding: 2.5px 8px;
+  padding: 2px 8px;
   font-size: 15px;
 }
 
@@ -154,7 +154,7 @@
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;
-  margin: 5px 5px 0 0;
+  margin: 4px 4px 0 0;
 }
 
 /* У архива иконка меньше кнопки, поэтому общий сдвиг от угла 36px-бокса
@@ -261,7 +261,7 @@
   align-self: flex-start;
   margin: 4px 0 0 28px;
   font-size: 12px;
-  line-height: 18px;
+  line-height: 20px;
   color: var(--mantine-color-dimmed);
 }
 
@@ -269,7 +269,7 @@
    поэтому акцентный (синий) фон, как у выбранного дня в расписании */
 .recordsDeadlineUrgent {
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: 1000px;
   background: var(--mantine-color-blue-filled);
   color: var(--mantine-color-white);
   font-weight: 600;
@@ -283,14 +283,14 @@
 
 .recordsArchivedIcon {
   flex-shrink: 0;
-  margin-top: 3px;
+  margin-top: 2px;
   color: var(--mantine-color-dimmed);
 }
 
 /* Заметка без чекбокса: иконка занимает его место, чтобы тексты не съезжали */
 .recordsNoteIcon {
   flex-shrink: 0;
-  margin-top: 3px;
+  margin-top: 2px;
   color: var(--mantine-color-dimmed);
 }
 
@@ -311,8 +311,8 @@
   flex-shrink: 0;
   width: 16px;
   height: 16px;
-  margin-top: 3px;
-  border: 1.5px solid var(--mantine-color-default-border);
+  margin-top: 2px;
+  border: 2px solid var(--mantine-color-default-border);
   border-radius: 50%;
   color: var(--mantine-color-white);
 }
@@ -403,14 +403,14 @@
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
-  margin: 6px 0 0 28px;
+  margin: 8px 0 0 28px;
 }
 
 .recordsArchiveBar {
   position: relative;
   flex: 1;
   height: 4px;
-  border-radius: 999px;
+  border-radius: 1000px;
   background: var(--mantine-color-default-hover);
   overflow: hidden;
 }
@@ -504,7 +504,7 @@
   width: fit-content;
   max-width: 100%;
   margin: 4px 0;
-  padding: 3px 6px;
+  padding: 2px 8px;
   border: none;
   border-radius: var(--mantine-radius-sm);
   background: var(--mantine-color-default-hover);
@@ -607,7 +607,7 @@
   justify-content: center;
   width: 44px;
   height: 44px;
-  margin-top: -22px;
+  transform: translateY(-50%);
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -680,7 +680,7 @@
 .recordsEditorDeadline {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 13px;
   line-height: 20px;
   color: var(--mantine-color-dimmed);
@@ -691,8 +691,8 @@
    клика по строке — без скачка текста влево-вправо. */
 .recordsEditorDeadlineIcon {
   display: inline-flex;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   opacity: 0;
   transition: opacity 0.12s ease;
 }
@@ -733,7 +733,7 @@
 /* На 20% выше стандартной кнопки размера sm (2.25rem): крупная цель внизу
    экрана. Ту же высоту держит панель инструментов редактора. */
 .recordsNewTaskBtn.recordsNewTaskBtn {
-  height: calc(2.7rem * var(--mantine-scale));
+  height: calc(2.75rem * var(--mantine-scale));
   border-radius: var(--mantine-radius-xl);
 }
 
@@ -742,7 +742,7 @@
 .recordsEditorToolbar {
   display: flex;
   /* Высота как у кнопки «Добавить» в списке */
-  height: calc(2.7rem * var(--mantine-scale));
+  height: calc(2.75rem * var(--mantine-scale));
   align-items: center;
   gap: 2px;
   padding: 0 4px;
@@ -760,9 +760,9 @@
   flex: 1;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 9px 6px;
+  padding: 8px;
   border: none;
   border-radius: var(--mantine-radius-xl);
   background: transparent;
@@ -812,8 +812,8 @@
   display: inline-block;
   width: 16px;
   height: 16px;
-  margin-right: 6px;
-  border: 1.5px solid var(--mantine-color-gray-5);
+  margin-right: 8px;
+  border: 2px solid var(--mantine-color-gray-5);
   border-radius: 4px;
   vertical-align: -2px;
   cursor: pointer;
@@ -904,7 +904,7 @@
 .recordsEditorFile {
   gap: 4px;
   max-width: 220px;
-  padding: 3px 4px 3px 6px;
+  padding: 2px 4px 2px 8px;
   border-radius: var(--mantine-radius-sm);
   background: var(--mantine-color-default-hover);
   font-size: 11px;
@@ -942,16 +942,16 @@
   position: absolute;
   top: 2px;
   right: 2px;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: rgb(0 0 0 / 55%);
   color: #fff;
 }
 
 .recordsEditorChipRemove {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   color: var(--mantine-color-dimmed);
 }
 
@@ -1094,10 +1094,10 @@
 
 .recordsCardCheck {
   display: inline-block;
-  width: 14px;
-  height: 14px;
-  margin-right: 6px;
-  border: 1.5px solid var(--mantine-color-gray-5);
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  border: 2px solid var(--mantine-color-gray-5);
   border-radius: 4px;
   vertical-align: -2px;
 }
@@ -1110,8 +1110,8 @@
 .recordsCardCheckOn::after {
   content: '';
   display: block;
-  width: 3px;
-  height: 7px;
+  width: 4px;
+  height: 8px;
   margin: 1px auto 0;
   border: solid #fff;
   border-width: 0 2px 2px 0;

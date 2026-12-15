@@ -244,7 +244,7 @@ export default function PaneRows({
               />
             )}
             {rowMenu && (
-              <Menu position="top-end" width={230} classNames={{ dropdown: 'pairMenu' }}>
+              <Menu position="top-end" width={232} classNames={{ dropdown: 'pairMenu' }}>
                 <Menu.Target>
                   <button type="button" className="groupMenuBtn" aria-label="Действия пары">
                     <IconDotsVertical size={16} />

@@ -408,8 +408,8 @@ export default function Timetable({ recordsEnabled = false, recordsSel }: Timeta
 
       {/* Всплывающее уведомление об ошибке обновления — скрывается через 10 секунд */}
       {toastVisible && (
-        <Group className="errorToast" gap={6} align="center">
-          <IconAlertCircle size={18} />
+        <Group className="errorToast" gap={8} align="center">
+          <IconAlertCircle size={20} />
           <Text size="sm">Не удалось обновить данные.</Text>
         </Group>
       )}

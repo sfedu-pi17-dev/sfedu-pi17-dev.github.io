@@ -23,7 +23,7 @@ export default function TimeRange({ value, highlight, breakTime }: TimeRangeProp
       {end && <span className={highlightEnd ? 'timeEnd timeActive' : 'timeEnd'}>{end}</span>}
       {breakTime && (
         <span className="timeBreakInline">
-          <IconCoffee size={10} stroke={1.8} />
+          <IconCoffee size={12} stroke={1.8} />
           {breakTime}
         </span>
       )}

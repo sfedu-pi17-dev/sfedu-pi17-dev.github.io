@@ -16,7 +16,7 @@ export default function ArchiveRetentionMenu({
   onChangeRetention,
 }: ArchiveRetentionMenuProps) {
   return (
-    <Menu width={230} position="bottom-end">
+    <Menu width={232} position="bottom-end">
       <Menu.Target>
         <ActionIcon
           variant="subtle"
@@ -33,7 +33,7 @@ export default function ArchiveRetentionMenu({
         {ARCHIVE_RETENTION_OPTIONS.map((option) => (
           <Menu.Item
             key={option.value}
-            rightSection={retention === option.value ? <IconCheck size={14} /> : null}
+            rightSection={retention === option.value ? <IconCheck size={16} /> : null}
             color={retention === option.value ? 'blue' : undefined}
             onClick={() => onChangeRetention(option.value)}
           >
