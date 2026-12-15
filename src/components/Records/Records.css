@@ -80,8 +80,18 @@
   margin: 5px 5px 0 0;
 }
 
+/* У архива иконка меньше кнопки, поэтому общий сдвиг от угла 36px-бокса
+   оставлял бейдж висеть в стороне — прижимаем его к самому глифу. */
 .recordsArchiveBtn .recordsBadge {
+  top: 2px;
+  right: 2px;
   pointer-events: none;
+}
+
+/* В шапке кнопка стоит в ряду ActionIcon'ов: сдвиг, подобранный для строки
+   фильтров, здесь только смещал бы её с общей оси. */
+.recordsScreenHeader .recordsArchiveBtn {
+  margin: 0;
 }
 
 /* Каждая заметка — отдельная карточка на серой подложке экрана; у самого списка
@@ -261,6 +271,7 @@
 }
 
 .recordsPinnedLayout {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -284,8 +295,8 @@
   z-index: 5000;
   overflow: hidden;
   color: var(--mantine-color-text);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
+  word-break: break-word;
   pointer-events: none;
 }
 
@@ -558,6 +569,7 @@
 }
 
 .recordsEditorTitle {
+  display: block;
   width: 100%;
   padding: 0;
   border: none;
@@ -567,6 +579,11 @@
   font-size: 24px;
   font-weight: 700;
   line-height: 1.25;
+  /* Высоту задаёт JS по содержимому, полоса прокрутки у поля не нужна. */
+  overflow: hidden;
+  resize: none;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .recordsEditorTitle::placeholder {

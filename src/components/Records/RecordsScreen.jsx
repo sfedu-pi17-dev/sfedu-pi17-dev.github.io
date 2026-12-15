@@ -11,12 +11,20 @@ import {
   kindCounts,
 } from '@/pkg/records.js';
 import { useBackScreen } from '@/hooks/useBackScreen.js';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh.js';
+import PullToRefreshSpinner from '@/components/PullToRefresh/index.jsx';
 import RecordCard from './RecordCard.jsx';
 import RecordEditor from './RecordEditor.jsx';
 import RecordsImageViewer from './RecordsImageViewer.jsx';
 import RecordsConfirmDialog from './RecordsConfirmDialog.jsx';
 import ArchiveRetentionMenu from './ArchiveRetentionMenu.jsx';
 import './Records.css';
+
+// Обновление — та же полная перезагрузка страницы, что и на расписании: она
+// заново тянет CSV и статику, а записи после неё читаются из IndexedDB.
+const reloadPage = () => {
+  setTimeout(() => window.location.reload(), 400);
+};
 
 // Индекс вставки — число чужих карточек, чья видимая середина выше пальца;
 // так он сразу совпадает с позицией в массиве активных записей (0..n-1).
@@ -76,6 +84,11 @@ export default function RecordsScreen({
   // Запрос на удаление живёт отдельным слоем: системный «назад» и Esc закрывают
   // именно подтверждение, а не экран дисциплины.
   const [deleteRequest, openDeleteConfirm, closeDeleteConfirm] = useBackScreen();
+
+  // Свайп-обновление есть на обоих экранах со списком. Свои экземпляры хука —
+  // чтобы индикатор одного экрана не оставался оттянутым при открытии другого.
+  const listPull = usePullToRefresh(reloadPage);
+  const archivePull = usePullToRefresh(reloadPage);
 
   // Режим сортировки: долгое нажатие на карточке включает его, карточка едет за
   // пальцем, соседние разъезжаются, отпускание фиксирует порядок. sortRef нужен
@@ -144,6 +157,7 @@ export default function RecordsScreen({
             left: rect.left,
             top: rect.top,
             width: rect.width,
+            height: rect.height,
             fontSize: parseFloat(style.fontSize) || 17,
             fontWeight: style.fontWeight || '700',
             lineHeight: style.lineHeight,
@@ -335,6 +349,30 @@ export default function RecordsScreen({
     return index >= sort.targetIndex && index < sort.fromIndex ? sort.step : 0;
   };
 
+  // Архив — отдельный экран, а не фильтр, поэтому он отдельная кнопка. Рядом с
+  // табами ему место в строке фильтров, а если табов нет, строка схлопнулась бы
+  // до одной кнопки — тогда показываем архив в шапке.
+  const archiveButton =
+    archivedItems.length > 0 ? (
+      <span className="recordsArchiveBtn">
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          size={36}
+          onClick={() => {
+            exitSelection();
+            openArchive(true);
+          }}
+          aria-label={`Архив: ${archivedItems.length}`}
+        >
+          <IconArchive size={22} />
+        </ActionIcon>
+        <span className="recordsBadge" aria-hidden="true">
+          {archivedItems.length > 9 ? '9+' : archivedItems.length}
+        </span>
+      </span>
+    ) : null;
+
   return (
     <>
       <Modal
@@ -358,6 +396,7 @@ export default function RecordsScreen({
             <Title order={3} className="recordsScreenTitle" title={discipline || ''}>
               {discipline || ''}
             </Title>
+            {!showFilter && archiveButton}
           </Group>
         }
         classNames={{
@@ -369,43 +408,24 @@ export default function RecordsScreen({
         {discipline && (
           <>
             <div className="recordsPinnedLayout">
-              <div className="recordsPinnedScroll">
-                {(showFilter || archivedItems.length > 0) && (
+              <PullToRefreshSpinner {...listPull} />
+              {/* Во время сортировки жест принадлежит перетаскиваемой карточке:
+                  иначе тяга вниз у верхнего края запускала бы обновление. */}
+              <div className="recordsPinnedScroll" {...(sort ? {} : listPull.handlers)}>
+                {showFilter && (
                   <div className="recordsFilterRow">
-                    {showFilter && (
-                      <SegmentedControl
-                        className="recordsFilter"
-                        fullWidth
-                        withItemsBorders={false}
-                        size="xs"
-                        radius="xl"
-                        value={filterValue}
-                        onChange={setFilter}
-                        data={filterData}
-                        aria-label="Показать записи"
-                      />
-                    )}
-                    {archivedItems.length > 0 && (
-                      // Архив — отдельный экран, а не фильтр, поэтому рядом с табами
-                      // он отдельная кнопка, а не ещё один сегмент переключателя.
-                      <span className="recordsArchiveBtn">
-                        <ActionIcon
-                          variant="subtle"
-                          color="gray"
-                          size={36}
-                          onClick={() => {
-                            exitSelection();
-                            openArchive(true);
-                          }}
-                          aria-label={`Архив: ${archivedItems.length}`}
-                        >
-                          <IconArchive size={22} />
-                        </ActionIcon>
-                        <span className="recordsBadge" aria-hidden="true">
-                          {archivedItems.length > 9 ? '9+' : archivedItems.length}
-                        </span>
-                      </span>
-                    )}
+                    <SegmentedControl
+                      className="recordsFilter"
+                      fullWidth
+                      withItemsBorders={false}
+                      size="xs"
+                      radius="xl"
+                      value={filterValue}
+                      onChange={setFilter}
+                      data={filterData}
+                      aria-label="Показать записи"
+                    />
+                    {archiveButton}
                   </div>
                 )}
                 {/* Список без внешнего контейнера: каждая запись — своя карточка */}
@@ -521,7 +541,9 @@ export default function RecordsScreen({
         }}
       >
         <div className="recordsPinnedLayout">
-          <div className="recordsPinnedScroll">
+          <PullToRefreshSpinner {...archivePull} />
+          {/* В режиме выделения свайп относится к выбору карточек, а не к обновлению. */}
+          <div className="recordsPinnedScroll" {...(selectionMode ? {} : archivePull.handlers)}>
             {archivedItems.length ? (
               <div className="recordsList">
                 {archivedItems.map((item) => (

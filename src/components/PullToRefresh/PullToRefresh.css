@@ -1,0 +1,44 @@
+/* Стрелочка-индикатор: маленькая, сверху по центру. Едет вниз за пальцем (translateY = pull)
+   и крутится по часовой по мере тяги (spin в инлайне). При перезагрузке угол уже не двигаем —
+   крутит CSS-анимация .ptrArrow.ptrSpinning, чтобы не перерендеривать экран на кадре. */
+.ptrSpinner {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Кружок-подложка тёмно-серый, сама стрелка белая (currentColor из svg). Кружок вращается
+   вместе со стрелкой, но он симметричный — заметно крутится только стрелка.
+   transition на откат задаётся инлайном по settling (см. JSX): во время тяги его нет
+   (следуем за пальцем 1:1), при отпускании — плавный откат. */
+.ptrArrow {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #191919;
+  border-radius: 50%;
+  color: #fff;
+}
+
+/* Непрерывное вращение стрелки при перезагрузке. Стартует с угла тяги (--ptr-spin-from задан
+   инлайном), крутится по часовой бесконечно. Идёт на compositor-треде — JS не перерендеривает
+   экран на каждом кадре, из-за чего стрелка раньше замирала. */
+@keyframes ptrSpin {
+  from {
+    transform: rotate(var(--ptr-spin-from, 0deg));
+  }
+  to {
+    transform: rotate(calc(var(--ptr-spin-from, 0deg) + 360deg));
+  }
+}
+
+.ptrArrow.ptrSpinning {
+  animation: ptrSpin 0.6s linear infinite;
+}

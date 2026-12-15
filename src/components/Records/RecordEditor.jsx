@@ -34,6 +34,7 @@ import {
   elementRect,
   findEditorContent,
   findListPaper,
+  nextFrame,
   prefersReducedMotion,
   stackListAboveEditor,
 } from './editorTransition.js';
@@ -822,9 +823,16 @@ export default function RecordEditor({
     const flyEnd = flyStart + MOVE_MS;
     if (origin && titleTarget) {
       const clone = transition.flyTitle(origin, origin.text || item?.title || '', origin);
-      const titleFontSize = parseFloat(getComputedStyle(titleElement).fontSize);
-      const scale = titleFontSize && origin.fontSize ? titleFontSize / origin.fontSize : 1;
-      transition.flyTo(clone, origin, titleTarget, scale, flyStart);
+      const titleFontSize = parseFloat(getComputedStyle(titleElement).fontSize) || 24;
+      transition.flyTo(
+        clone,
+        origin,
+        titleTarget,
+        origin.fontSize || titleFontSize,
+        titleFontSize,
+        flyStart,
+        { clampHeight: origin.height ? 'natural' : null },
+      );
       transition.flyOpacity(clone, flyEnd);
     }
     const titleReveal = animate(titleElement, [{ opacity: 0 }, { opacity: 1 }], {
@@ -885,10 +893,13 @@ export default function RecordEditor({
   // список, и в конце заголовки меняются местами. useBackScreen ждёт этот
   // promise, поэтому слой не пропадёт раньше времени (работает и при системном
   // «назад»).
-  const playClose = useCallback(() => {
+  const playClose = useCallback(async () => {
     // Любой выход — это сохранение: отдельной галочки в шапке больше нет.
     saveNote();
     if (prefersReducedMotion()) return undefined;
+    // Новая запись добавляется в список только сейчас; без отрисованной
+    // карточки копия заголовка летела бы в пустоту и анимация ломалась.
+    if (!item?.id) await nextFrame();
     const content = findEditorContent(bodyRef.current);
     const titleElement = titleInputRef.current;
     if (!content) return undefined;
@@ -939,10 +950,25 @@ export default function RecordEditor({
     const flyEnd = flyStart + MOVE_MS;
     if (clone && titleRect && titleStyle) {
       // Без цели (карточки нет в списке) копия уходит чуть вниз, как бы в список.
-      const to = target || { left: titleRect.left, top: titleRect.top + 60 };
+      const to = target || {
+        left: titleRect.left,
+        top: titleRect.top + 60,
+        width: titleRect.width,
+        height: titleRect.height,
+      };
       const cardFontSize = cardTitle ? parseFloat(getComputedStyle(cardTitle).fontSize) : 0;
       const titleFontSize = parseFloat(titleStyle.fontSize) || 24;
-      transition.flyTo(clone, titleRect, to, cardFontSize ? cardFontSize / titleFontSize : 1, flyStart);
+      // Высоту подрезаем, только если летит сам заголовок: у пустого заголовка
+      // копия показывает текст карточки и не должна обрезаться одной строкой.
+      transition.flyTo(
+        clone,
+        titleRect,
+        to,
+        titleFontSize,
+        cardFontSize || origin?.fontSize || titleFontSize,
+        flyStart,
+        { clampHeight: titleElement?.value.trim() ? 'box' : null },
+      );
     }
 
     // Фаза 2: список появляется уже после того, как копия встала на своё место.
@@ -1563,6 +1589,23 @@ export default function RecordEditor({
     if (currentRef.current) currentRef.current = { ...currentRef.current, title: value };
   };
 
+  // Заголовок — textarea в одну строку по умолчанию: высоту растягиваем по
+  // содержимому, чтобы длинное название переносилось, а не уезжало за край.
+  const resizeTitle = useCallback(() => {
+    const element = titleInputRef.current;
+    if (!element) return;
+    element.style.height = 'auto';
+    element.style.height = `${element.scrollHeight}px`;
+  }, []);
+
+  useLayoutEffect(resizeTitle, [title, opened, resizeTitle]);
+
+  // Enter в заголовке не создаёт новую строку: карточка показывает заголовок
+  // одним абзацем, а перенос на экране и так даёт сам textarea.
+  const handleTitleKeyDown = (event) => {
+    if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
+  };
+
   const handleDeadlineChange = (event) => {
     const value = event.currentTarget.value;
     beginAction('deadline');
@@ -1707,12 +1750,14 @@ export default function RecordEditor({
               ]}
               aria-label="Вид записи"
             />
-            <input
+            <textarea
               ref={titleInputRef}
               className="recordsEditorTitle"
               placeholder="Заголовок"
               value={title}
               onChange={handleTitleChange}
+              onKeyDown={handleTitleKeyDown}
+              rows={1}
               aria-label="Заголовок"
             />
             {/* У заметки нет выполнения, поэтому дедлайн ей ни к чему и в

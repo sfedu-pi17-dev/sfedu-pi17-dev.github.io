@@ -29,6 +29,13 @@ function slowTiming(options) {
   };
 }
 
+// Новый блок попадает в список после сохранения, но React ещё не успевает его
+// отрисовать к моменту запуска анимации. Ждём кадр, чтобы у копии заголовка
+// была настоящая карточка-цель.
+export function nextFrame() {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
 export function prefersReducedMotion() {
   return (
     typeof window.matchMedia === 'function' &&
@@ -47,7 +54,9 @@ export function findListPaper() {
 export function elementRect(element) {
   if (!element) return null;
   const rect = element.getBoundingClientRect();
-  return rect.width ? { left: rect.left, top: rect.top, width: rect.width } : null;
+  return rect.width
+    ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+    : null;
 }
 
 // Карточка задания в списке: по id для существующего, по тексту — для нового,
@@ -77,10 +86,11 @@ function makeFlyTitle(rect, text, style) {
   element.style.width = `${rect.width}px`;
   element.style.fontSize = `${style.fontSize}px`;
   element.style.fontWeight = style.fontWeight;
-  element.style.lineHeight = style.lineHeight || '';
-  // Масштаб считаем от левого верхнего угла: тогда left/top цели задают место,
-  // куда приезжает угол копии, и совпадение с заголовком остаётся точным.
-  element.style.transformOrigin = '0 0';
+  // line-height задаём безразмерным: при анимации font-size межстрочный
+  // интервал должен расти вместе со шрифтом, иначе строки наедут друг на друга.
+  const lineHeight = parseFloat(style.lineHeight);
+  element.style.lineHeight =
+    lineHeight && style.fontSize ? String(lineHeight / style.fontSize) : '';
   document.body.appendChild(element);
   return element;
 }
@@ -138,20 +148,60 @@ export function createTransition() {
     return animation;
   };
 
-  // Копия едет углом в угол: у неё transform-origin в левом верхнем углу, а
-  // left/top заданы по исходному месту, поэтому смещение цели точно совпадает
-  // с местом заголовка, а scale — с разницей размеров шрифта.
-  const flyTo = (clone, from, to, scale, delay) =>
-    animate(
+  // Высота, которая нужна тексту копии при заданной ширине и кегле. Меряем на
+  // самой копии: у неё та же разметка и межстрочный интервал, что и у заголовка.
+  const naturalHeightAt = (clone, width, fontSize) => {
+    const previousWidth = clone.style.width;
+    const previousFontSize = clone.style.fontSize;
+    clone.style.width = `${width}px`;
+    clone.style.fontSize = `${fontSize}px`;
+    const height = clone.getBoundingClientRect().height;
+    clone.style.width = previousWidth;
+    clone.style.fontSize = previousFontSize;
+    return height;
+  };
+
+  // Копия едет углом в угол. Ширину и размер шрифта анимируем, а не масштабируем
+  // через scale: при масштабе переносы строк оставались бы прежними, и
+  // многострочный заголовок в полёте выглядел бы однострочным. Пока ширина и
+  // кегль меняются, текст перестраивается непрерывно и в конце совпадает с
+  // настоящим заголовком. clampHeight подрезает копию по высоте, как карточка:
+  // 'natural' — раскрыться до полной высоты текста, 'box' — сжаться до высоты
+  // видимого заголовка карточки.
+  const flyTo = (
+    clone,
+    from,
+    to,
+    fromFontSize,
+    toFontSize,
+    delay,
+    { clampHeight = null } = {},
+  ) => {
+    const endHeight =
+      clampHeight === 'natural'
+        ? naturalHeightAt(clone, to.width, toFontSize)
+        : clampHeight === 'box'
+          ? to.height
+          : null;
+    return animate(
       clone,
       [
-        { transform: 'translate(0, 0) scale(1)' },
         {
-          transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${scale})`,
+          transform: 'translate(0, 0)',
+          width: `${from.width}px`,
+          fontSize: `${fromFontSize}px`,
+          ...(endHeight === null ? {} : { height: `${from.height}px` }),
+        },
+        {
+          transform: `translate(${to.left - from.left}px, ${to.top - from.top}px)`,
+          width: `${to.width}px`,
+          fontSize: `${toFontSize}px`,
+          ...(endHeight === null ? {} : { height: `${endHeight}px` }),
         },
       ],
       { duration: MOVE_MS, delay, easing: FLY_EASING },
     );
+  };
 
   const settled = () =>
     Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
