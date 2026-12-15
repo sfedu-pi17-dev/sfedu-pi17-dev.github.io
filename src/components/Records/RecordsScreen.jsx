@@ -370,44 +370,44 @@ export default function RecordsScreen({
           <>
             <div className="recordsPinnedLayout">
               <div className="recordsPinnedScroll">
-                <div className="recordsFilterRow">
-                  {showFilter && (
-                    <SegmentedControl
-                      className="recordsFilter"
-                      fullWidth
-                      withItemsBorders={false}
-                      size="xs"
-                      radius="xl"
-                      value={filterValue}
-                      onChange={setFilter}
-                      data={filterData}
-                      aria-label="Показать записи"
-                    />
-                  )}
-                  {/* Архив — отдельный экран, а не фильтр, поэтому рядом с табами
-                      он отдельная кнопка, а не ещё один сегмент переключателя. */}
-                  <span className="recordsArchiveBtn">
-                    <ActionIcon
-                      variant="subtle"
-                      color="gray"
-                      size={36}
-                      onClick={() => {
-                        exitSelection();
-                        openArchive(true);
-                      }}
-                      aria-label={
-                        archivedItems.length ? `Архив: ${archivedItems.length}` : 'Архив'
-                      }
-                    >
-                      <IconArchive size={22} />
-                    </ActionIcon>
+                {(showFilter || archivedItems.length > 0) && (
+                  <div className="recordsFilterRow">
+                    {showFilter && (
+                      <SegmentedControl
+                        className="recordsFilter"
+                        fullWidth
+                        withItemsBorders={false}
+                        size="xs"
+                        radius="xl"
+                        value={filterValue}
+                        onChange={setFilter}
+                        data={filterData}
+                        aria-label="Показать записи"
+                      />
+                    )}
                     {archivedItems.length > 0 && (
-                      <span className="recordsBadge" aria-hidden="true">
-                        {archivedItems.length > 9 ? '9+' : archivedItems.length}
+                      // Архив — отдельный экран, а не фильтр, поэтому рядом с табами
+                      // он отдельная кнопка, а не ещё один сегмент переключателя.
+                      <span className="recordsArchiveBtn">
+                        <ActionIcon
+                          variant="subtle"
+                          color="gray"
+                          size={36}
+                          onClick={() => {
+                            exitSelection();
+                            openArchive(true);
+                          }}
+                          aria-label={`Архив: ${archivedItems.length}`}
+                        >
+                          <IconArchive size={22} />
+                        </ActionIcon>
+                        <span className="recordsBadge" aria-hidden="true">
+                          {archivedItems.length > 9 ? '9+' : archivedItems.length}
+                        </span>
                       </span>
                     )}
-                  </span>
-                </div>
+                  </div>
+                )}
                 {/* Список без внешнего контейнера: каждая запись — своя карточка */}
                 {visible.length ? (
                   <div
