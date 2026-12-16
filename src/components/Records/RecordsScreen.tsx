@@ -13,6 +13,7 @@ import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import BlocksSection from '@/components/Blocks/BlocksSection';
 import PullToRefreshSpinner from '@/components/PullToRefresh';
+import SectionTitle from '@/components/SectionTitle/SectionTitle';
 import { useBackScreen } from '@/hooks/useBackScreen';
 import { useItemShare } from '@/hooks/useItemShare';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
@@ -626,6 +627,7 @@ export default function RecordsScreen({
                 {...(sort ? {} : listPull.handlers)}
               >
                 <BlocksSection discipline={discipline} teacher={teacher} />
+                <SectionTitle>Записи</SectionTitle>
                 {showFilter && (
                   <div className="recordsFilterRow">
                     <SegmentedControl

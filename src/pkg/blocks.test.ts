@@ -9,7 +9,11 @@ import {
   createNoteBlock,
   createTextBlock,
   dayVisitCount,
+  DEFAULT_TEACHER_BLOCK_ID,
+  ensureTeacherBlock,
+  isTeacherBlock,
   moveBlock,
+  removeBlock,
   removeVisits,
   resetVisits,
   sanitizeAttendanceBlock,
@@ -354,6 +358,41 @@ describe('sanitizeBlocksMap', () => {
 });
 
 describe('блок-заметка', () => {
+  it('всегда оставляет минимум один блок «Препод»', () => {
+    const empty = ensureTeacherBlock([]);
+    expect(empty).toHaveLength(1);
+    expect(isTeacherBlock(empty[0])).toBe(true);
+    expect(empty[0]).toMatchObject({
+      id: DEFAULT_TEACHER_BLOCK_ID,
+      type: 'text',
+      variant: 'teacher',
+      title: 'Препод',
+      text: '',
+    });
+
+    const note = createNoteBlock('n1', { text: 'конспект' });
+    expect(ensureTeacherBlock([note]).map((block) => block.id)).toEqual([
+      DEFAULT_TEACHER_BLOCK_ID,
+      'n1',
+    ]);
+
+    const existingTeacher = createTextBlock('t1', 'teacher', {
+      title: 'Препод',
+      text: 'Иванов Иван Иванович',
+    });
+    const list = [note, existingTeacher];
+    expect(ensureTeacherBlock(list)).toBe(list);
+  });
+
+  it('не даёт удалить последний блок «Препод», но разрешает удалить лишний', () => {
+    const [defaultTeacher, note] = ensureTeacherBlock([createNoteBlock('n1', { text: 'x' })]);
+    expect(removeBlock([defaultTeacher, note], defaultTeacher.id)).toEqual([defaultTeacher, note]);
+    expect(removeBlock([defaultTeacher, note], 'n1')).toEqual([defaultTeacher]);
+
+    const extraTeacher = createTextBlock('t2', 'teacher', { title: 'Препод', text: 'Петров' });
+    expect(removeBlock([defaultTeacher, extraTeacher], extraTeacher.id)).toEqual([defaultTeacher]);
+  });
+
   it('создаёт заметку с текстом и вложениями', () => {
     expect(
       createNoteBlock(

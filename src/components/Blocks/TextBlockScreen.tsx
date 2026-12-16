@@ -18,6 +18,8 @@ type TextBlockScreenProps = {
   onSave: (block: TextBlock) => void;
   onDelete: () => void;
   onClose: () => void;
+  // У последнего блока «Препод» удаления нет: он должен остаться у дисциплины.
+  canDelete?: boolean;
 };
 
 const FIELD_LABELS: Readonly<Record<TextBlockVariant, { label: string; placeholder: string }>> =
@@ -36,6 +38,7 @@ export default function TextBlockScreen({
   onSave,
   onDelete,
   onClose,
+  canDelete = true,
 }: TextBlockScreenProps) {
   const blockVariant = block?.variant ?? variant;
   const isTeacher = blockVariant === 'teacher';
@@ -119,13 +122,13 @@ export default function TextBlockScreen({
           {block ? 'Сохранить' : 'Создать блок'}
         </Button>
 
-        {block && !confirmDelete && (
+        {block && canDelete && !confirmDelete && (
           <Button variant="subtle" color="red" onClick={() => setConfirmDelete(true)}>
             Удалить блок
           </Button>
         )}
 
-        {confirmDelete && (
+        {block && canDelete && confirmDelete && (
           <div className="blockConfirm">
             <Text size="sm">Блок будет удалён. Это необратимо.</Text>
             <Group grow gap="sm">

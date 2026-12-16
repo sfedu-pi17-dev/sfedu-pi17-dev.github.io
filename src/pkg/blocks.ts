@@ -19,6 +19,7 @@ export const BLOCK_TYPE_TEXT = 'text';
 export const BLOCK_TYPE_NOTE = 'note';
 export const ATTENDANCE_BLOCK_TITLE = 'Посещаемость';
 export const NOTE_BLOCK_TITLE = 'Заметка';
+export const DEFAULT_TEACHER_BLOCK_ID = 'default-teacher';
 export const MAX_ATTENDANCE_PAIRS = 999;
 
 export const TEXT_BLOCK_TITLES: Readonly<Record<TextBlockVariant, string>> = Object.freeze({
@@ -115,6 +116,26 @@ export function createTextBlock(
   return block;
 }
 
+export function isTeacherBlock(block: Block): block is TextBlock {
+  return block.type === BLOCK_TYPE_TEXT && block.variant === 'teacher';
+}
+
+export function createDefaultTeacherBlock(): TextBlock {
+  return createTextBlock(
+    DEFAULT_TEACHER_BLOCK_ID,
+    'teacher',
+    { title: TEXT_BLOCK_TITLES.teacher, text: '' },
+    0,
+  );
+}
+
+// Блок «Препод» обязателен: если у дисциплины нет ни одного такого блока,
+// подставляем фиксированный, а пользовательский порядок остальных сохраняем.
+export function ensureTeacherBlock(blocks: Block[]): Block[] {
+  if (blocks.some(isTeacherBlock)) return blocks;
+  return [createDefaultTeacherBlock(), ...blocks];
+}
+
 export type NoteBlockDraft = {
   title?: string;
   text?: string;
@@ -174,6 +195,14 @@ export function removeVisits(block: AttendanceBlock, date: string): AttendanceBl
 export function resetVisits(block: AttendanceBlock): AttendanceBlock {
   if (!block.dates.length && !block.initialVisited) return block;
   return { ...block, dates: [], initialVisited: 0 };
+}
+
+// Последний блок «Препод» не удаляется: он обязателен для дисциплины.
+export function removeBlock(blocks: Block[], id: string): Block[] {
+  const target = blocks.find((block) => block.id === id);
+  if (!target) return blocks;
+  if (isTeacherBlock(target) && blocks.filter(isTeacherBlock).length <= 1) return blocks;
+  return blocks.filter((block) => block.id !== id);
 }
 
 // Порядок блоков после перетаскивания. Индекс приходит из позиции пальца среди

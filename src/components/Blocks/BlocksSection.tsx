@@ -9,12 +9,14 @@ import BlockRow from '@/components/Blocks/BlockRow';
 import TextBlockScreen from '@/components/Blocks/TextBlockScreen';
 import RecordEditor from '@/components/Records/RecordEditor';
 import RecordsImageViewer from '@/components/Records/RecordsImageViewer';
+import SectionTitle from '@/components/SectionTitle/SectionTitle';
 import { useBackScreen } from '@/hooks/useBackScreen';
 import { useBlocks } from '@/hooks/useBlocks';
 import {
   attendanceScore,
   attendanceScoreLabel,
   createNoteBlock,
+  isTeacherBlock,
   makeBlockId,
   NOTE_BLOCK_TITLE,
   TEXT_BLOCK_TITLES,
@@ -100,6 +102,7 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
   // не вводит. Если ни у одного трекера нет баллов за пару, остаётся текст блока.
   const score = attendanceScore(blocks);
   const scoreLabel = score ? attendanceScoreLabel(score) : '';
+  const teacherCount = blocks.filter(isTeacherBlock).length;
   const summaryFallback = (block: Block) => {
     if (block.type !== 'text') return undefined;
     return block.variant === 'teacher' ? teacher : scoreLabel;
@@ -311,90 +314,94 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
   };
 
   return (
-    <div ref={listRef} className={sort ? 'blocksSection blocksSectionSorting' : 'blocksSection'}>
-      {blocks.map((block, index) => {
-        const isDragging = Boolean(sort && sort.id === block.id);
-        return (
-          <BlockRow
-            key={block.id}
-            block={block}
-            summaryFallback={summaryFallback(block)}
-            dragging={isDragging}
-            sortOffset={isDragging && sort ? { dx: sort.dx, dy: sort.dy } : null}
-            sortShift={sortShiftFor(index)}
-            onClick={() => openExisting(block)}
-            onSortStart={canSort ? (point) => startSort(block.id, point) : undefined}
-            onSortMove={canSort ? (x, y) => moveSort(block.id, x, y) : undefined}
-            onSortEnd={canSort ? (point) => endSort(block.id, point) : undefined}
+    <>
+      <SectionTitle>Информация</SectionTitle>
+      <div ref={listRef} className={sort ? 'blocksSection blocksSectionSorting' : 'blocksSection'}>
+        {blocks.map((block, index) => {
+          const isDragging = Boolean(sort && sort.id === block.id);
+          return (
+            <BlockRow
+              key={block.id}
+              block={block}
+              summaryFallback={summaryFallback(block)}
+              dragging={isDragging}
+              sortOffset={isDragging && sort ? { dx: sort.dx, dy: sort.dy } : null}
+              sortShift={sortShiftFor(index)}
+              onClick={() => openExisting(block)}
+              onSortStart={canSort ? (point) => startSort(block.id, point) : undefined}
+              onSortMove={canSort ? (x, y) => moveSort(block.id, x, y) : undefined}
+              onSortEnd={canSort ? (point) => endSort(block.id, point) : undefined}
+            />
+          );
+        })}
+        <Menu width={280} position="bottom-start" classNames={{ dropdown: 'blocksMenu' }}>
+          <Menu.Target>
+            <button type="button" className="blocksAdd">
+              <IconPlus size={16} />
+              <span>Добавить блок</span>
+            </button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Label>Тип блока</Menu.Label>
+            {PRESETS.map((preset) => {
+              const Icon = preset.icon;
+              return (
+                <Menu.Item
+                  key={preset.kind}
+                  leftSection={<Icon size={20} />}
+                  onClick={() => startBlock({ kind: preset.kind })}
+                >
+                  <span className="blocksMenuItem">
+                    <span className="blocksMenuItemTitle">{preset.title}</span>
+                    <span className="blocksMenuItemDescription">{preset.description}</span>
+                  </span>
+                </Menu.Item>
+              );
+            })}
+          </Menu.Dropdown>
+        </Menu>
+
+        {textBlock || draftTextVariant ? (
+          <TextBlockScreen
+            block={textBlock}
+            blockId={openedId ?? ''}
+            variant={textBlock?.variant ?? draftTextVariant ?? 'score'}
+            defaultTitle={textBlock?.title ?? TEXT_BLOCK_TITLES[draftTextVariant ?? 'score']}
+            autoTeacher={teacher}
+            autoScore={score}
+            onSave={handleSave}
+            onDelete={handleDelete}
+            onClose={close}
+            canDelete={!textBlock || !isTeacherBlock(textBlock) || teacherCount > 1}
           />
-        );
-      })}
-      <Menu width={280} position="bottom-start" classNames={{ dropdown: 'blocksMenu' }}>
-        <Menu.Target>
-          <button type="button" className="blocksAdd">
-            <IconPlus size={16} />
-            <span>Добавить блок</span>
-          </button>
-        </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Label>Тип блока</Menu.Label>
-          {PRESETS.map((preset) => {
-            const Icon = preset.icon;
-            return (
-              <Menu.Item
-                key={preset.kind}
-                leftSection={<Icon size={20} />}
-                onClick={() => startBlock({ kind: preset.kind })}
-              >
-                <span className="blocksMenuItem">
-                  <span className="blocksMenuItemTitle">{preset.title}</span>
-                  <span className="blocksMenuItemDescription">{preset.description}</span>
-                </span>
-              </Menu.Item>
-            );
-          })}
-        </Menu.Dropdown>
-      </Menu>
+        ) : openedId && (attendanceBlock || draftKind === 'attendance') ? (
+          <AttendanceScreen
+            block={attendanceBlock}
+            blockId={openedId}
+            onSave={handleSave}
+            onDelete={handleDelete}
+            onClose={close}
+          />
+        ) : null}
 
-      {textBlock || draftTextVariant ? (
-        <TextBlockScreen
-          block={textBlock}
-          blockId={openedId ?? ''}
-          variant={textBlock?.variant ?? draftTextVariant ?? 'score'}
-          defaultTitle={textBlock?.title ?? TEXT_BLOCK_TITLES[draftTextVariant ?? 'score']}
-          autoTeacher={teacher}
-          autoScore={score}
-          onSave={handleSave}
-          onDelete={handleDelete}
-          onClose={close}
+        <RecordEditor
+          opened={noteOpen}
+          item={noteItem}
+          origin={null}
+          exitRef={editorExitRef}
+          variant="block"
+          onSave={handleSaveNote}
+          onOpenImage={openImage}
+          onDelete={noteBlock ? handleDelete : undefined}
+          onClose={closeNoteEditor}
         />
-      ) : openedId && (attendanceBlock || draftKind === 'attendance') ? (
-        <AttendanceScreen
-          block={attendanceBlock}
-          blockId={openedId}
-          onSave={handleSave}
-          onDelete={handleDelete}
-          onClose={close}
+
+        <RecordsImageViewer
+          attachment={viewedPhoto?.attachment}
+          photos={viewedPhoto?.photos}
+          onClose={closePhoto}
         />
-      ) : null}
-
-      <RecordEditor
-        opened={noteOpen}
-        item={noteItem}
-        origin={null}
-        exitRef={editorExitRef}
-        variant="block"
-        onSave={handleSaveNote}
-        onOpenImage={openImage}
-        onDelete={noteBlock ? handleDelete : undefined}
-        onClose={closeNoteEditor}
-      />
-
-      <RecordsImageViewer
-        attachment={viewedPhoto?.attachment}
-        photos={viewedPhoto?.photos}
-        onClose={closePhoto}
-      />
-    </div>
+      </div>
+    </>
   );
 }
