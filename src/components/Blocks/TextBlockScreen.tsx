@@ -104,7 +104,7 @@ export default function TextBlockScreen({
 
         {isTeacher && autoTeacher && !text.trim() && (
           <Text size="xs" c="dimmed">
-            Из расписания: {autoTeacher}
+            Взято из данных расписания
           </Text>
         )}
 

@@ -463,9 +463,6 @@ export default function RecordsScreen({
     return index >= sort.targetIndex && index < sort.fromIndex ? sort.step : 0;
   };
 
-  // Архив — отдельный экран, а не фильтр, поэтому он отдельная кнопка. Рядом с
-  // табами ему место в строке фильтров, а если табов нет, строка схлопнулась бы
-  // до одной кнопки — тогда показываем архив в шапке.
   const shareItemById = (id: string) => {
     const item = items.find((entry) => entry.id === id);
     if (item) void share.shareItem(item);
@@ -517,14 +514,14 @@ export default function RecordsScreen({
         <ActionIcon
           variant="subtle"
           color="gray"
-          size={36}
+          size={28}
           onClick={() => {
             exitSelection();
             openArchive(true);
           }}
           aria-label={`Архив: ${archivedItems.length}`}
         >
-          <IconArchive size={24} />
+          <IconArchive size={20} />
         </ActionIcon>
         <span className="recordsBadge" aria-hidden="true">
           {archivedItems.length > 9 ? '9+' : archivedItems.length}
@@ -605,7 +602,6 @@ export default function RecordsScreen({
             >
               <IconFileImport size={24} />
             </ActionIcon>
-            {!showFilter && archiveButton}
           </Group>
         }
         classNames={{
@@ -627,7 +623,7 @@ export default function RecordsScreen({
                 {...(sort ? {} : listPull.handlers)}
               >
                 <BlocksSection discipline={discipline} teacher={teacher} />
-                <SectionTitle>Записи</SectionTitle>
+                <SectionTitle action={archiveButton}>Записи</SectionTitle>
                 {showFilter && (
                   <div className="recordsFilterRow">
                     <SegmentedControl
@@ -640,7 +636,6 @@ export default function RecordsScreen({
                       data={filterData}
                       aria-label="Показать записи"
                     />
-                    {archiveButton}
                   </div>
                 )}
                 {/* Лента вкладок: активная панель и, пока идёт свайп, соседние —
