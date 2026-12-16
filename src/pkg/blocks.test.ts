@@ -219,40 +219,43 @@ describe('текстовые блоки', () => {
     expect(sanitizeTextBlock({ type: 'other', id: 'x' })).toBeNull();
   });
 
-  it('почта есть только у преподавателя и только валидная', () => {
+  it('контакты есть только у преподавателя и без проверки формата', () => {
     const teacher = createTextBlock('t', 'teacher', {
       title: 'ФИО',
       text: 'Иванов И. И.',
-      email: '  ivanov@sfedu.ru  ',
+      contacts: '  +7 900 000-00-00, telegram: @ivanov  ',
     });
-    expect(teacher.email).toBe('ivanov@sfedu.ru');
+    expect(teacher.contacts).toBe('+7 900 000-00-00, telegram: @ivanov');
     const score = createTextBlock('s', 'score', {
       title: 'Балл',
       text: '78',
-      email: 'ivanov@sfedu.ru',
+      contacts: 'ivanov@sfedu.ru',
     });
-    expect(score.email).toBeUndefined();
-    expect(createTextBlock('t2', 'teacher', { title: '', text: '', email: 'не почта' })).toEqual({
+    expect(score.contacts).toBeUndefined();
+    expect(
+      createTextBlock('t2', 'teacher', { title: '', text: '', contacts: 'как удобно' }),
+    ).toEqual({
       id: 't2',
       type: 'text',
       variant: 'teacher',
       title: 'ФИО преподавателя',
       createdAt: expect.any(Number),
       text: '',
+      contacts: 'как удобно',
     });
   });
 
-  it('чинит почту в сохранённых данных', () => {
+  it('чинит контакты в сохранённых данных', () => {
     expect(
       sanitizeTextBlock({
         id: 't',
         type: 'text',
         variant: 'teacher',
-        email: 'ivanov@sfedu.ru',
+        contacts: '  кабинет 305  ',
       }),
-    ).toMatchObject({ email: 'ivanov@sfedu.ru' });
+    ).toMatchObject({ contacts: 'кабинет 305' });
     expect(
-      sanitizeTextBlock({ id: 't', type: 'text', variant: 'teacher', email: 'мусор' }),
+      sanitizeTextBlock({ id: 't', type: 'text', variant: 'teacher', contacts: '   ' }),
     ).toEqual({
       id: 't',
       type: 'text',
@@ -262,8 +265,11 @@ describe('текстовые блоки', () => {
       text: '',
     });
     expect(
-      sanitizeTextBlock({ id: 't', type: 'text', variant: 'score', email: 'ivanov@sfedu.ru' }),
-    ).not.toHaveProperty('email');
+      sanitizeTextBlock({ id: 't', type: 'text', variant: 'teacher', email: 'ivanov@sfedu.ru' }),
+    ).toMatchObject({ contacts: 'ivanov@sfedu.ru' });
+    expect(
+      sanitizeTextBlock({ id: 't', type: 'text', variant: 'score', contacts: 'ivanov@sfedu.ru' }),
+    ).not.toHaveProperty('contacts');
   });
 });
 

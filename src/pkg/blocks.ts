@@ -77,21 +77,13 @@ export function createAttendanceBlock(
 export type TextBlockDraft = {
   title: string;
   text: string;
-  email?: string;
+  contacts?: string;
 };
 
-// Простая проверка адреса: строже не нужно, почта здесь только для справки.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const MAX_EMAIL_LENGTH = 120;
-
-export function isValidEmail(value: string): boolean {
-  const email = value.trim();
-  return email.length > 0 && email.length <= MAX_EMAIL_LENGTH && EMAIL_PATTERN.test(email);
-}
-
-// Пустая строка — «почты нет»: так её проще держать в форме и не хранить в блоке.
-export function normalizeEmail(value: unknown): string {
-  return typeof value === 'string' && isValidEmail(value) ? value.trim() : '';
+// Контакты — свободный текст: там может быть телефон, почта или мессенджер,
+// поэтому формат не проверяем и только обрезаем пробелы.
+function normalizeContacts(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
 }
 
 export function createTextBlock(
@@ -108,8 +100,8 @@ export function createTextBlock(
     createdAt,
     text: draft.text.trim(),
   };
-  const email = variant === 'teacher' ? normalizeEmail(draft.email) : '';
-  if (email) block.email = email;
+  const contacts = variant === 'teacher' ? normalizeContacts(draft.contacts) : '';
+  if (contacts) block.contacts = contacts;
   return block;
 }
 
@@ -233,8 +225,8 @@ export function sanitizeTextBlock(raw: unknown): TextBlock | null {
     createdAt,
     text: typeof raw.text === 'string' ? raw.text : '',
   };
-  const email = variant === 'teacher' ? normalizeEmail(raw.email) : '';
-  if (email) block.email = email;
+  const contacts = variant === 'teacher' ? normalizeContacts(raw.contacts ?? raw.email) : '';
+  if (contacts) block.contacts = contacts;
   return block;
 }
 

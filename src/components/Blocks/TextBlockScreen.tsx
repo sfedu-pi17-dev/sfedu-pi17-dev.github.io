@@ -3,13 +3,7 @@ import { useState } from 'react';
 
 import BlockScreenShell from '@/components/Blocks/BlockScreenShell';
 import type { AttendanceScore } from '@/pkg/blocks';
-import {
-  attendanceScoreLabel,
-  createTextBlock,
-  isValidEmail,
-  MAX_EMAIL_LENGTH,
-  normalizeEmail,
-} from '@/pkg/blocks';
+import { attendanceScoreLabel, createTextBlock } from '@/pkg/blocks';
 import type { TextBlock, TextBlockVariant } from '@/pkg/types';
 
 type TextBlockScreenProps = {
@@ -49,23 +43,22 @@ export default function TextBlockScreen({
 
   const [title, setTitle] = useState(block?.title ?? defaultTitle);
   const [text, setText] = useState(block?.text ?? '');
-  const [email, setEmail] = useState(block?.email ?? '');
+  const [contacts, setContacts] = useState(block?.contacts ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const field = FIELD_LABELS[blockVariant];
 
-  const emailError = isTeacher && email.trim() && !isValidEmail(email) ? 'Проверьте адрес' : null;
-  const valid = title.trim().length > 0 && !emailError;
+  const valid = title.trim().length > 0;
 
   const save = () => {
     if (!valid) return;
     if (block) {
       const next: TextBlock = { ...block, title: title.trim(), text: text.trim() };
-      const nextEmail = isTeacher ? normalizeEmail(email) : '';
-      if (nextEmail) next.email = nextEmail;
-      else delete next.email;
+      const nextContacts = isTeacher ? contacts.trim() : '';
+      if (nextContacts) next.contacts = nextContacts;
+      else delete next.contacts;
       onSave(next);
     } else {
-      onSave(createTextBlock(blockId, blockVariant, { title, text, email }));
+      onSave(createTextBlock(blockId, blockVariant, { title, text, contacts }));
     }
     onClose();
   };
@@ -87,10 +80,17 @@ export default function TextBlockScreen({
               Баллы из трекера посещаемости
             </Text>
           </div>
+        ) : isTeacher ? (
+          <TextInput
+            label={field.label}
+            placeholder={autoTeacher || field.placeholder}
+            value={text}
+            onChange={(event) => setText(event.currentTarget.value)}
+          />
         ) : (
           <Textarea
             label={field.label}
-            placeholder={isTeacher && autoTeacher ? autoTeacher : field.placeholder}
+            placeholder={field.placeholder}
             value={text}
             autosize
             minRows={2}
@@ -107,15 +107,11 @@ export default function TextBlockScreen({
 
         {isTeacher && (
           <TextInput
-            label="Email"
+            label="Контакты"
             description="Необязательно"
-            placeholder="name@sfedu.ru"
-            type="email"
-            inputMode="email"
-            maxLength={MAX_EMAIL_LENGTH}
-            value={email}
-            error={emailError}
-            onChange={(event) => setEmail(event.currentTarget.value)}
+            placeholder="Почта, телефон или мессенджер"
+            value={contacts}
+            onChange={(event) => setContacts(event.currentTarget.value)}
           />
         )}
 
