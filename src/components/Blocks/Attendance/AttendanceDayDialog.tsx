@@ -23,7 +23,7 @@ export default function AttendanceDayDialog({
       onClose={onClose}
       centered
       radius="lg"
-      zIndex={400}
+      zIndex={450}
       title={date ? formatDay(date) : ''}
     >
       <Stack gap="sm">

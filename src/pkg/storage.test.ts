@@ -30,6 +30,7 @@ import {
   loadRecords,
   loadRecordsEnabled,
   loadScheduleCache,
+  persistDisciplineFiles,
   persistRecords,
   replaceHomeworkData,
   saveArchiveRetention,
@@ -400,6 +401,28 @@ describe('записи в IndexedDB', () => {
 
   it('неизвестный файл -> null', async () => {
     expect(await loadRecordFile('nope')).toBeNull();
+  });
+
+  it('вложение заметки дисциплины хранится отдельно от файлов заданий', async () => {
+    const blob = new Blob(['photo'], { type: 'image/png' });
+    await persistDisciplineFiles([
+      { id: 'note-file', name: 'photo.png', type: 'image/png', size: 5, blob },
+    ]);
+
+    expect((await loadRecordFile('note-file'))?.name).toBe('photo.png');
+    expect(await loadAllRecordFiles()).toEqual([]);
+    expect(await loadHomeworkFiles()).toEqual([]);
+
+    await persistRecords({ Физика: [{ id: '1', text: 'Лаба' }] }, [
+      { id: 'task-file', name: 'task.txt', type: 'text/plain', size: 4, blob: new Blob(['task']) },
+    ]);
+    await clearHomeworkData();
+    expect(await loadRecordFile('note-file')).not.toBeNull();
+    await replaceHomeworkData({}, []);
+    expect(await loadRecordFile('note-file')).not.toBeNull();
+
+    await persistDisciplineFiles([], ['note-file']);
+    expect(await loadRecordFile('note-file')).toBeNull();
   });
 });
 

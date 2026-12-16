@@ -1,4 +1,4 @@
-import { ActionIcon, Group, Modal, SegmentedControl } from '@mantine/core';
+import { ActionIcon, Group, Modal, SegmentedControl, Title } from '@mantine/core';
 import {
   IconArrowBackUp,
   IconArrowForwardUp,
@@ -11,6 +11,7 @@ import {
   IconPaperclip,
   IconPhoto,
   IconShare,
+  IconTrash,
 } from '@tabler/icons-react';
 import type {
   ChangeEvent,
@@ -52,6 +53,7 @@ import {
   type TitleStyle,
 } from './editorTransition';
 import { normalizeStoredHtml } from './legacyMarkup';
+import RecordsConfirmDialog from './RecordsConfirmDialog';
 
 // Невидимый символ после чипа: без него в конце пустого блока некуда поставить
 // курсор, чтобы продолжить печатать после вложения. При сохранении он вырезается.
@@ -312,19 +314,19 @@ function applyStoredBody(
 function fillBody(body: HTMLElement, item: Item | null | undefined, store: AttachmentStore) {
   if (typeof item?.html === 'string' && item.html) {
     applyStoredBody(body, item.html, attachmentsOf(item), store);
-    return;
-  }
-  body.innerHTML = '';
-  for (const segment of noteSegments(item)) {
-    if (segment.type === 'text') {
-      body.appendChild(document.createTextNode(segment.text));
-      continue;
+  } else {
+    body.innerHTML = '';
+    for (const segment of noteSegments(item)) {
+      if (segment.type === 'text') {
+        body.appendChild(document.createTextNode(segment.text));
+        continue;
+      }
+      const attachment = segment.attachment;
+      const record = { metadata: attachment, url: null, blob: null, isNew: false };
+      store.set(attachment.id, record);
+      body.appendChild(createAttachmentElement(record));
+      body.appendChild(document.createTextNode(CARET_PAD));
     }
-    const attachment = segment.attachment;
-    const record = { metadata: attachment, url: null, blob: null, isNew: false };
-    store.set(attachment.id, record);
-    body.appendChild(createAttachmentElement(record));
-    body.appendChild(document.createTextNode(CARET_PAD));
   }
   normalizeLineBreaks(body);
 }
@@ -410,23 +412,28 @@ function lineHasContentBefore(body: HTMLElement, range: Range) {
   return (fragment.textContent ?? '').replaceAll(CARET_PAD, '').trim() !== '';
 }
 
-// Ближайший видимый лист от узла в направлении direction: буква или вложение.
-// Невидимые символы, пустые обёртки и переносы строк удаление проходит
-// насквозь (на переносе браузер заодно съедает первое вложение следующей
-// строки), поэтому их пропускаем и смотрим дальше.
-function edgeLeaf(node: Node | null | undefined, direction: Direction): Node | null {
+type EdgeTarget = { kind: 'text' | 'attachment' | 'break'; node: Node };
+
+// Ближайший видимый узел от узла в направлении direction: буква, перенос строки
+// или вложение. Невидимые символы и пустые обёртки пропускаем, но перенос строки
+// останавливает поиск: Backspace/Delete у пустой строки должен убрать именно её,
+// а не стоящий следом чип.
+function edgeTarget(node: Node | null | undefined, direction: Direction): EdgeTarget | null {
   let current: Node | null = node ?? null;
   while (current) {
     if (
       current.nodeType === Node.TEXT_NODE &&
       (current.nodeValue ?? '').replaceAll(CARET_PAD, '')
     ) {
-      return current;
+      return { kind: 'text', node: current };
     }
-    if (current.nodeType === Node.ELEMENT_NODE && current.nodeName !== 'BR') {
+    if (current.nodeType === Node.ELEMENT_NODE) {
       const element = current as Element;
-      if (element.hasAttribute('data-attachment-id')) return current;
-      const inner = edgeLeaf(
+      if (element.nodeName === 'BR') return { kind: 'break', node: current };
+      if (element.hasAttribute('data-attachment-id')) {
+        return { kind: 'attachment', node: current };
+      }
+      const inner = edgeTarget(
         direction === 'backward' ? current.lastChild : current.firstChild,
         direction,
       );
@@ -439,46 +446,49 @@ function edgeLeaf(node: Node | null | undefined, direction: Direction): Node | n
 
 // Стирание клавиатурой не должно уносить вложения: Backspace у чипа удаляет его
 // целиком, а вернуть файл можно только отменой. Поэтому спрашиваем, что именно
-// удалится, и такое удаление отменяем — вложения убираются крестиком.
-function deletionHitsAttachment(
+// удалится: вложение отменяем (убирается крестиком), перенос строки убираем сами,
+// чтобы браузер заодно не захватил соседний чип.
+function deletionTarget(
   body: HTMLElement | null,
   range: Range | null,
   direction: Direction,
-): boolean {
-  if (!body || !range) return false;
+): EdgeTarget | null {
+  if (!body || !range) return null;
   if (!range.collapsed) {
-    return Boolean(range.cloneContents().querySelector('[data-attachment-id]'));
+    const fragment = range.cloneContents();
+    if (fragment.querySelector('[data-attachment-id]')) {
+      return { kind: 'attachment', node: range.startContainer };
+    }
+    return null;
   }
-  const isAttachment = (leaf: Node | null) =>
-    leaf?.nodeType === Node.ELEMENT_NODE && (leaf as Element).hasAttribute('data-attachment-id');
   let node: Node | null = range.startContainer;
   let offset = range.startOffset;
   while (node) {
-    let leaf: Node | null;
+    let target: EdgeTarget | null;
     if (node.nodeType === Node.TEXT_NODE) {
       const value = node.nodeValue ?? '';
       if (value.replaceAll(CARET_PAD, '')) {
         const atEdge = direction === 'backward' ? offset === 0 : offset === value.length;
         // Курсор внутри слова удаляет букву, до вложения дело не дойдёт.
-        if (!atEdge) return false;
+        if (!atEdge) return null;
       }
-      leaf = edgeLeaf(
+      target = edgeTarget(
         direction === 'backward' ? node.previousSibling : node.nextSibling,
         direction,
       );
     } else {
       const index = direction === 'backward' ? offset - 1 : offset;
-      leaf = edgeLeaf(node.childNodes[index], direction);
+      target = edgeTarget(node.childNodes[index], direction);
     }
-    if (leaf) return isAttachment(leaf);
-    if (node === body) return false;
+    if (target) return target.kind === 'text' ? null : target;
+    if (node === body) return null;
     const parent: Node | null = node.parentNode;
-    if (!parent) return false;
+    if (!parent) return null;
     offset =
       Array.prototype.indexOf.call(parent.childNodes, node) + (direction === 'backward' ? 0 : 1);
     node = parent;
   }
-  return false;
+  return null;
 }
 
 const EMPTY_FORMATS: Formats = { bold: false, italic: false, heading: false, check: false };
@@ -706,6 +716,9 @@ type RecordEditorProps = {
     photos: (Attachment & { previewUrl?: string })[],
   ) => void;
   onClose: () => void;
+  onDelete?: () => void;
+  // Блок-заметка на экране дисциплины: заголовок и тело, без вида записи и дедлайна.
+  variant?: 'record' | 'block';
 };
 
 export default function RecordEditor({
@@ -718,7 +731,11 @@ export default function RecordEditor({
   onShare,
   onOpenImage,
   onClose,
+  onDelete,
+  variant = 'record',
 }: RecordEditorProps) {
+  const isBlock = variant === 'block';
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [kind, setKind] = useState<ItemKind>(ITEM_KIND_TASK);
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -889,7 +906,7 @@ export default function RecordEditor({
     const key = item?.id || 'new';
     if (openedKeyRef.current === key) return undefined;
     openedKeyRef.current = key;
-    if (prefersReducedMotion()) return undefined;
+    if (isBlock || prefersReducedMotion()) return undefined;
 
     const content = findEditorContent(bodyRef.current);
     const titleElement = titleInputRef.current;
@@ -992,7 +1009,7 @@ export default function RecordEditor({
     fadeIn(parts.toolbar, 200, 20);
 
     return transition.finish;
-  }, [opened, item, origin]);
+  }, [opened, item, origin, isBlock]);
 
   // Отдельной кнопки сохранения нет: запись уходит при любом выходе из
   // редактора — по стрелке, Esc и системному «назад». Пустое новое задание не
@@ -1005,7 +1022,6 @@ export default function RecordEditor({
     const { text, attachments } = readBody(body, storeRef.current);
     const html = serializeBody(body);
     const trimmedTitle = title.trim();
-    if (!trimmedTitle && !text) return;
     const kept = new Set(attachments.map((attachment) => attachment.id));
     const removedFileIds = attachmentsOf(item)
       .map((attachment) => attachment.id)
@@ -1016,12 +1032,34 @@ export default function RecordEditor({
         return record?.isNew && record.blob ? { ...attachment, blob: record.blob } : null;
       })
       .filter((file): file is RecordFile => file !== null);
+    if (isBlock) {
+      const hasChecks = Boolean(body.querySelector(`.${CHECK_CLASS}`));
+      if (!text && !attachments.length && !hasChecks) {
+        // Очищенную существующую заметку тоже сохраняем — она должна исчезнуть,
+        // а не остаться прежним текстом после закрытия редактора.
+        if (item) {
+          onSave(
+            { kind: ITEM_KIND_NOTE, title: '', text: '', deadline: '', attachments: [], html: '' },
+            newFiles,
+            removedFileIds,
+          );
+        }
+        return;
+      }
+      onSave(
+        { kind: ITEM_KIND_NOTE, title: trimmedTitle, text, deadline: '', attachments, html },
+        newFiles,
+        removedFileIds,
+      );
+      return;
+    }
+    if (!trimmedTitle && !text) return;
     onSave(
       { kind, title: trimmedTitle, text, deadline, attachments, html },
       newFiles,
       removedFileIds,
     );
-  }, [deadline, item, kind, onSave, title]);
+  }, [deadline, item, isBlock, kind, onSave, title]);
 
   // Делимся тем, что сейчас на экране, включая ещё не сохранённые правки:
   // иначе отправленный файл отличался бы от того, что видит пользователь.
@@ -1051,7 +1089,7 @@ export default function RecordEditor({
   const playClose = useCallback(async (): Promise<void> => {
     // Любой выход — это сохранение: отдельной галочки в шапке больше нет.
     saveNote();
-    if (prefersReducedMotion()) return undefined;
+    if (isBlock || prefersReducedMotion()) return undefined;
     // Новая запись добавляется в список только сейчас; без отрисованной
     // карточки копия заголовка летела бы в пустоту и анимация ломалась.
     if (!item?.id) await nextFrame();
@@ -1176,7 +1214,7 @@ export default function RecordEditor({
       // Слой списка опускаем только после того, как редактор точно снят.
       requestAnimationFrame(() => requestAnimationFrame(restore));
     });
-  }, [item, origin, saveNote]);
+  }, [isBlock, item, origin, saveNote]);
 
   useEffect(() => {
     if (!exitRef) return undefined;
@@ -1611,22 +1649,44 @@ export default function RecordEditor({
   // React не транслирует нативный beforeinput (его onBeforeInput собирается из
   // других событий и про удаление не сообщает), поэтому слушаем событие сами:
   // так удаление вложения можно отменить до того, как оно произойдёт.
+  const handleBeforeInput = (event: InputEvent) => {
+    const body = bodyRef.current;
+    const type = event.inputType;
+    if (!body || !type?.startsWith('delete')) return;
+    const selection = window.getSelection();
+    if (!selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    if (!body.contains(range.startContainer)) return;
+    const direction: Direction = type.includes('Forward') ? 'forward' : 'backward';
+    const target = deletionTarget(body, range, direction);
+    if (!target) return;
+    event.preventDefault();
+    if (target.kind !== 'break') return;
+    const breakNode = target.node;
+    const parent = breakNode.parentNode;
+    if (!parent) return;
+    beginAction('body');
+    const index = Array.prototype.indexOf.call(parent.childNodes, breakNode);
+    parent.removeChild(breakNode);
+    const caret = document.createRange();
+    caret.setStart(parent, Math.min(index, parent.childNodes.length));
+    caret.collapse(true);
+    selectRange(caret);
+    savedRangeRef.current = caret.cloneRange();
+    body.focus({ preventScroll: true });
+    refreshBody();
+  };
+  const beforeInputRef = useRef(handleBeforeInput);
+  useEffect(() => {
+    beforeInputRef.current = handleBeforeInput;
+  });
   useEffect(() => {
     if (!bodyReady) return undefined;
     const body = bodyRef.current;
     if (!body) return undefined;
-    const handleBeforeInput = (event: InputEvent) => {
-      const type = event.inputType;
-      if (!type?.startsWith('delete')) return;
-      const selection = window.getSelection();
-      if (!selection?.rangeCount) return;
-      const range = selection.getRangeAt(0);
-      if (!body.contains(range.startContainer)) return;
-      const direction = type.includes('Forward') ? 'forward' : 'backward';
-      if (deletionHitsAttachment(body, range, direction)) event.preventDefault();
-    };
-    body.addEventListener('beforeinput', handleBeforeInput);
-    return () => body.removeEventListener('beforeinput', handleBeforeInput);
+    const listener = (event: InputEvent) => beforeInputRef.current(event);
+    body.addEventListener('beforeinput', listener);
+    return () => body.removeEventListener('beforeinput', listener);
   }, [bodyReady]);
 
   useEffect(
@@ -1849,241 +1909,302 @@ export default function RecordEditor({
   };
 
   return (
-    <Modal
-      opened={opened}
-      onClose={onClose}
-      fullScreen
-      withCloseButton={false}
-      // Переход рисуем сами (Web Animations API): встроенный slide-left не знает
-      // про место карточки и не даёт растворить заголовок в фоне.
-      transitionProps={{ duration: 0 }}
-      overlayProps={{ backgroundOpacity: 0 }}
-      title={
-        <Group justify="space-between" wrap="nowrap" w="100%">
-          <ActionIcon variant="subtle" color="gray" size={36} onClick={onClose} aria-label="Назад">
-            <IconArrowLeft size={24} />
-          </ActionIcon>
-          <Group gap={2} wrap="nowrap">
-            <ActionIcon
-              variant="transparent"
-              color="gray"
-              size={36}
-              className="recordsHistoryBtn"
-              onClick={shareCurrent}
-              aria-label="Поделиться заданием"
-            >
-              <IconShare size={24} />
-            </ActionIcon>
-            <ActionIcon
-              variant="transparent"
-              color="gray"
-              size={36}
-              className="recordsHistoryBtn"
-              onClick={handleUndo}
-              disabled={!canUndo}
-              aria-label="Отменить"
-            >
-              <IconArrowBackUp size={24} />
-            </ActionIcon>
-            <ActionIcon
-              variant="transparent"
-              color="gray"
-              size={36}
-              className="recordsHistoryBtn"
-              onClick={handleRedo}
-              disabled={!canRedo}
-              aria-label="Повторить"
-            >
-              <IconArrowForwardUp size={24} />
-            </ActionIcon>
+    <>
+      <Modal
+        opened={opened}
+        onClose={onClose}
+        fullScreen
+        withCloseButton={false}
+        // Переход рисуем сами (Web Animations API): встроенный slide-left не знает
+        // про место карточки и не даёт растворить заголовок в фоне.
+        transitionProps={isBlock ? { transition: 'slide-left', duration: 250 } : { duration: 0 }}
+        overlayProps={{ backgroundOpacity: isBlock ? 0.5 : 0 }}
+        zIndex={isBlock ? 300 : undefined}
+        title={
+          <Group justify="space-between" wrap="nowrap" w="100%">
+            <Group gap="xs" wrap="nowrap">
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={36}
+                onClick={onClose}
+                aria-label="Назад"
+              >
+                <IconArrowLeft size={24} />
+              </ActionIcon>
+              {isBlock && (
+                <Title order={3} className="recordsScreenTitle">
+                  Заметка
+                </Title>
+              )}
+            </Group>
+            <Group gap={2} wrap="nowrap">
+              {isBlock && onDelete && (
+                <ActionIcon
+                  variant="transparent"
+                  color="red"
+                  size={36}
+                  className="recordsHistoryBtn"
+                  onClick={() => setConfirmDelete(true)}
+                  aria-label="Удалить заметку"
+                >
+                  <IconTrash size={24} />
+                </ActionIcon>
+              )}
+              {!isBlock && (
+                <ActionIcon
+                  variant="transparent"
+                  color="gray"
+                  size={36}
+                  className="recordsHistoryBtn"
+                  onClick={shareCurrent}
+                  aria-label="Поделиться заданием"
+                >
+                  <IconShare size={24} />
+                </ActionIcon>
+              )}
+              <ActionIcon
+                variant="transparent"
+                color="gray"
+                size={36}
+                className="recordsHistoryBtn"
+                onClick={handleUndo}
+                disabled={!canUndo}
+                aria-label="Отменить"
+              >
+                <IconArrowBackUp size={24} />
+              </ActionIcon>
+              <ActionIcon
+                variant="transparent"
+                color="gray"
+                size={36}
+                className="recordsHistoryBtn"
+                onClick={handleRedo}
+                disabled={!canRedo}
+                aria-label="Повторить"
+              >
+                <IconArrowForwardUp size={24} />
+              </ActionIcon>
+            </Group>
           </Group>
-        </Group>
-      }
-      classNames={{
-        content: 'recordsScreenContent recordsPinnedContent recordsEditorScreenContent',
-        header: 'recordsScreenHeader',
-        body: 'recordsScreenBody recordsPinnedBody',
-      }}
-    >
-      <div className="recordsPinnedLayout">
-        {/* Mantine фокусит первый элемент модалки. Якорь с tabIndex=-1 принимает
+        }
+        classNames={{
+          content: 'recordsScreenContent recordsPinnedContent recordsEditorScreenContent',
+          header: 'recordsScreenHeader',
+          body: 'recordsScreenBody recordsPinnedBody',
+        }}
+      >
+        <div className="recordsPinnedLayout">
+          {/* Mantine фокусит первый элемент модалки. Якорь с tabIndex=-1 принимает
             этот автофокус вместо поля: клавиатура не всплывает сама, а «Enter»
             не срабатывает на кнопке «Назад». */}
-        <div className="recordsEditorFocusAnchor" data-autofocus tabIndex={-1} />
-        <div className="recordsPinnedScroll">
-          <div className="recordsEditor">
-            <SegmentedControl
-              className="recordsEditorKind"
-              withItemsBorders={false}
-              size="xs"
-              radius="xl"
-              value={kind}
-              onChange={handleKindChange}
-              data={[
-                { value: ITEM_KIND_TASK, label: 'Задание' },
-                { value: ITEM_KIND_NOTE, label: 'Заметка' },
-              ]}
-              aria-label="Вид записи"
-            />
-            <textarea
-              ref={titleInputRef}
-              className="recordsEditorTitle"
-              placeholder="Заголовок"
-              value={title}
-              onChange={handleTitleChange}
-              onKeyDown={handleTitleKeyDown}
-              rows={1}
-              aria-label="Заголовок"
-            />
-            {/* У заметки нет выполнения, поэтому дедлайн ей ни к чему и в
-                расписании она не подсвечивается. */}
-            {kind === ITEM_KIND_TASK && (
-              <div
-                className={
-                  deadline || deadlineFocused
-                    ? 'recordsEditorDeadlineWrap recordsEditorDeadlineActive'
-                    : 'recordsEditorDeadlineWrap'
-                }
-              >
-                {/* Место под иконку зарезервировано всегда: при появлении календаря
-                    строка не дёргается и не смещается. */}
-                <span className="recordsEditorDeadline">
-                  <span>
-                    {deadline ? `Дедлайн: ${formatDeadlineShort(deadline)}` : 'Дедлайн: дд.мм.гг'}
-                  </span>
-                  <span className="recordsEditorDeadlineIcon" aria-hidden="true">
-                    <IconCalendarEvent size={16} />
-                  </span>
-                </span>
-                {/* Прозрачный нативный date-инпут поверх строки: на телефоне сам
-                    открывает системный календарь, своего пикера не держим. */}
-                <input
-                  type="date"
-                  className="recordsEditorDateInput"
-                  value={deadline}
-                  onChange={handleDeadlineChange}
-                  onFocus={() => setDeadlineFocused(true)}
-                  onBlur={() => setDeadlineFocused(false)}
-                  aria-label="Дедлайн"
+          <div className="recordsEditorFocusAnchor" data-autofocus tabIndex={-1} />
+          <div className="recordsPinnedScroll">
+            <div className={isBlock ? 'recordsEditor recordsEditorBlock' : 'recordsEditor'}>
+              {!isBlock && (
+                <SegmentedControl
+                  className="recordsEditorKind"
+                  withItemsBorders={false}
+                  size="xs"
+                  radius="xl"
+                  value={kind}
+                  onChange={handleKindChange}
+                  data={[
+                    { value: ITEM_KIND_TASK, label: 'Задание' },
+                    { value: ITEM_KIND_NOTE, label: 'Заметка' },
+                  ]}
+                  aria-label="Вид записи"
                 />
-              </div>
-            )}
-            <div
-              ref={attachBody}
-              className="recordsEditorBody"
-              contentEditable
-              suppressContentEditableWarning
-              role="textbox"
-              aria-multiline="true"
-              aria-label={kind === ITEM_KIND_NOTE ? 'Текст заметки' : 'Текст задания'}
-              data-placeholder={kind === ITEM_KIND_NOTE ? 'Текст заметки…' : 'Текст задания…'}
-              onInput={handleBodyInput}
-              onKeyDown={handleBodyKeyDown}
-              onPaste={handleBodyPaste}
-              onPointerDown={handleBodyPointerDown}
-              onPointerMove={handleBodyPointerMove}
-              onPointerUp={handleBodyPointerUp}
-              onPointerCancel={handleBodyPointerCancel}
-              onClick={handleBodyClick}
-              onContextMenu={handleBodyContextMenu}
-            />
+              )}
+              <textarea
+                ref={titleInputRef}
+                className="recordsEditorTitle"
+                placeholder={isBlock ? 'Заметка' : 'Заголовок'}
+                value={title}
+                onChange={handleTitleChange}
+                onKeyDown={handleTitleKeyDown}
+                rows={1}
+                aria-label={isBlock ? 'Название заметки' : 'Заголовок'}
+              />
+              {!isBlock && (
+                <>
+                  {/* У заметки нет выполнения, поэтому дедлайн ей ни к чему и в
+                    расписании она не подсвечивается. */}
+                  {kind === ITEM_KIND_TASK && (
+                    <div
+                      className={
+                        deadline || deadlineFocused
+                          ? 'recordsEditorDeadlineWrap recordsEditorDeadlineActive'
+                          : 'recordsEditorDeadlineWrap'
+                      }
+                    >
+                      {/* Место под иконку зарезервировано всегда: при появлении календаря
+                        строка не дёргается и не смещается. */}
+                      <span className="recordsEditorDeadline">
+                        <span>
+                          {deadline
+                            ? `Дедлайн: ${formatDeadlineShort(deadline)}`
+                            : 'Дедлайн: дд.мм.гг'}
+                        </span>
+                        <span className="recordsEditorDeadlineIcon" aria-hidden="true">
+                          <IconCalendarEvent size={16} />
+                        </span>
+                      </span>
+                      {/* Прозрачный нативный date-инпут поверх строки: на телефоне сам
+                        открывает системный календарь, своего пикера не держим. */}
+                      <input
+                        type="date"
+                        className="recordsEditorDateInput"
+                        value={deadline}
+                        onChange={handleDeadlineChange}
+                        onFocus={() => setDeadlineFocused(true)}
+                        onBlur={() => setDeadlineFocused(false)}
+                        aria-label="Дедлайн"
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+              <div
+                ref={attachBody}
+                className="recordsEditorBody"
+                contentEditable
+                suppressContentEditableWarning
+                role="textbox"
+                aria-multiline="true"
+                aria-label={
+                  isBlock
+                    ? 'Заметка о дисциплине'
+                    : kind === ITEM_KIND_NOTE
+                      ? 'Текст заметки'
+                      : 'Текст задания'
+                }
+                data-placeholder={
+                  isBlock
+                    ? 'Заметка о дисциплине…'
+                    : kind === ITEM_KIND_NOTE
+                      ? 'Текст заметки…'
+                      : 'Текст задания…'
+                }
+                onInput={handleBodyInput}
+                onKeyDown={handleBodyKeyDown}
+                onPaste={handleBodyPaste}
+                onPointerDown={handleBodyPointerDown}
+                onPointerMove={handleBodyPointerMove}
+                onPointerUp={handleBodyPointerUp}
+                onPointerCancel={handleBodyPointerCancel}
+                onClick={handleBodyClick}
+                onContextMenu={handleBodyContextMenu}
+              />
+            </div>
           </div>
-        </div>
-        {/* Панель плавает над клавиатурой: страница привязана к visualViewport,
+          {/* Панель плавает над клавиатурой: страница привязана к visualViewport,
             поэтому панель остаётся видимой при вводе. Все кнопки — иконки
             одинакового размера: с подписями шесть кнопок не помещаются по ширине.
             preventDefault на mousedown не даёт кнопке отобрать выделение у тела. */}
-        <div className="recordsEditorToolbar">
-          <button
-            type="button"
-            className={
-              formats.bold
-                ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
-                : 'recordsEditorTool recordsEditorToolIcon'
-            }
-            aria-pressed={formats.bold}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => applyInlineFormat('bold')}
-            aria-label="Жирный"
-            title="Жирный"
-          >
-            <IconBold size={20} />
-          </button>
-          <button
-            type="button"
-            className={
-              formats.italic
-                ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
-                : 'recordsEditorTool recordsEditorToolIcon'
-            }
-            aria-pressed={formats.italic}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => applyInlineFormat('italic')}
-            aria-label="Курсив"
-            title="Курсив"
-          >
-            <IconItalic size={20} />
-          </button>
-          <button
-            type="button"
-            className={
-              formats.heading
-                ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
-                : 'recordsEditorTool recordsEditorToolIcon'
-            }
-            aria-pressed={formats.heading}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={toggleHeading}
-            aria-label="Заголовок"
-            title="Заголовок"
-          >
-            <IconH1 size={20} />
-          </button>
-          <button
-            type="button"
-            className={
-              formats.check
-                ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
-                : 'recordsEditorTool recordsEditorToolIcon'
-            }
-            aria-pressed={formats.check}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={toggleChecklist}
-            aria-label="Чеклист"
-            title="Чеклист"
-          >
-            <IconChecklist size={20} />
-          </button>
-          <span className="recordsEditorToolbarDivider" aria-hidden="true" />
-          <button
-            type="button"
-            className="recordsEditorTool recordsEditorToolIcon"
-            onClick={() => pickFiles(photoInputRef.current)}
-            aria-label="Добавить фото"
-            title="Добавить фото"
-          >
-            <IconPhoto size={20} />
-          </button>
-          <button
-            type="button"
-            className="recordsEditorTool recordsEditorToolIcon"
-            onClick={() => pickFiles(fileInputRef.current)}
-            aria-label="Добавить файл"
-            title="Добавить файл"
-          >
-            <IconPaperclip size={20} />
-          </button>
+          <div className="recordsEditorToolbar">
+            <button
+              type="button"
+              className={
+                formats.bold
+                  ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
+                  : 'recordsEditorTool recordsEditorToolIcon'
+              }
+              aria-pressed={formats.bold}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => applyInlineFormat('bold')}
+              aria-label="Жирный"
+              title="Жирный"
+            >
+              <IconBold size={20} />
+            </button>
+            <button
+              type="button"
+              className={
+                formats.italic
+                  ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
+                  : 'recordsEditorTool recordsEditorToolIcon'
+              }
+              aria-pressed={formats.italic}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => applyInlineFormat('italic')}
+              aria-label="Курсив"
+              title="Курсив"
+            >
+              <IconItalic size={20} />
+            </button>
+            <button
+              type="button"
+              className={
+                formats.heading
+                  ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
+                  : 'recordsEditorTool recordsEditorToolIcon'
+              }
+              aria-pressed={formats.heading}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={toggleHeading}
+              aria-label="Заголовок"
+              title="Заголовок"
+            >
+              <IconH1 size={20} />
+            </button>
+            <button
+              type="button"
+              className={
+                formats.check
+                  ? 'recordsEditorTool recordsEditorToolIcon recordsEditorToolOn'
+                  : 'recordsEditorTool recordsEditorToolIcon'
+              }
+              aria-pressed={formats.check}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={toggleChecklist}
+              aria-label="Чеклист"
+              title="Чеклист"
+            >
+              <IconChecklist size={20} />
+            </button>
+            <span className="recordsEditorToolbarDivider" aria-hidden="true" />
+            <button
+              type="button"
+              className="recordsEditorTool recordsEditorToolIcon"
+              onClick={() => pickFiles(photoInputRef.current)}
+              aria-label="Добавить фото"
+              title="Добавить фото"
+            >
+              <IconPhoto size={20} />
+            </button>
+            <button
+              type="button"
+              className="recordsEditorTool recordsEditorToolIcon"
+              onClick={() => pickFiles(fileInputRef.current)}
+              aria-label="Добавить файл"
+              title="Добавить файл"
+            >
+              <IconPaperclip size={20} />
+            </button>
+          </div>
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={handleFilesPicked}
+          />
+          <input ref={fileInputRef} type="file" multiple hidden onChange={handleFilesPicked} />
         </div>
-        <input
-          ref={photoInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={handleFilesPicked}
-        />
-        <input ref={fileInputRef} type="file" multiple hidden onChange={handleFilesPicked} />
-      </div>
-    </Modal>
+      </Modal>
+      <RecordsConfirmDialog
+        request={confirmDelete ? { ids: [item?.id ?? 'block'] } : null}
+        title="Удалить заметку?"
+        message="Заметка и её вложения будут удалены без возможности восстановления."
+        zIndex={isBlock ? 350 : undefined}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          onDelete?.();
+        }}
+        onCancel={() => setConfirmDelete(false)}
+      />
+    </>
   );
 }

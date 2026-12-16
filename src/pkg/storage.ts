@@ -11,6 +11,7 @@ import {
   isArchiveRetention,
   isDateKey,
   ITEM_KIND_NOTE,
+  sanitizeAttachment as sanitizeRecordAttachment,
 } from './records';
 import type {
   ArchiveRetention,
@@ -23,6 +24,8 @@ import type {
   RecordsMap,
   ScheduleRecord,
 } from './types';
+
+export { sanitizeAttachment } from './records';
 
 const STORAGE_KEY = 'sfedu.schedule';
 // Версия ФОРМАТА кэша (схема данных), а не сборки. Растёт только при изменении структуры
@@ -324,9 +327,13 @@ export function applyBackupSettings(settings: BackupSettings): void {
 // Две таблицы в одной БД: disciplines (ключ — название дисциплины) и files (ключ — id вложения).
 // Имя БД оставлено старым: переименование создало бы новую пустую БД и потеряло записи.
 const RECORDS_DB_NAME = 'sfedu.homework';
-const RECORDS_DB_VERSION = 1;
+const RECORDS_DB_VERSION = 2;
 const RECORDS_DISCIPLINES_STORE = 'disciplines';
 const RECORDS_FILES_STORE = 'files';
+// Вложения блока-заметки на экране дисциплины живут отдельно от файлов заданий:
+// экран памяти и резервная копия работают только с заданиями и не должны считать
+// или стирать чужие вложения.
+const DISCIPLINE_FILES_STORE = 'disciplineFiles';
 
 function openRecordsDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -342,6 +349,9 @@ function openRecordsDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(RECORDS_FILES_STORE)) {
         db.createObjectStore(RECORDS_FILES_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(DISCIPLINE_FILES_STORE)) {
+        db.createObjectStore(DISCIPLINE_FILES_STORE, { keyPath: 'id' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -362,26 +372,6 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
   });
-}
-
-export function sanitizeAttachment(raw: unknown): Attachment | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const data = raw as Record<string, unknown>;
-  const id = typeof data.id === 'string' ? data.id.trim() : '';
-  const name = typeof data.name === 'string' ? data.name.trim() : '';
-  if (!id || !name) return null;
-  const attachment: Attachment = {
-    id,
-    name,
-    type: typeof data.type === 'string' ? data.type : '',
-    size:
-      typeof data.size === 'number' && Number.isFinite(data.size) && data.size >= 0 ? data.size : 0,
-  };
-  // Позиция вложения в тексте (см. noteSegments); у старых записей её нет.
-  if (typeof data.offset === 'number' && Number.isFinite(data.offset) && data.offset >= 0) {
-    attachment.offset = Math.trunc(data.offset);
-  }
-  return attachment;
 }
 
 export function sanitizeItem(raw: unknown): Item | null {
@@ -410,7 +400,7 @@ export function sanitizeItem(raw: unknown): Item | null {
   }
   if (Array.isArray(data.attachments)) {
     const attachments = data.attachments
-      .map(sanitizeAttachment)
+      .map(sanitizeRecordAttachment)
       .filter((attachment): attachment is Attachment => attachment !== null);
     if (attachments.length) item.attachments = attachments;
   }
@@ -472,15 +462,41 @@ export async function persistRecords(
   }
 }
 
+export async function persistDisciplineFiles(
+  files: RecordFile[] = [],
+  removedFileIds: string[] = [],
+): Promise<void> {
+  if (!files.length && !removedFileIds.length) return;
+  try {
+    const db = await openRecordsDb();
+    try {
+      const tx = db.transaction(DISCIPLINE_FILES_STORE, 'readwrite');
+      const fileStore = tx.objectStore(DISCIPLINE_FILES_STORE);
+      for (const file of files) fileStore.put(file);
+      for (const id of removedFileIds) fileStore.delete(id);
+      await transactionDone(tx);
+    } finally {
+      db.close();
+    }
+  } catch {
+    // приватный режим / квота — не роняем UI
+  }
+}
+
 export async function loadRecordFile(id: string): Promise<RecordFile | null> {
   try {
     const db = await openRecordsDb();
     try {
-      const tx = db.transaction(RECORDS_FILES_STORE, 'readonly');
-      return (
-        ((await requestResult(tx.objectStore(RECORDS_FILES_STORE).get(id))) as
-          RecordFile | undefined) ?? null
-      );
+      const tx = db.transaction([RECORDS_FILES_STORE, DISCIPLINE_FILES_STORE], 'readonly');
+      const [record, disciplineRecord] = await Promise.all([
+        requestResult(tx.objectStore(RECORDS_FILES_STORE).get(id)) as Promise<
+          RecordFile | undefined
+        >,
+        requestResult(tx.objectStore(DISCIPLINE_FILES_STORE).get(id)) as Promise<
+          RecordFile | undefined
+        >,
+      ]);
+      return record ?? disciplineRecord ?? null;
     } finally {
       db.close();
     }

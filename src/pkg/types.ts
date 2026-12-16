@@ -94,11 +94,21 @@ export type TextBlock = {
   title: string;
   createdAt: number;
   text: string;
-  // Только у «ФИО преподавателя»: свободный текст с контактами, необязателен.
+  // Только у «Препода»: свободный текст с контактами, необязателен.
   contacts?: string;
 };
 
-export type Block = AttendanceBlock | TextBlock;
+export type NoteBlock = {
+  id: string;
+  type: 'note';
+  title: string;
+  createdAt: number;
+  text: string;
+  html?: string;
+  attachments?: Attachment[];
+};
+
+export type Block = AttendanceBlock | TextBlock | NoteBlock;
 
 export type BlocksMap = Record<string, Block[]>;
 

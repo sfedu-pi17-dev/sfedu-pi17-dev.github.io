@@ -1,4 +1,10 @@
-import { IconAward, IconCalendarCheck, IconChevronRight, IconUser } from '@tabler/icons-react';
+import {
+  IconAward,
+  IconCalendarCheck,
+  IconChevronRight,
+  IconNotes,
+  IconUser,
+} from '@tabler/icons-react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useRef } from 'react';
 
@@ -25,6 +31,7 @@ const LONG_PRESS_MS = 450;
 const LONG_PRESS_MOVE_PX = 8;
 
 function BlockIcon({ block }: { block: Block }) {
+  if (block.type === 'note') return <IconNotes size={20} />;
   if (block.type === 'text') {
     return block.variant === 'teacher' ? <IconUser size={20} /> : <IconAward size={20} />;
   }

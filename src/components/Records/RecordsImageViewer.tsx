@@ -88,7 +88,7 @@ export default function RecordsImageViewer({
       padding={0}
       // Все модалки Mantine по умолчанию на 200, а редактор записи смонтирован в DOM
       // позже и перекрыл бы просмотр, открытый поверх него.
-      zIndex={400}
+      zIndex={450}
       classNames={{ content: 'recordsViewerContent', body: 'recordsViewerBody' }}
     >
       <div className="recordsViewer">

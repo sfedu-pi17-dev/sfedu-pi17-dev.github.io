@@ -1,23 +1,36 @@
 import './Blocks.css';
 
 import { Menu } from '@mantine/core';
-import { IconAward, IconCalendarCheck, IconPlus, IconUser } from '@tabler/icons-react';
-import { useEffect, useRef, useState } from 'react';
+import { IconAward, IconCalendarCheck, IconNotes, IconPlus, IconUser } from '@tabler/icons-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import AttendanceScreen from '@/components/Blocks/Attendance/AttendanceScreen';
 import BlockRow from '@/components/Blocks/BlockRow';
 import TextBlockScreen from '@/components/Blocks/TextBlockScreen';
+import RecordEditor from '@/components/Records/RecordEditor';
+import RecordsImageViewer from '@/components/Records/RecordsImageViewer';
 import { useBackScreen } from '@/hooks/useBackScreen';
 import { useBlocks } from '@/hooks/useBlocks';
 import {
   attendanceScore,
   attendanceScoreLabel,
+  createNoteBlock,
   makeBlockId,
+  NOTE_BLOCK_TITLE,
   TEXT_BLOCK_TITLES,
 } from '@/pkg/blocks';
-import type { Block, TextBlockVariant } from '@/pkg/types';
+import { ITEM_KIND_NOTE } from '@/pkg/records';
+import type {
+  Attachment,
+  Block,
+  Item,
+  ItemNote,
+  NoteBlock,
+  RecordFile,
+  TextBlockVariant,
+} from '@/pkg/types';
 
-type BlockDraft = { kind: 'attendance' } | { kind: TextBlockVariant };
+type BlockDraft = { kind: 'attendance' } | { kind: 'note' } | { kind: TextBlockVariant };
 
 type SortPoint = { x: number; y: number };
 
@@ -32,6 +45,9 @@ type SortState = {
   step: number;
 };
 
+type ViewerPhoto = Attachment & { previewUrl?: string };
+type PhotoView = { attachment: ViewerPhoto; photos: ViewerPhoto[] };
+
 // Индекс вставки — число чужих строк, чья видимая середина выше пальца; так он
 // сразу совпадает с позицией в массиве блоков (0..n-1).
 function findSortTarget(list: HTMLElement, id: string, y: number): number {
@@ -45,6 +61,12 @@ function findSortTarget(list: HTMLElement, id: string, y: number): number {
 }
 
 const PRESETS = [
+  {
+    kind: 'note',
+    title: NOTE_BLOCK_TITLE,
+    description: 'Текст, фото и файлы',
+    icon: IconNotes,
+  },
   {
     kind: 'attendance',
     title: 'Посещаемость',
@@ -72,7 +94,8 @@ type BlocksSectionProps = {
 };
 
 export default function BlocksSection({ discipline, teacher = '' }: BlocksSectionProps) {
-  const { blocks, addBlock, updateBlock, removeBlock, moveBlock } = useBlocks(discipline);
+  const { blocks, addBlock, updateBlock, removeBlock, moveBlock, saveNoteFiles } =
+    useBlocks(discipline);
   // Блок «Мой балл» берёт баллы из трекеров посещаемости сам: вручную их никто
   // не вводит. Если ни у одного трекера нет баллов за пару, остаётся текст блока.
   const score = attendanceScore(blocks);
@@ -83,13 +106,34 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
   };
   const [openedId, openBlock, closeBlock] = useBackScreen<string>();
   const [draft, setDraft] = useState<BlockDraft | null>(null);
+  const [viewedPhoto, openPhoto, closePhoto] = useBackScreen<PhotoView>();
+  const editorExitRef = useRef<(() => unknown) | null>(null);
+  const skipNoteSaveRef = useRef(false);
+
   const openedBlock = openedId ? (blocks.find((block) => block.id === openedId) ?? null) : null;
+  const noteBlock = openedBlock?.type === 'note' ? openedBlock : null;
   const textBlock = openedBlock?.type === 'text' ? openedBlock : null;
   const attendanceBlock = openedBlock?.type === 'attendance' ? openedBlock : null;
-  const draftTextVariant = !openedBlock && draft && draft.kind !== 'attendance' ? draft.kind : null;
+  const draftKind = !openedBlock && draft ? draft.kind : null;
+  const draftTextVariant =
+    draftKind && draftKind !== 'attendance' && draftKind !== 'note' ? draftKind : null;
+  const noteDraft = draftKind === 'note';
+  const noteOpen = Boolean(noteBlock || noteDraft);
   // Сортировка нужна, только когда строк больше одной; у единственного блока
   // долгое нажатие не должно задерживать обычный тап.
   const canSort = blocks.length > 1;
+
+  const noteItem = useMemo<Item | null>(() => {
+    if (!noteBlock) return null;
+    return {
+      id: noteBlock.id,
+      kind: ITEM_KIND_NOTE,
+      title: noteBlock.title,
+      text: noteBlock.text,
+      html: noteBlock.html,
+      attachments: noteBlock.attachments,
+    };
+  }, [noteBlock]);
 
   // Порядок блоков меняется так же, как порядок заметок: долгое нажатие на
   // строке включает перенос, соседние разъезжаются, отпускание фиксирует
@@ -189,14 +233,27 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
     return index >= sort.targetIndex && index < sort.fromIndex ? sort.step : 0;
   };
 
+  const closeNoteLayer = () => {
+    if (skipNoteSaveRef.current) {
+      skipNoteSaveRef.current = false;
+      return undefined;
+    }
+    return editorExitRef.current?.();
+  };
+
   const openExisting = (block: Block) => {
     setDraft(null);
-    openBlock(block.id);
+    skipNoteSaveRef.current = false;
+    if (block.type === 'note') openBlock(block.id, closeNoteLayer);
+    else openBlock(block.id);
   };
 
   const startBlock = (next: BlockDraft) => {
     setDraft(next);
-    openBlock(makeBlockId());
+    const id = makeBlockId();
+    skipNoteSaveRef.current = false;
+    if (next.kind === 'note') openBlock(id, closeNoteLayer);
+    else openBlock(id);
   };
 
   const close = () => {
@@ -211,9 +268,46 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
   };
 
   const handleDelete = () => {
+    if (openedBlock?.type === 'note') {
+      skipNoteSaveRef.current = true;
+      saveNoteFiles(
+        [],
+        (openedBlock.attachments ?? []).map((attachment) => attachment.id),
+      );
+    }
     if (openedId) removeBlock(openedId);
     setDraft(null);
     closeBlock();
+  };
+
+  const handleSaveNote = (note: ItemNote, files: RecordFile[], removedFileIds: string[]) => {
+    saveNoteFiles(files, removedFileIds);
+    setDraft(null);
+    if (!openedId) return;
+    const existing = blocks.find(
+      (block): block is NoteBlock => block.id === openedId && block.type === 'note',
+    );
+    const text = note.text?.trim() ?? '';
+    const html = note.html?.trim() || undefined;
+    const attachments = note.attachments ?? [];
+    if (!text && !html && !attachments.length) {
+      if (existing) removeBlock(openedId);
+      return;
+    }
+    const block = createNoteBlock(
+      openedId,
+      { title: note.title, text, html, attachments },
+      existing?.createdAt,
+    );
+    if (existing) updateBlock(block);
+    else addBlock(block);
+  };
+
+  const openImage = (attachment: ViewerPhoto, photos: ViewerPhoto[]) =>
+    openPhoto({ attachment, photos });
+
+  const closeNoteEditor = () => {
+    close();
   };
 
   return (
@@ -262,31 +356,45 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
         </Menu.Dropdown>
       </Menu>
 
-      {openedId &&
-        (textBlock || draftTextVariant ? (
-          <TextBlockScreen
-            block={textBlock}
-            blockId={openedId}
-            variant={textBlock?.variant ?? draftTextVariant ?? 'score'}
-            defaultTitle={
-              textBlock?.title ??
-              (draftTextVariant ? TEXT_BLOCK_TITLES[draftTextVariant] : TEXT_BLOCK_TITLES.score)
-            }
-            autoTeacher={teacher}
-            autoScore={score}
-            onSave={handleSave}
-            onDelete={handleDelete}
-            onClose={close}
-          />
-        ) : (
-          <AttendanceScreen
-            block={attendanceBlock}
-            blockId={openedId}
-            onSave={handleSave}
-            onDelete={handleDelete}
-            onClose={close}
-          />
-        ))}
+      {textBlock || draftTextVariant ? (
+        <TextBlockScreen
+          block={textBlock}
+          blockId={openedId ?? ''}
+          variant={textBlock?.variant ?? draftTextVariant ?? 'score'}
+          defaultTitle={textBlock?.title ?? TEXT_BLOCK_TITLES[draftTextVariant ?? 'score']}
+          autoTeacher={teacher}
+          autoScore={score}
+          onSave={handleSave}
+          onDelete={handleDelete}
+          onClose={close}
+        />
+      ) : openedId && (attendanceBlock || draftKind === 'attendance') ? (
+        <AttendanceScreen
+          block={attendanceBlock}
+          blockId={openedId}
+          onSave={handleSave}
+          onDelete={handleDelete}
+          onClose={close}
+        />
+      ) : null}
+
+      <RecordEditor
+        opened={noteOpen}
+        item={noteItem}
+        origin={null}
+        exitRef={editorExitRef}
+        variant="block"
+        onSave={handleSaveNote}
+        onOpenImage={openImage}
+        onDelete={noteBlock ? handleDelete : undefined}
+        onClose={closeNoteEditor}
+      />
+
+      <RecordsImageViewer
+        attachment={viewedPhoto?.attachment}
+        photos={viewedPhoto?.photos}
+        onClose={closePhoto}
+      />
     </div>
   );
 }

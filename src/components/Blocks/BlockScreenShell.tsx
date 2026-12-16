@@ -27,7 +27,7 @@ export default function BlockScreenShell({
       fullScreen
       withCloseButton={false}
       transitionProps={{ transition: 'slide-left', duration: 250 }}
-      zIndex={300}
+      zIndex={400}
       title={
         <Group gap="xs" wrap="nowrap" w="100%">
           <ActionIcon variant="subtle" color="gray" size={36} onClick={onClose} aria-label="Назад">

@@ -6,6 +6,7 @@ import {
   attendanceStats,
   blockSummary,
   createAttendanceBlock,
+  createNoteBlock,
   createTextBlock,
   dayVisitCount,
   moveBlock,
@@ -14,6 +15,7 @@ import {
   sanitizeAttendanceBlock,
   sanitizeBlockList,
   sanitizeBlocksMap,
+  sanitizeNoteBlock,
   sanitizeTextBlock,
 } from './blocks';
 import type { AttendanceBlock } from './types';
@@ -197,7 +199,7 @@ describe('текстовые блоки', () => {
       id: 't',
       type: 'text',
       variant: 'teacher',
-      title: 'ФИО преподавателя',
+      title: 'Препод',
       createdAt: 7,
       text: 'Иванов И. И.',
     });
@@ -238,7 +240,7 @@ describe('текстовые блоки', () => {
       id: 't2',
       type: 'text',
       variant: 'teacher',
-      title: 'ФИО преподавателя',
+      title: 'Препод',
       createdAt: expect.any(Number),
       text: '',
       contacts: 'как удобно',
@@ -260,7 +262,7 @@ describe('текстовые блоки', () => {
       id: 't',
       type: 'text',
       variant: 'teacher',
-      title: 'ФИО преподавателя',
+      title: 'Препод',
       createdAt: 0,
       text: '',
     });
@@ -270,6 +272,17 @@ describe('текстовые блоки', () => {
     expect(
       sanitizeTextBlock({ id: 't', type: 'text', variant: 'score', contacts: 'ivanov@sfedu.ru' }),
     ).not.toHaveProperty('contacts');
+  });
+
+  it('заменяет старое название блока преподавателя на «Препод»', () => {
+    expect(
+      sanitizeTextBlock({
+        id: 't',
+        type: 'text',
+        variant: 'teacher',
+        title: 'ФИО преподавателя',
+      })?.title,
+    ).toBe('Препод');
   });
 });
 
@@ -337,5 +350,81 @@ describe('sanitizeBlocksMap', () => {
   it('не-объект превращается в пустую карту', () => {
     expect(sanitizeBlocksMap(null)).toEqual({});
     expect(sanitizeBlocksMap([])).toEqual({});
+  });
+});
+
+describe('блок-заметка', () => {
+  it('создаёт заметку с текстом и вложениями', () => {
+    expect(
+      createNoteBlock(
+        'n1',
+        {
+          text: '  конспект  ',
+          html: '  <b>конспект</b>  ',
+          attachments: [
+            { id: 'f1', name: 'photo.png', type: 'image/png', size: 10 },
+            { id: '', name: 'bad', type: '', size: 0 },
+          ],
+        },
+        7,
+      ),
+    ).toEqual({
+      id: 'n1',
+      type: 'note',
+      title: 'Заметка',
+      createdAt: 7,
+      text: 'конспект',
+      html: '<b>конспект</b>',
+      attachments: [{ id: 'f1', name: 'photo.png', type: 'image/png', size: 10 }],
+    });
+  });
+
+  it('сохраняет своё название заметки, а пустое заменяет на «Заметка»', () => {
+    expect(createNoteBlock('n1', { title: '  Конспект ', text: 'текст' }, 7)).toMatchObject({
+      title: 'Конспект',
+    });
+    expect(createNoteBlock('n2', { title: '   ', text: 'текст' }, 7)).toMatchObject({
+      title: 'Заметка',
+    });
+  });
+
+  it('чистит сохранённые данные и отбрасывает пустые заметки', () => {
+    expect(
+      sanitizeNoteBlock({
+        id: ' n1 ',
+        type: 'note',
+        title: '  ',
+        text: '  текст  ',
+        attachments: [{ id: 'f1', name: 'a.txt', type: 'text/plain', size: 3 }],
+      }),
+    ).toEqual({
+      id: 'n1',
+      type: 'note',
+      title: 'Заметка',
+      createdAt: 0,
+      text: 'текст',
+      attachments: [{ id: 'f1', name: 'a.txt', type: 'text/plain', size: 3 }],
+    });
+    expect(sanitizeNoteBlock({ id: 'n', type: 'note', text: '   ' })).toBeNull();
+    expect(sanitizeNoteBlock({ type: 'note', id: '', text: 'x' })).toBeNull();
+  });
+
+  it('в сводке показывает первую строку текста или число вложений', () => {
+    const textBlock = createNoteBlock('n1', { text: '  первая строка \n вторая' });
+    expect(blockSummary(textBlock)).toBe('первая строка');
+    const withFile = createNoteBlock('n2', {
+      attachments: [{ id: 'f1', name: 'a.txt', type: 'text/plain', size: 3 }],
+    });
+    expect(blockSummary(withFile)).toBe('Вложений: 1');
+    expect(blockSummary(createNoteBlock('n3', {}))).toBe('Заполнить');
+  });
+
+  it('список блоков сохраняет заметку рядом с другими видами', () => {
+    const list = sanitizeBlockList([
+      { id: 'a', type: 'attendance', maxPairs: 2 },
+      { id: 'n', type: 'note', text: 'конспект' },
+    ]);
+    expect(list).toHaveLength(2);
+    expect(list[1]).toMatchObject({ type: 'note', title: 'Заметка', text: 'конспект' });
   });
 });

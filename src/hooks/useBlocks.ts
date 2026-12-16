@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 
 import { moveBlock as moveBlockInList } from '@/pkg/blocks';
-import { loadBlocks, saveBlocks } from '@/pkg/storage';
-import type { Block, BlocksMap } from '@/pkg/types';
+import { loadBlocks, persistDisciplineFiles, saveBlocks } from '@/pkg/storage';
+import type { Block, BlocksMap, RecordFile } from '@/pkg/types';
 
 const EMPTY_BLOCKS: Block[] = [];
 
@@ -39,5 +39,8 @@ export function useBlocks(discipline: string | null) {
     removeBlock: (id: string) => writeDiscipline((list) => list.filter((item) => item.id !== id)),
     moveBlock: (id: string, toIndex: number) =>
       writeDiscipline((list) => moveBlockInList(list, id, toIndex)),
+    saveNoteFiles: (files: RecordFile[] = [], removedFileIds: string[] = []) => {
+      void persistDisciplineFiles(files, removedFileIds);
+    },
   };
 }

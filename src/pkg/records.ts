@@ -445,6 +445,26 @@ export function removeItem(
   return removeItems(map, discipline, id ? [id] : []);
 }
 
+export function sanitizeAttachment(raw: unknown): Attachment | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as Record<string, unknown>;
+  const id = typeof data.id === 'string' ? data.id.trim() : '';
+  const name = typeof data.name === 'string' ? data.name.trim() : '';
+  if (!id || !name) return null;
+  const attachment: Attachment = {
+    id,
+    name,
+    type: typeof data.type === 'string' ? data.type : '',
+    size:
+      typeof data.size === 'number' && Number.isFinite(data.size) && data.size >= 0 ? data.size : 0,
+  };
+  // Позиция вложения в тексте (см. noteSegments); у старых записей её нет.
+  if (typeof data.offset === 'number' && Number.isFinite(data.offset) && data.offset >= 0) {
+    attachment.offset = Math.trunc(data.offset);
+  }
+  return attachment;
+}
+
 // Размер вложения для подписи рядом с именем файла.
 export function formatFileSize(bytes: unknown): string {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) return '';

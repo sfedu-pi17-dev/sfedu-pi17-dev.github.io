@@ -251,7 +251,7 @@ export default function Timetable({ recordsEnabled = false, recordsSel }: Timeta
     return nextPair ? dateKey(nextPair) : null;
   }, [schedule, recordsDiscipline, now]);
 
-  // Преподаватель открытой дисциплины из расписания: блок «ФИО преподавателя»
+  // Преподаватель открытой дисциплины из расписания: блок «Препод»
   // подставляет его, чтобы не переписывать вручную. Нет данных — пустая строка.
   const disciplineTeacher = useMemo(() => {
     if (!recordsDiscipline) return '';

@@ -1,19 +1,29 @@
 // Блоки на экране дисциплины: необязательные плагины поверх заметок.
 // Виды: посещаемость со счётчиком пар и календарём отметок и текстовый блок
-// (мой балл, ФИО преподавателя) — небольшая заметка из одного поля.
+// (мой балл, препод) — небольшая заметка из одного поля.
 // Здесь только чистые операции над данными, без React и localStorage.
 
-import { isDateKey } from './records';
-import type { AttendanceBlock, Block, BlocksMap, TextBlock, TextBlockVariant } from './types';
+import { isDateKey, sanitizeAttachment } from './records';
+import type {
+  Attachment,
+  AttendanceBlock,
+  Block,
+  BlocksMap,
+  NoteBlock,
+  TextBlock,
+  TextBlockVariant,
+} from './types';
 
 export const BLOCK_TYPE_ATTENDANCE = 'attendance';
 export const BLOCK_TYPE_TEXT = 'text';
+export const BLOCK_TYPE_NOTE = 'note';
 export const ATTENDANCE_BLOCK_TITLE = 'Посещаемость';
+export const NOTE_BLOCK_TITLE = 'Заметка';
 export const MAX_ATTENDANCE_PAIRS = 999;
 
 export const TEXT_BLOCK_TITLES: Readonly<Record<TextBlockVariant, string>> = Object.freeze({
   score: 'Мой балл',
-  teacher: 'ФИО преподавателя',
+  teacher: 'Препод',
 });
 
 export type AttendanceDraft = {
@@ -105,6 +115,34 @@ export function createTextBlock(
   return block;
 }
 
+export type NoteBlockDraft = {
+  title?: string;
+  text?: string;
+  html?: string;
+  attachments?: Attachment[];
+};
+
+export function createNoteBlock(
+  id: string,
+  draft: NoteBlockDraft = {},
+  createdAt: number = Date.now(),
+): NoteBlock {
+  const block: NoteBlock = {
+    id,
+    type: BLOCK_TYPE_NOTE,
+    title: makeTitle(draft.title, NOTE_BLOCK_TITLE),
+    createdAt,
+    text: (draft.text ?? '').trim(),
+  };
+  const html = draft.html?.trim();
+  if (html) block.html = html;
+  const attachments = (draft.attachments ?? [])
+    .map(sanitizeAttachment)
+    .filter((attachment): attachment is Attachment => attachment !== null);
+  if (attachments.length) block.attachments = attachments;
+  return block;
+}
+
 export function attendanceStats(block: AttendanceBlock): AttendanceStats {
   const visited = block.initialVisited + block.dates.length;
   const remaining = Math.max(0, block.maxPairs - visited);
@@ -179,6 +217,15 @@ export function attendanceScoreLabel(score: AttendanceScore): string {
 // fallback — значение из расписания или трекера, которое показывается, пока
 // в блоке нет своего текста.
 export function blockSummary(block: Block, fallback?: string): string {
+  if (block.type === BLOCK_TYPE_NOTE) {
+    const line = block.text
+      .split('\n')
+      .map((item) => item.trim())
+      .find(Boolean);
+    if (line) return line;
+    if (block.attachments?.length) return `Вложений: ${block.attachments.length}`;
+    return 'Заполнить';
+  }
   if (block.type === BLOCK_TYPE_TEXT) {
     // В строке видно только начало — этого достаточно, чтобы узнать содержимое.
     return block.text.split('\n')[0]?.trim() || fallback?.trim() || 'Заполнить';
@@ -217,11 +264,16 @@ export function sanitizeTextBlock(raw: unknown): TextBlock | null {
   const variant: TextBlockVariant = raw.variant === 'teacher' ? 'teacher' : 'score';
   const createdAt =
     typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : 0;
+  const rawTitle = makeTitle(raw.title, TEXT_BLOCK_TITLES[variant]);
+  const title =
+    variant === 'teacher' && rawTitle === 'ФИО преподавателя'
+      ? TEXT_BLOCK_TITLES.teacher
+      : rawTitle;
   const block: TextBlock = {
     id,
     type: BLOCK_TYPE_TEXT,
     variant,
-    title: makeTitle(raw.title, TEXT_BLOCK_TITLES[variant]),
+    title,
     createdAt,
     text: typeof raw.text === 'string' ? raw.text : '',
   };
@@ -230,9 +282,36 @@ export function sanitizeTextBlock(raw: unknown): TextBlock | null {
   return block;
 }
 
+export function sanitizeNoteBlock(raw: unknown): NoteBlock | null {
+  if (!isRecord(raw) || raw.type !== BLOCK_TYPE_NOTE) return null;
+  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  if (!id) return null;
+  const createdAt =
+    typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : 0;
+  const text = typeof raw.text === 'string' ? raw.text.trim() : '';
+  const html = typeof raw.html === 'string' && raw.html.trim() ? raw.html.trim() : undefined;
+  const attachments = Array.isArray(raw.attachments)
+    ? raw.attachments
+        .map(sanitizeAttachment)
+        .filter((attachment): attachment is Attachment => attachment !== null)
+    : [];
+  if (!text && !html && !attachments.length) return null;
+  const block: NoteBlock = {
+    id,
+    type: BLOCK_TYPE_NOTE,
+    title: makeTitle(raw.title, NOTE_BLOCK_TITLE),
+    createdAt,
+    text,
+  };
+  if (html) block.html = html;
+  if (attachments.length) block.attachments = attachments;
+  return block;
+}
+
 export function sanitizeBlock(raw: unknown): Block | null {
   if (!isRecord(raw)) return null;
   if (raw.type === BLOCK_TYPE_TEXT) return sanitizeTextBlock(raw);
+  if (raw.type === BLOCK_TYPE_NOTE) return sanitizeNoteBlock(raw);
   return sanitizeAttendanceBlock(raw);
 }
 

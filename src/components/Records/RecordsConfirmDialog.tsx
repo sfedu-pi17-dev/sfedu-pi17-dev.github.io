@@ -6,15 +6,20 @@ type RecordsConfirmDialogProps = {
   request: DeleteRequest | null;
   onConfirm: () => void;
   onCancel: () => void;
+  title?: string;
+  message?: string;
+  zIndex?: number;
 };
 
-// Диалог стоит только над архивом: активная карточка при удалении уходит в архив,
-// а оттуда записи стираются пачкой и уже безвозвратно. Закрывается по отмене,
-// Esc, тапу по фону и системному «назад» — все пути ведут в onCancel.
+// Диалог подтверждения необратимого удаления. Закрывается по отмене, Esc, тапу
+// по фону и системному «назад» — все пути ведут в onCancel.
 export default function RecordsConfirmDialog({
   request,
   onConfirm,
   onCancel,
+  title,
+  message,
+  zIndex,
 }: RecordsConfirmDialogProps) {
   const count = request?.ids?.length ?? 0;
   return (
@@ -27,12 +32,14 @@ export default function RecordsConfirmDialog({
       withCloseButton={false}
       transitionProps={{ duration: 150 }}
       overlayProps={{ backgroundOpacity: 0.55 }}
-      title={count > 1 ? 'Удалить выбранные записи?' : 'Удалить запись?'}
+      zIndex={zIndex}
+      title={title ?? (count > 1 ? 'Удалить выбранные записи?' : 'Удалить запись?')}
     >
       <Text size="sm" c="dimmed">
-        {count > 1
-          ? `Будет удалено записей: ${count}. Восстановить их не получится.`
-          : 'Запись будет удалена без возможности восстановления.'}
+        {message ??
+          (count > 1
+            ? `Будет удалено записей: ${count}. Восстановить их не получится.`
+            : 'Запись будет удалена без возможности восстановления.')}
       </Text>
       <Group grow gap="sm" mt="lg">
         <Button variant="default" onClick={onCancel}>
