@@ -1,27 +1,59 @@
 import './MemoryScreen.css';
 
-import { ActionIcon, Group, Modal, Skeleton, Text, Title } from '@mantine/core';
+import { ActionIcon, Button, Group, Modal, Skeleton, Text, Title } from '@mantine/core';
 import {
   IconArchive,
   IconArrowLeft,
   IconCheck,
   IconDownload,
+  IconTrash,
   IconUpload,
 } from '@tabler/icons-react';
-import { type ChangeEvent, useRef, useState } from 'react';
+import { type ChangeEvent, Fragment, useRef, useState } from 'react';
 
 import SettingsRow from '@/components/SettingsMenu/SettingsRow';
 import { useBackScreen } from '@/hooks/useBackScreen';
 import type { BackupController } from '@/hooks/useBackup';
 import { useMemoryUsage } from '@/hooks/useMemoryUsage';
 import { BACKUP_ACCEPT } from '@/pkg/backup';
-import { formatStorageSize, type MemoryCategory, type MemoryCategoryId } from '@/pkg/memory';
+import { formatStorageSize, type MemoryCategory } from '@/pkg/memory';
 import { ARCHIVE_RETENTION_OPTIONS } from '@/pkg/records';
 import type { ArchiveRetention } from '@/pkg/types';
 
 import ClearConfirmModal from './ClearConfirmModal';
+import MemoryBreakdown, { type BreakdownCategoryId } from './MemoryBreakdown';
 import MemoryCategoryRow from './MemoryCategoryRow';
 import MemoryRing from './MemoryRing';
+
+// Разбивка по дисциплинам есть только у личных данных; пустую категорию
+// открывать незачем — диаграмма получилась бы пустой.
+function breakdownTarget(category: MemoryCategory): BreakdownCategoryId | null {
+  if (category.size <= 0) return null;
+  return category.id === 'homework' || category.id === 'archive' ? category.id : null;
+}
+
+const CATEGORY_CONSEQUENCES: Record<string, string> = {
+  schedulePrefs: 'Физра, «не ходить» и добор пропадут. Из расписания эти пометки не восстановятся.',
+  homework: 'Все задания, заметки и вложения будут удалены. Восстановить их не получится.',
+  archive: 'Выполненные задания и их вложения будут удалены. Восстановить их не получится.',
+};
+
+type ClearRequest =
+  | { kind: 'all' }
+  | { kind: 'category'; category: MemoryCategory }
+  | { kind: 'discipline'; discipline: string; category: BreakdownCategoryId };
+
+function clearMessage(request: ClearRequest): string {
+  if (request.kind === 'all') {
+    return 'Кэш, пометки пар, задания и архив будут удалены. Вернуть личные данные не получится.';
+  }
+  if (request.kind === 'discipline') {
+    return request.category === 'homework'
+      ? `Задания и заметки дисциплины «${request.discipline}» и их вложения будут удалены. Восстановить их не получится.`
+      : `Выполненные задания дисциплины «${request.discipline}» и их вложения будут удалены. Восстановить их не получится.`;
+  }
+  return CATEGORY_CONSEQUENCES[request.category.id] ?? '';
+}
 
 type MemoryScreenProps = {
   opened: boolean;
@@ -42,31 +74,59 @@ export default function MemoryScreen({
   archiveRetention,
   onChangeArchiveRetention,
 }: MemoryScreenProps) {
-  const { categories, total, quota, loading, clearingId, clearCategory } = useMemoryUsage(
-    opened,
-    onResetRecords,
-    onReloadRecords,
-  );
-  const [confirmId, openConfirm, closeConfirm] = useBackScreen<MemoryCategoryId>();
+  const {
+    categories,
+    total,
+    quota,
+    loading,
+    clearingId,
+    clearingDiscipline,
+    clearingAll,
+    clearCategory,
+    clearDiscipline,
+    clearAll,
+  } = useMemoryUsage(opened, onResetRecords, onReloadRecords);
+  const [clearRequest, openConfirm, closeConfirm] = useBackScreen<ClearRequest>();
+  const [expandedCategory, setExpandedCategory] = useState<BreakdownCategoryId | null>(null);
+  const [breakdownVersion, setBreakdownVersion] = useState(0);
   const [retentionOpen, setRetentionOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const busy = backup.busy || clearingId !== null;
-  const confirmCategory = categories.find((category) => category.id === confirmId) ?? null;
+  const busy = backup.busy || clearingId !== null || clearingDiscipline !== null || clearingAll;
 
   const requestClear = (category: MemoryCategory) => {
     if (category.safe) {
+      // После очистки разбивка устарела бы, поэтому разворот этой категории закрываем.
+      if (expandedCategory === category.id) setExpandedCategory(null);
       void clearCategory(category.id);
       return;
     }
-    openConfirm(category.id);
+    openConfirm({ kind: 'category', category });
+  };
+
+  const requestDisciplineClear = (discipline: string) => {
+    if (!expandedCategory) return;
+    openConfirm({ kind: 'discipline', discipline, category: expandedCategory });
   };
 
   const confirmClear = () => {
-    if (!confirmId) return;
-    const id = confirmId;
+    const request = clearRequest;
+    if (!request) return;
     closeConfirm();
-    void clearCategory(id);
+    if (request.kind === 'all') {
+      setExpandedCategory(null);
+      void clearAll();
+      return;
+    }
+    if (request.kind === 'category') {
+      if (expandedCategory === request.category.id) setExpandedCategory(null);
+      void clearCategory(request.category.id);
+      return;
+    }
+    // Список дисциплин после удаления перечитываем: строка исчезнет из разворота.
+    void clearDiscipline(request.discipline, request.category).then(() =>
+      setBreakdownVersion((value) => value + 1),
+    );
   };
 
   const pickFile = () => {
@@ -124,7 +184,7 @@ export default function MemoryScreen({
               {!loading && (
                 <Text size="sm" c="dimmed" ta="center">
                   {freeSpace !== null
-                    ? `Свободно ${formatStorageSize(freeSpace)} из ${formatStorageSize(quota?.quota ?? 0)}`
+                    ? `Свободно ${formatStorageSize(freeSpace)}`
                     : 'Браузер не сообщает размер хранилища'}
                 </Text>
               )}
@@ -145,20 +205,51 @@ export default function MemoryScreen({
                         <Skeleton height={16} />
                       </div>
                     ))
-                  : categories.map((category) => (
-                      <MemoryCategoryRow
-                        key={category.id}
-                        category={category}
-                        clearing={clearingId === category.id}
-                        disabled={busy}
-                        onClear={() => requestClear(category)}
-                      />
-                    ))}
+                  : categories.map((category) => {
+                      const target = breakdownTarget(category);
+                      const expanded = target !== null && expandedCategory === target;
+                      return (
+                        <Fragment key={category.id}>
+                          <MemoryCategoryRow
+                            category={category}
+                            clearing={clearingId === category.id}
+                            disabled={busy}
+                            expanded={expanded}
+                            onClear={() => requestClear(category)}
+                            onOpen={
+                              target
+                                ? () =>
+                                    setExpandedCategory((current) =>
+                                      current === target ? null : target,
+                                    )
+                                : undefined
+                            }
+                          />
+                          {expanded && target && (
+                            <MemoryBreakdown
+                              category={target}
+                              deleting={clearingDiscipline}
+                              refreshToken={breakdownVersion}
+                              onDelete={requestDisciplineClear}
+                              onClearAll={() => requestClear(category)}
+                            />
+                          )}
+                        </Fragment>
+                      );
+                    })}
               </div>
-              <Text className="memoryNote" size="xs" c="dimmed">
-                Кэш можно удалить без потерь. «Мои пары», задания и архив хранятся только на этом
-                устройстве — перед удалением сделайте резервную копию.
-              </Text>
+              <Button
+                variant="default"
+                fullWidth
+                mt="sm"
+                mb={60}
+                radius="lg"
+                leftSection={<IconTrash size={20} />}
+                disabled={busy || loading || total === 0}
+                onClick={() => openConfirm({ kind: 'all' })}
+              >
+                Очистить все
+              </Button>
             </section>
 
             <section>
@@ -234,8 +325,10 @@ export default function MemoryScreen({
       </Modal>
 
       <ClearConfirmModal
-        category={confirmCategory}
-        busy={clearingId !== null}
+        message={clearRequest ? clearMessage(clearRequest) : null}
+        busy={clearingId !== null || clearingDiscipline !== null || clearingAll}
+        backupBusy={backup.busy}
+        onBackup={() => void backup.exportAll()}
         onConfirm={confirmClear}
         onCancel={closeConfirm}
       />

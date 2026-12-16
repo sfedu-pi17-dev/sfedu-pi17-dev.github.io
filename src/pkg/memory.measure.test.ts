@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { clearMemoryCategory, measureMemory } from './memory';
+import {
+  clearAllMemory,
+  clearDisciplineCategory,
+  clearMemoryCategory,
+  measureDisciplineMemory,
+  measureMemory,
+} from './memory';
 
 const storageMocks = vi.hoisted(() => ({
   clearHomeworkData: vi.fn(),
@@ -157,6 +163,124 @@ describe('measureMemory', () => {
   });
 });
 
+describe('measureDisciplineMemory', () => {
+  const attachment = { id: 'f1', name: 'a.png', type: 'image/png', size: 100 };
+  const active = { id: 'a', text: 'Сделать', attachments: [attachment] };
+  const archived = { id: 'b', text: 'Сделано', archivedAt: 1 };
+
+  it('делит активные задания по дисциплинам и прячет пустые', async () => {
+    storageMocks.loadRecords.mockResolvedValue({
+      Физика: [active],
+      Химия: [archived],
+      Биология: [],
+    });
+    storageMocks.loadHomeworkFiles.mockResolvedValue([{ id: 'f1', size: 100 }]);
+
+    const list = await measureDisciplineMemory('homework');
+
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ discipline: 'Физика', records: 1 });
+    expect(list[0].size).toBe(bytes({ Физика: [active] }) + 100);
+  });
+
+  it('вложения, оставшиеся у активных записей, не попадают в архив', async () => {
+    storageMocks.loadRecords.mockResolvedValue({
+      Физика: [active, { ...archived, attachments: [attachment] }],
+    });
+    storageMocks.loadHomeworkFiles.mockResolvedValue([{ id: 'f1', size: 100 }]);
+
+    const list = await measureDisciplineMemory('archive');
+
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ discipline: 'Физика', records: 1 });
+    expect(list[0].size).toBe(bytes({ Физика: [{ ...archived, attachments: [attachment] }] }));
+  });
+
+  it('сортирует дисциплины по размеру', async () => {
+    storageMocks.loadRecords.mockResolvedValue({
+      Маленькая: [{ id: 's', text: 'a' }],
+      Большая: [
+        { id: 'b1', text: 'b' },
+        { id: 'b2', text: 'c' },
+      ],
+    });
+
+    const list = await measureDisciplineMemory('homework');
+
+    expect(list.map((entry) => entry.discipline)).toEqual(['Большая', 'Маленькая']);
+  });
+
+  it('не падает, если хранилище недоступно', async () => {
+    storageMocks.loadRecords.mockRejectedValue(new Error('denied'));
+    expect(await measureDisciplineMemory('homework')).toEqual([]);
+  });
+});
+
+describe('clearDisciplineCategory', () => {
+  const attachment = { id: 'f1', name: 'a.png', type: 'image/png', size: 100 };
+
+  it('удаляет активные записи только выбранной дисциплины вместе с вложениями', async () => {
+    storageMocks.loadRecords.mockResolvedValue({
+      Английский: [
+        { id: 'a1', text: 'Эссе', attachments: [attachment] },
+        { id: 'a2', text: 'Старое', archivedAt: 1 },
+      ],
+      Физика: [{ id: 'p1', text: 'Лаба' }],
+    });
+
+    await clearDisciplineCategory('Английский', 'homework');
+
+    expect(storageMocks.persistRecords).toHaveBeenCalledWith(
+      {
+        Английский: [{ id: 'a2', text: 'Старое', archivedAt: 1 }],
+        Физика: [{ id: 'p1', text: 'Лаба' }],
+      },
+      [],
+      ['f1'],
+    );
+  });
+
+  it('архив одной дисциплины не трогает её активные задания', async () => {
+    storageMocks.loadRecords.mockResolvedValue({
+      Английский: [
+        { id: 'a1', text: 'Эссе' },
+        { id: 'a2', text: 'Старое', archivedAt: 1 },
+      ],
+    });
+
+    await clearDisciplineCategory('Английский', 'archive');
+
+    expect(storageMocks.persistRecords).toHaveBeenCalledWith(
+      { Английский: [{ id: 'a1', text: 'Эссе' }] },
+      [],
+      [],
+    );
+  });
+
+  it('оставляет файл, на который ссылается другая дисциплина', async () => {
+    storageMocks.loadRecords.mockResolvedValue({
+      Английский: [{ id: 'a1', text: 'Эссе', attachments: [attachment] }],
+      Физика: [{ id: 'p1', text: 'Лаба', attachments: [attachment] }],
+    });
+
+    await clearDisciplineCategory('Английский', 'homework');
+
+    expect(storageMocks.persistRecords).toHaveBeenCalledWith(
+      { Физика: [{ id: 'p1', text: 'Лаба', attachments: [attachment] }] },
+      [],
+      [],
+    );
+  });
+
+  it('ничего не пишет, если дисциплины уже нет', async () => {
+    storageMocks.loadRecords.mockResolvedValue({ Физика: [{ id: 'p1', text: 'Лаба' }] });
+
+    await clearDisciplineCategory('Английский', 'homework');
+
+    expect(storageMocks.persistRecords).not.toHaveBeenCalled();
+  });
+});
+
 describe('clearMemoryCategory', () => {
   it('чистит кэш расписания', async () => {
     const cachesMock = makeCaches(['workbox-precache-v2-test', 'schedule-csv-v1']);
@@ -225,6 +349,19 @@ describe('clearMemoryCategory', () => {
       [],
       [],
     );
+  });
+
+  it('очищает все категории', async () => {
+    const cachesMock = makeCaches(['workbox-precache-v2-test', 'schedule-csv-v1']);
+    vi.stubGlobal('caches', cachesMock);
+
+    await clearAllMemory();
+
+    expect(storageMocks.clearScheduleCache).toHaveBeenCalledTimes(1);
+    expect(storageMocks.clearSchedulePreferences).toHaveBeenCalledTimes(1);
+    expect(storageMocks.clearHomeworkData).toHaveBeenCalledTimes(1);
+    expect(cachesMock.delete).toHaveBeenCalledWith('schedule-csv-v1');
+    expect(cachesMock.delete).toHaveBeenCalledWith('workbox-precache-v2-test');
   });
 
   it('молча пропускает недоступный Cache Storage', async () => {

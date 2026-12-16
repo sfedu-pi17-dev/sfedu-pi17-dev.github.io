@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   buildMemoryCategories,
+  clearAllMemory,
+  clearDisciplineCategory,
   clearMemoryCategory,
   measureMemory,
   type MemoryCategory,
@@ -18,7 +20,11 @@ type UseMemoryUsageResult = {
   quota: StorageQuota | null;
   loading: boolean;
   clearingId: MemoryCategoryId | null;
+  clearingDiscipline: string | null;
+  clearingAll: boolean;
   clearCategory: (id: MemoryCategoryId) => Promise<void>;
+  clearDiscipline: (discipline: string, category: 'homework' | 'archive') => Promise<void>;
+  clearAll: () => Promise<void>;
 };
 
 async function readQuota(): Promise<StorageQuota | null> {
@@ -43,6 +49,8 @@ export function useMemoryUsage(
   const [parts, setParts] = useState<MemoryParts | null>(null);
   const [quota, setQuota] = useState<StorageQuota | null>(null);
   const [clearingId, setClearingId] = useState<MemoryCategoryId | null>(null);
+  const [clearingDiscipline, setClearingDiscipline] = useState<string | null>(null);
+  const [clearingAll, setClearingAll] = useState(false);
   const clearingRef = useRef(false);
   const resetRef = useRef(onHomeworkReset);
   const reloadRef = useRef(onHomeworkReload);
@@ -96,6 +104,41 @@ export function useMemoryUsage(
     [refresh],
   );
 
+  const clearDiscipline = useCallback(
+    async (discipline: string, category: 'homework' | 'archive') => {
+      if (clearingRef.current) return;
+      clearingRef.current = true;
+      setClearingDiscipline(discipline);
+      try {
+        await clearDisciplineCategory(discipline, category);
+        // Задание могло быть открыто в списке записей — перечитываем состояние,
+        // иначе удалённая карточка останется на экране до перезапуска.
+        await reloadRef.current();
+        await refresh();
+      } finally {
+        clearingRef.current = false;
+        setClearingDiscipline(null);
+      }
+    },
+    [refresh],
+  );
+
+  const clearAll = useCallback(async () => {
+    if (clearingRef.current) return;
+    clearingRef.current = true;
+    setClearingAll(true);
+    try {
+      await clearAllMemory();
+      resetRef.current();
+      // Пометки пар разошлись по хукам расписания: после полной очистки
+      // перезапуск проще, чем досылать пустые значения в каждый.
+      location.reload();
+    } finally {
+      clearingRef.current = false;
+      setClearingAll(false);
+    }
+  }, []);
+
   const categories = parts ? buildMemoryCategories(parts) : [];
   return {
     categories,
@@ -103,6 +146,10 @@ export function useMemoryUsage(
     quota,
     loading: parts === null,
     clearingId,
+    clearingDiscipline,
+    clearingAll,
     clearCategory,
+    clearDiscipline,
+    clearAll,
   };
 }

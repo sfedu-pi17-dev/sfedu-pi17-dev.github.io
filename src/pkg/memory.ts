@@ -50,7 +50,7 @@ export const MEMORY_CATEGORY_META: Readonly<Record<MemoryCategoryId, MemoryCateg
   Object.freeze({
     scheduleCache: {
       label: 'Кэш расписания',
-      description: 'Можно удалить: загрузится заново из расписания',
+      description: 'Можно удалить: загрузится заново из интернета',
       safe: true,
       color: 'var(--memory-series-cache)',
     },
@@ -197,6 +197,66 @@ function splitByArchive(records: RecordsMap): {
   return { active, archive, activeFiles, archiveFiles };
 }
 
+export type DisciplineMemory = { discipline: string; size: number; records: number };
+
+// Разбивка памяти заданий или архива по дисциплинам для диаграммы. Вложения
+// учитываются один раз — за той дисциплиной, которая встретилась первой, а файл,
+// оставшийся у активной записи, в архив не попадает (как и в measureHomework).
+export async function measureDisciplineMemory(
+  category: 'homework' | 'archive',
+): Promise<DisciplineMemory[]> {
+  try {
+    const [records, files] = await Promise.all([loadRecords(), loadHomeworkFiles()]);
+    const split = splitByArchive(records);
+    const sizeById = new Map(files.map((file) => [file.id, file.size || 0]));
+    const used = new Set<string>();
+    const result: DisciplineMemory[] = [];
+    for (const [discipline, items] of Object.entries(records)) {
+      const selected = items.filter((item) =>
+        category === 'homework' ? !item.archivedAt : Boolean(item.archivedAt),
+      );
+      if (!selected.length) continue;
+      // Считаем в том же виде, что и measureHomework: с ключом дисциплины, иначе
+      // сумма по дисциплинам не сойдётся с размером категории.
+      let size = textSize(JSON.stringify({ [discipline]: selected }));
+      for (const item of selected) {
+        for (const attachment of attachmentsOf(item)) {
+          if (used.has(attachment.id)) continue;
+          if (category === 'archive' && split.activeFiles.has(attachment.id)) continue;
+          used.add(attachment.id);
+          size += sizeById.get(attachment.id) ?? 0;
+        }
+      }
+      result.push({ discipline, size, records: selected.length });
+    }
+    return result.sort((a, b) => b.size - a.size);
+  } catch {
+    return [];
+  }
+}
+
+// Удаляет одну дисциплину из развёрнутого списка: только записи выбранной
+// категории (активные или архивные), остальные остаются. Вложения уходят, когда
+// на них больше не ссылается ни одна запись.
+export async function clearDisciplineCategory(
+  discipline: string,
+  category: 'homework' | 'archive',
+): Promise<void> {
+  const records = await loadRecords();
+  if (!records[discipline]?.length) return;
+  const next: RecordsMap = {};
+  for (const [name, items] of Object.entries(records)) {
+    const kept =
+      name === discipline
+        ? items.filter((item) =>
+            category === 'homework' ? Boolean(item.archivedAt) : !item.archivedAt,
+          )
+        : items;
+    if (kept.length) next[name] = kept;
+  }
+  await persistRecords(next, [], removedAttachmentIds(records, next));
+}
+
 async function measureHomework(): Promise<{ active: number; archive: number }> {
   try {
     const [records, files] = await Promise.all([loadRecords(), loadHomeworkFiles()]);
@@ -240,6 +300,11 @@ async function deleteCaches(predicate: (name: string) => boolean): Promise<void>
   } catch {
     // приватный режим / квота — категория просто останется в списке
   }
+}
+
+// Кнопка «Очистить все»: та же очистка, что и у каждой категории по отдельности.
+export async function clearAllMemory(): Promise<void> {
+  for (const id of MEMORY_CATEGORY_ORDER) await clearMemoryCategory(id);
 }
 
 export async function clearMemoryCategory(id: MemoryCategoryId): Promise<void> {

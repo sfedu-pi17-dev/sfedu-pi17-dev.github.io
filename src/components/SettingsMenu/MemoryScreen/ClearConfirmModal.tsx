@@ -1,29 +1,26 @@
-import { Button, Group, Modal, Text } from '@mantine/core';
-
-import type { MemoryCategory } from '@/pkg/memory';
+import { Button, Group, Modal, Stack, Text } from '@mantine/core';
+import { IconDownload } from '@tabler/icons-react';
 
 type ClearConfirmModalProps = {
-  category: MemoryCategory | null;
+  message: string | null;
   busy: boolean;
+  backupBusy: boolean;
+  onBackup: () => void;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
-const CONSEQUENCES: Record<string, string> = {
-  schedulePrefs: 'Физра, «не ходить» и добор пропадут. Из расписания эти пометки не восстановятся.',
-  homework: 'Все задания, заметки и вложения будут удалены. Восстановить их не получится.',
-  archive: 'Выполненные задания и их вложения будут удалены. Восстановить их не получится.',
-};
-
 export default function ClearConfirmModal({
-  category,
+  message,
   busy,
+  backupBusy,
+  onBackup,
   onConfirm,
   onCancel,
 }: ClearConfirmModalProps) {
   return (
     <Modal
-      opened={Boolean(category)}
+      opened={message !== null}
       onClose={onCancel}
       centered
       size="sm"
@@ -33,9 +30,21 @@ export default function ClearConfirmModal({
       overlayProps={{ backgroundOpacity: 0.55 }}
       title="Удалить данные?"
     >
-      <Text size="sm" c="dimmed">
-        {category ? CONSEQUENCES[category.id] : ''}
-      </Text>
+      <Stack gap="sm">
+        <Text size="sm" c="dimmed">
+          {message ?? ''}
+        </Text>
+        <Text size="sm">Настройки и задания хранятся только на этом устройстве.</Text>
+        <Button
+          variant="default"
+          leftSection={<IconDownload size={16} />}
+          loading={backupBusy}
+          disabled={busy}
+          onClick={onBackup}
+        >
+          Скачать резервную копию
+        </Button>
+      </Stack>
       <Group grow gap="sm" mt="lg">
         <Button variant="default" onClick={onCancel} disabled={busy}>
           Отмена
