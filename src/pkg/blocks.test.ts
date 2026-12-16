@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  addVisit,
+  attendanceStats,
+  blockSummary,
+  createAttendanceBlock,
+  dayVisitCount,
+  removeVisits,
+  resetVisits,
+  sanitizeAttendanceBlock,
+  sanitizeBlockList,
+  sanitizeBlocksMap,
+} from './blocks';
+import type { AttendanceBlock } from './types';
+
+function makeBlock(overrides: Partial<AttendanceBlock> = {}): AttendanceBlock {
+  return {
+    id: 'block-1',
+    type: 'attendance',
+    title: 'Лекции',
+    createdAt: 1_000,
+    maxPairs: 18,
+    initialVisited: 0,
+    pointsPerPair: null,
+    dates: [],
+    ...overrides,
+  };
+}
+
+describe('createAttendanceBlock', () => {
+  it('создаёт блок с настройками по умолчанию', () => {
+    const block = createAttendanceBlock(
+      'id-1',
+      { title: '  Практика  ', maxPairs: 16, initialVisited: 2, pointsPerPair: 3 },
+      5_000,
+    );
+    expect(block).toEqual({
+      id: 'id-1',
+      type: 'attendance',
+      title: 'Практика',
+      createdAt: 5_000,
+      maxPairs: 16,
+      initialVisited: 2,
+      pointsPerPair: 3,
+      dates: [],
+    });
+  });
+
+  it('пустое название заменяет подписью, а неверные числа поджимает', () => {
+    const block = createAttendanceBlock(
+      'id-2',
+      { title: '   ', maxPairs: 0, initialVisited: 5, pointsPerPair: -1 },
+      1,
+    );
+    expect(block.title).toBe('Посещаемость');
+    expect(block.maxPairs).toBe(1);
+    expect(block.initialVisited).toBe(1);
+    expect(block.pointsPerPair).toBeNull();
+  });
+});
+
+describe('attendanceStats', () => {
+  it('считает посещения, остаток и проценты', () => {
+    const block = makeBlock({ initialVisited: 2, dates: ['2026-09-03', '2026-09-10'] });
+    expect(attendanceStats(block)).toMatchObject({
+      visited: 4,
+      remaining: 14,
+      exceeded: 0,
+      percent: 22,
+      points: null,
+      maxPoints: null,
+    });
+  });
+
+  it('набранные баллы включают посещения до начала ведения', () => {
+    const block = makeBlock({
+      initialVisited: 3,
+      dates: ['2026-09-03'],
+      pointsPerPair: 2,
+    });
+    expect(attendanceStats(block)).toMatchObject({ visited: 4, points: 8, maxPoints: 36 });
+  });
+
+  it('превышение цели не ломает процент', () => {
+    const block = makeBlock({
+      maxPairs: 2,
+      initialVisited: 1,
+      dates: ['2026-09-03', '2026-09-10'],
+    });
+    expect(attendanceStats(block)).toMatchObject({
+      visited: 3,
+      remaining: 0,
+      exceeded: 1,
+      percent: 100,
+    });
+  });
+});
+
+describe('отметки посещений', () => {
+  it('одна дата может быть отмечена несколько раз', () => {
+    const once = addVisit(makeBlock(), '2026-09-03');
+    const twice = addVisit(once, '2026-09-03');
+    expect(dayVisitCount(twice, '2026-09-03')).toBe(2);
+    expect(twice.dates).toEqual(['2026-09-03', '2026-09-03']);
+  });
+
+  it('невалидную дату не добавляет', () => {
+    const block = makeBlock();
+    expect(addVisit(block, '2026-02-31')).toBe(block);
+    expect(addVisit(block, 'не дата')).toBe(block);
+  });
+
+  it('снятие возвращает исходный блок, если отметки не было', () => {
+    const block = makeBlock({ dates: ['2026-09-03'] });
+    expect(removeVisits(block, '2026-09-10')).toBe(block);
+  });
+
+  it('снимает все отметки дня', () => {
+    const block = makeBlock({ dates: ['2026-09-03', '2026-09-03', '2026-09-10'] });
+    expect(removeVisits(block, '2026-09-03').dates).toEqual(['2026-09-10']);
+  });
+
+  it('сброс обнуляет отметки и перенесённые посещения', () => {
+    const block = makeBlock({ initialVisited: 3, dates: ['2026-09-03'] });
+    expect(resetVisits(block)).toMatchObject({ initialVisited: 0, dates: [] });
+  });
+});
+
+describe('blockSummary', () => {
+  it('показывает посещения к цели', () => {
+    expect(blockSummary(makeBlock({ initialVisited: 2, dates: ['2026-09-03'] }))).toBe('3 из 18');
+  });
+});
+
+describe('sanitizeAttendanceBlock', () => {
+  it('чинит повреждённые данные', () => {
+    const block = sanitizeAttendanceBlock({
+      id: '  id-1 ',
+      type: 'attendance',
+      title: '',
+      createdAt: 'вчера',
+      maxPairs: '12',
+      initialVisited: 20,
+      pointsPerPair: 0,
+      dates: ['2026-09-03', '2026-02-31', '2026-09-03'],
+    });
+    expect(block).toEqual({
+      id: 'id-1',
+      type: 'attendance',
+      title: 'Посещаемость',
+      createdAt: 0,
+      maxPairs: 12,
+      initialVisited: 12,
+      pointsPerPair: null,
+      dates: ['2026-09-03', '2026-09-03'],
+    });
+  });
+
+  it('отбрасывает чужие виды блоков и блоки без id', () => {
+    expect(sanitizeAttendanceBlock({ type: 'other', id: 'x', maxPairs: 1 })).toBeNull();
+    expect(sanitizeAttendanceBlock({ type: 'attendance', id: '', maxPairs: 1 })).toBeNull();
+    expect(sanitizeAttendanceBlock(null)).toBeNull();
+  });
+
+  it('список убирает повторы id', () => {
+    const list = sanitizeBlockList([
+      { id: 'a', type: 'attendance', maxPairs: 2 },
+      { id: 'a', type: 'attendance', maxPairs: 3 },
+      { id: 'b', type: 'attendance', maxPairs: 4 },
+    ]);
+    expect(list.map((item) => item.maxPairs)).toEqual([2, 4]);
+  });
+});
+
+describe('sanitizeBlocksMap', () => {
+  it('оставляет только непустые дисциплины с валидными блоками', () => {
+    const map = sanitizeBlocksMap({
+      ' Физ-ра ': [{ id: 'a', type: 'attendance', maxPairs: 18 }],
+      Английский: [],
+      '': [{ id: 'b', type: 'attendance', maxPairs: 1 }],
+      Мусор: 'не массив',
+    });
+    expect(Object.keys(map)).toEqual(['Физ-ра']);
+    expect(map['Физ-ра']).toHaveLength(1);
+  });
+
+  it('не-объект превращается в пустую карту', () => {
+    expect(sanitizeBlocksMap(null)).toEqual({});
+    expect(sanitizeBlocksMap([])).toEqual({});
+  });
+});

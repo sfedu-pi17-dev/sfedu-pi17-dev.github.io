@@ -5,6 +5,7 @@
 // и работаем как будто его нет. Версия схемы не меняется от деплоя,
 // поэтому обновление фронта не стирает расписание у офлайн-пользователя.
 
+import { sanitizeBlocksMap } from './blocks';
 import {
   DEFAULT_ARCHIVE_RETENTION,
   isArchiveRetention,
@@ -15,6 +16,7 @@ import type {
   ArchiveRetention,
   Attachment,
   BackupSettings,
+  BlocksMap,
   ColorSchemeValue,
   Item,
   RecordFile,
@@ -218,6 +220,29 @@ export function saveInstallPromptShownAt(timestamp: number): void {
   try {
     if (timestamp > 0) localStorage.setItem(INSTALL_PROMPT_SHOWN_AT_KEY, String(timestamp));
     else localStorage.removeItem(INSTALL_PROMPT_SHOWN_AT_KEY);
+  } catch {
+    // приватный режим / переполнение хранилища — игнорируем
+  }
+}
+
+// Блоки на экране дисциплины (посещаемость и будущие плагины) — карта
+// «дисциплина -> список блоков». Данных немного, поэтому localStorage, а не IndexedDB.
+const BLOCKS_KEY = 'sfedu.blocks';
+
+export function loadBlocks(): BlocksMap {
+  try {
+    const raw = localStorage.getItem(BLOCKS_KEY);
+    if (!raw) return {};
+    return sanitizeBlocksMap(JSON.parse(raw));
+  } catch {
+    return {};
+  }
+}
+
+export function saveBlocks(map: BlocksMap): void {
+  try {
+    if (Object.keys(map).length) localStorage.setItem(BLOCKS_KEY, JSON.stringify(map));
+    else localStorage.removeItem(BLOCKS_KEY);
   } catch {
     // приватный режим / переполнение хранилища — игнорируем
   }

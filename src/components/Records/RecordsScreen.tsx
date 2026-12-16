@@ -11,6 +11,7 @@ import {
 } from '@tabler/icons-react';
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 
+import BlocksSection from '@/components/Blocks/BlocksSection';
 import PullToRefreshSpinner from '@/components/PullToRefresh';
 import { useBackScreen } from '@/hooks/useBackScreen';
 import { useItemShare } from '@/hooks/useItemShare';
@@ -622,6 +623,7 @@ export default function RecordsScreen({
                 className="recordsPinnedScroll recordsSwipeScroll"
                 {...(sort ? {} : listPull.handlers)}
               >
+                <BlocksSection discipline={discipline} />
                 {showFilter && (
                   <div className="recordsFilterRow">
                     <SegmentedControl
@@ -672,7 +674,7 @@ export default function RecordsScreen({
                 leftSection={<IconPlus size={16} />}
                 onClick={openNewNote}
               >
-                Добавить
+                Добавить запись
               </Button>
             </div>
             <RecordEditor

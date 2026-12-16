@@ -72,6 +72,23 @@ export type ItemNote = {
 
 export type RecordsMap = Record<string, Item[]>;
 
+// Блок на экране дисциплины — необязательный плагин поверх заметок. Вид блока
+// определяет его данные; пока реализована только посещаемость.
+export type AttendanceBlock = {
+  id: string;
+  type: 'attendance';
+  title: string;
+  createdAt: number;
+  maxPairs: number;
+  initialVisited: number;
+  pointsPerPair: number | null;
+  dates: string[];
+};
+
+export type Block = AttendanceBlock;
+
+export type BlocksMap = Record<string, Block[]>;
+
 // Тело записи, разложенное на текст и вложения по позициям (см. noteSegments).
 export type NoteSegment =
   { type: 'text'; text: string } | { type: 'attachment'; attachment: Attachment };

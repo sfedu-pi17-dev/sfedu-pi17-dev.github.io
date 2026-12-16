@@ -17,6 +17,7 @@ import {
   loadAllRecordFiles,
   loadArchiveRetention,
   loadBackupSettings,
+  loadBlocks,
   loadColorScheme,
   loadDataMemoryEnabled,
   loadDeselectedPairs,
@@ -32,6 +33,7 @@ import {
   persistRecords,
   replaceHomeworkData,
   saveArchiveRetention,
+  saveBlocks,
   saveColorScheme,
   saveDataMemoryEnabled,
   saveDeselectedPairs,
@@ -532,5 +534,47 @@ describe('настройки резервной копии', () => {
     });
     expect(loadArchiveRetention()).toBe('month');
     expect(loadColorScheme()).toBe('auto');
+  });
+});
+
+describe('блоки на экране дисциплины', () => {
+  const block = {
+    id: 'block-1',
+    type: 'attendance' as const,
+    title: 'Лекции',
+    createdAt: 1_000,
+    maxPairs: 18,
+    initialVisited: 2,
+    pointsPerPair: 2,
+    dates: ['2026-09-03'],
+  };
+
+  it('по умолчанию блоков нет', () => {
+    expect(loadBlocks()).toEqual({});
+  });
+
+  it('сохраняет и читает блоки по дисциплинам', () => {
+    saveBlocks({ 'Физ-ра': [block] });
+    expect(loadBlocks()).toEqual({ 'Физ-ра': [block] });
+  });
+
+  it('битый JSON -> пустая карта', () => {
+    localStorage.setItem('sfedu.blocks', '{not json');
+    expect(loadBlocks()).toEqual({});
+  });
+
+  it('невалидные блоки отбрасываются при чтении', () => {
+    localStorage.setItem(
+      'sfedu.blocks',
+      JSON.stringify({ 'Физ-ра': [{ id: '', type: 'attendance', maxPairs: 18 }, block] }),
+    );
+    expect(loadBlocks()['Физ-ра']).toHaveLength(1);
+    expect(loadBlocks()['Физ-ра']?.[0]?.id).toBe('block-1');
+  });
+
+  it('пустая карта удаляет ключ', () => {
+    saveBlocks({ 'Физ-ра': [block] });
+    saveBlocks({});
+    expect(localStorage.getItem('sfedu.blocks')).toBeNull();
   });
 });
