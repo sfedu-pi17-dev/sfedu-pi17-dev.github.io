@@ -13,7 +13,7 @@ type InstallPromptProps = {
 // счётчик увеличивает только крестик.
 export default function InstallPrompt({ onInstall, onDismiss }: InstallPromptProps) {
   return (
-    <Paper className="installPrompt" shadow="md" radius="lg">
+    <Paper className="installPrompt" shadow="md" radius="sm">
       <Group justify="space-between" wrap="nowrap" gap="xs">
         <Group gap="sm" wrap="nowrap">
           <IconDownload size={24} />

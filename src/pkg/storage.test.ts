@@ -24,6 +24,7 @@ import {
   loadGymPairs,
   loadHomeworkFiles,
   loadInstallPromptDismissals,
+  loadInstallPromptShownAt,
   loadRecordFile,
   loadRecords,
   loadRecordsEnabled,
@@ -37,6 +38,7 @@ import {
   saveDisabledExtraDisciplines,
   saveGymPairs,
   saveInstallPromptDismissals,
+  saveInstallPromptShownAt,
   saveRecordsEnabled,
   saveScheduleCache,
 } from './storage';
@@ -229,6 +231,30 @@ describe('закрытия баннера установки', () => {
     saveInstallPromptDismissals(0);
     expect(loadInstallPromptDismissals()).toBe(0);
     expect(localStorage.getItem('sfedu.installPromptDismissed')).toBeNull();
+  });
+});
+
+describe('дата показа баннера установки', () => {
+  it('по умолчанию не показывался', () => {
+    expect(loadInstallPromptShownAt()).toBe(0);
+  });
+
+  it('момент показа переживает перезапуск', () => {
+    saveInstallPromptShownAt(1_800_000_000_000);
+    expect(loadInstallPromptShownAt()).toBe(1_800_000_000_000);
+    expect(localStorage.getItem('sfedu.installPromptShownAt')).toBe('1800000000000');
+  });
+
+  it('испорченное значение считается нулём', () => {
+    localStorage.setItem('sfedu.installPromptShownAt', 'вчера');
+    expect(loadInstallPromptShownAt()).toBe(0);
+  });
+
+  it('ноль убирает ключ', () => {
+    saveInstallPromptShownAt(1_800_000_000_000);
+    saveInstallPromptShownAt(0);
+    expect(loadInstallPromptShownAt()).toBe(0);
+    expect(localStorage.getItem('sfedu.installPromptShownAt')).toBeNull();
   });
 });
 

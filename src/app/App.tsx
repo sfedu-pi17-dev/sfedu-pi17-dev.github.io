@@ -2,7 +2,7 @@ import '@mantine/core/styles.css';
 import './App.css';
 
 import { AppShell, Group, Paper, Title } from '@mantine/core';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import BackupImportDialog from '@/components/BackupImportDialog';
 import ConnectingText from '@/components/ConnectingText';
@@ -16,13 +16,16 @@ import { useIsOnline } from '@/hooks/useIsOnline';
 import { useRecords } from '@/hooks/useRecords';
 import { useScheduleStatus } from '@/hooks/useScheduleStatus';
 import { useVisualViewport } from '@/hooks/useVisualViewport';
+import { dateKey } from '@/pkg/domain';
 import {
   INSTALL_PROMPT_MAX_DISMISSALS,
   loadDataMemoryEnabled,
   loadInstallPromptDismissals,
+  loadInstallPromptShownAt,
   loadRecordsEnabled,
   saveDataMemoryEnabled,
   saveInstallPromptDismissals,
+  saveInstallPromptShownAt,
   saveRecordsEnabled,
 } from '@/pkg/storage';
 
@@ -49,10 +52,14 @@ export default function App() {
     saveDataMemoryEnabled(next);
     setDataMemoryEnabled(next);
   };
-  // Баннер установки показываем при каждом открытии, пока пользователь не закроет
-  // его три раза; в пределах сессии после закрытия больше не всплывает.
+  // Баннер установки предлагаем не чаще раза в день: день показа запоминаем
+  // при появлении. Всего предложений три — после третьего закрытия больше не
+  // показываем; в пределах сессии закрытый баннер не всплывает.
   const { canInstall, promptInstall } = useInstallPrompt();
   const [installDismissals, setInstallDismissals] = useState(loadInstallPromptDismissals);
+  const [installShownAt] = useState(loadInstallPromptShownAt);
+  // «Сегодня» фиксируем один раз при открытии: в рендере читать часы нельзя.
+  const [installToday] = useState(() => dateKey(new Date()));
   const [installDismissedHere, setInstallDismissedHere] = useState(false);
   const dismissInstall = () => {
     const next = Math.min(installDismissals + 1, INSTALL_PROMPT_MAX_DISMISSALS);
@@ -60,8 +67,17 @@ export default function App() {
     setInstallDismissals(next);
     setInstallDismissedHere(true);
   };
+  const installShownToday =
+    installShownAt > 0 && dateKey(new Date(installShownAt)) === installToday;
   const showInstallPrompt =
-    canInstall && !installDismissedHere && installDismissals < INSTALL_PROMPT_MAX_DISMISSALS;
+    canInstall &&
+    !installDismissedHere &&
+    installDismissals < INSTALL_PROMPT_MAX_DISMISSALS &&
+    !installShownToday;
+
+  useEffect(() => {
+    if (showInstallPrompt) saveInstallPromptShownAt(Date.now());
+  }, [showInstallPrompt]);
   // Записи и срок автоочистки архива нужны и меню настроек, и расписанию, поэтому
   // состояние живёт здесь, а вниз уходит уже готовый набор операций.
   const recordsSel = useRecords();

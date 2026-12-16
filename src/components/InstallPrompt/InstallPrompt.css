@@ -9,4 +9,10 @@
   max-width: 480px;
   margin: 0 auto;
   padding: 12px;
+  border: 1px solid var(--mantine-color-gray-6);
+}
+
+/* В тёмной схеме серый-6 сливался бы с фоном подложки, поэтому шаг светлее. */
+[data-mantine-color-scheme='dark'] .installPrompt {
+  border-color: var(--mantine-color-dark-2);
 }

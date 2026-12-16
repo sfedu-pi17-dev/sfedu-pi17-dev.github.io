@@ -201,6 +201,28 @@ export function saveInstallPromptDismissals(count: number): void {
   }
 }
 
+// Момент последнего показа баннера установки: по нему решаем, показывать ли его
+// снова — не чаще раза в день.
+const INSTALL_PROMPT_SHOWN_AT_KEY = 'sfedu.installPromptShownAt';
+
+export function loadInstallPromptShownAt(): number {
+  try {
+    const raw = Number(localStorage.getItem(INSTALL_PROMPT_SHOWN_AT_KEY));
+    return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveInstallPromptShownAt(timestamp: number): void {
+  try {
+    if (timestamp > 0) localStorage.setItem(INSTALL_PROMPT_SHOWN_AT_KEY, String(timestamp));
+    else localStorage.removeItem(INSTALL_PROMPT_SHOWN_AT_KEY);
+  } catch {
+    // приватный режим / переполнение хранилища — игнорируем
+  }
+}
+
 // Срок хранения выполненных заданий в архиве. Значение — ключ из ARCHIVE_RETENTION_MS;
 // по умолчанию месяц, поэтому отсутствующий или испорченный ключ не ломает настройку.
 const RECORDS_ARCHIVE_RETENTION_KEY = 'sfedu.homeworkArchiveRetention';
