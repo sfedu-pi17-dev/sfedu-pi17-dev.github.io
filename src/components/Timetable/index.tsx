@@ -17,6 +17,7 @@ import {
   buildDayTimes,
   buildReviewSteps,
   dateKey,
+  formatTeacher,
   getCurrentWeekType,
   getDayDates,
   getLectureTimeState,
@@ -250,6 +251,16 @@ export default function Timetable({ recordsEnabled = false, recordsSel }: Timeta
     return nextPair ? dateKey(nextPair) : null;
   }, [schedule, recordsDiscipline, now]);
 
+  // Преподаватель открытой дисциплины из расписания: блок «ФИО преподавателя»
+  // подставляет его, чтобы не переписывать вручную. Нет данных — пустая строка.
+  const disciplineTeacher = useMemo(() => {
+    if (!recordsDiscipline) return '';
+    const entry = schedule.find(
+      (record) => record.discipline === recordsDiscipline && record.teacher,
+    );
+    return entry ? formatTeacher(entry.teacher) : '';
+  }, [schedule, recordsDiscipline]);
+
   // Нет ни кэша, ни свежих данных и произошла ошибка — показываем сообщение о сбое.
   if (!schedule.length && error) {
     return <ScheduleError />;
@@ -387,6 +398,7 @@ export default function Timetable({ recordsEnabled = false, recordsSel }: Timeta
           items={recordsDiscipline ? recordsSel.itemsFor(recordsDiscipline) : []}
           archivedItems={recordsDiscipline ? recordsSel.archivedFor(recordsDiscipline) : []}
           nextPairKey={nextPairKey}
+          teacher={disciplineTeacher}
           archiveRetention={recordsSel.retention}
           onChangeArchiveRetention={recordsSel.setRetention}
           onAdd={(note: ItemNote, files: RecordFile[], id?: string) =>

@@ -1,7 +1,7 @@
 import './Blocks.css';
 
 import { ActionIcon, Group, Modal, Title } from '@mantine/core';
-import { IconArrowLeft, IconSettings } from '@tabler/icons-react';
+import { IconArrowLeft, IconPencil } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 
 type BlockScreenShellProps = {
@@ -42,9 +42,9 @@ export default function BlockScreenShell({
               color="gray"
               size={36}
               onClick={onSettings}
-              aria-label="Настройки блока"
+              aria-label="Редактировать блок"
             >
-              <IconSettings size={24} />
+              <IconPencil size={24} />
             </ActionIcon>
           )}
         </Group>

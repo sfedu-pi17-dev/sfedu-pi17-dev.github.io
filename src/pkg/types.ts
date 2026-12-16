@@ -94,6 +94,8 @@ export type TextBlock = {
   title: string;
   createdAt: number;
   text: string;
+  // Только у «ФИО преподавателя»: почта необязательна.
+  email?: string;
 };
 
 export type Block = AttendanceBlock | TextBlock;

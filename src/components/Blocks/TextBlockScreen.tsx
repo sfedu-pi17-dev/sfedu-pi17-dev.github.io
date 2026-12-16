@@ -2,7 +2,14 @@ import { Button, Group, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useState } from 'react';
 
 import BlockScreenShell from '@/components/Blocks/BlockScreenShell';
-import { createTextBlock } from '@/pkg/blocks';
+import type { AttendanceScore } from '@/pkg/blocks';
+import {
+  attendanceScoreLabel,
+  createTextBlock,
+  isValidEmail,
+  MAX_EMAIL_LENGTH,
+  normalizeEmail,
+} from '@/pkg/blocks';
 import type { TextBlock, TextBlockVariant } from '@/pkg/types';
 
 type TextBlockScreenProps = {
@@ -10,6 +17,10 @@ type TextBlockScreenProps = {
   blockId: string;
   variant: TextBlockVariant;
   defaultTitle: string;
+  // Значения из расписания и трекера посещаемости: пока в блоке нет своего
+  // текста, показываются они, а балл и вовсе считается только трекером.
+  autoTeacher?: string;
+  autoScore?: AttendanceScore | null;
   onSave: (block: TextBlock) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -26,22 +37,35 @@ export default function TextBlockScreen({
   blockId,
   variant,
   defaultTitle,
+  autoTeacher = '',
+  autoScore = null,
   onSave,
   onDelete,
   onClose,
 }: TextBlockScreenProps) {
+  const blockVariant = block?.variant ?? variant;
+  const isTeacher = blockVariant === 'teacher';
+  const autoScoreText = !isTeacher && autoScore ? attendanceScoreLabel(autoScore) : '';
+
   const [title, setTitle] = useState(block?.title ?? defaultTitle);
   const [text, setText] = useState(block?.text ?? '');
+  const [email, setEmail] = useState(block?.email ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const field = FIELD_LABELS[block?.variant ?? variant];
-  const valid = title.trim().length > 0;
+  const field = FIELD_LABELS[blockVariant];
+
+  const emailError = isTeacher && email.trim() && !isValidEmail(email) ? 'Проверьте адрес' : null;
+  const valid = title.trim().length > 0 && !emailError;
 
   const save = () => {
     if (!valid) return;
     if (block) {
-      onSave({ ...block, title: title.trim(), text: text.trim() });
+      const next: TextBlock = { ...block, title: title.trim(), text: text.trim() };
+      const nextEmail = isTeacher ? normalizeEmail(email) : '';
+      if (nextEmail) next.email = nextEmail;
+      else delete next.email;
+      onSave(next);
     } else {
-      onSave(createTextBlock(blockId, variant, { title, text }));
+      onSave(createTextBlock(blockId, blockVariant, { title, text, email }));
     }
     onClose();
   };
@@ -55,15 +79,46 @@ export default function TextBlockScreen({
           maxLength={60}
           onChange={(event) => setTitle(event.currentTarget.value)}
         />
-        <Textarea
-          label={field.label}
-          placeholder={field.placeholder}
-          value={text}
-          autosize
-          minRows={2}
-          maxRows={6}
-          onChange={(event) => setText(event.currentTarget.value)}
-        />
+
+        {autoScoreText ? (
+          <div className="blockAuto">
+            <span className="blockAutoValue">{autoScoreText}</span>
+            <Text size="xs" c="dimmed">
+              Баллы из трекера посещаемости
+            </Text>
+          </div>
+        ) : (
+          <Textarea
+            label={field.label}
+            placeholder={isTeacher && autoTeacher ? autoTeacher : field.placeholder}
+            value={text}
+            autosize
+            minRows={2}
+            maxRows={6}
+            onChange={(event) => setText(event.currentTarget.value)}
+          />
+        )}
+
+        {isTeacher && autoTeacher && !text.trim() && (
+          <Text size="xs" c="dimmed">
+            Из расписания: {autoTeacher}
+          </Text>
+        )}
+
+        {isTeacher && (
+          <TextInput
+            label="Email"
+            description="Необязательно"
+            placeholder="name@sfedu.ru"
+            type="email"
+            inputMode="email"
+            maxLength={MAX_EMAIL_LENGTH}
+            value={email}
+            error={emailError}
+            onChange={(event) => setEmail(event.currentTarget.value)}
+          />
+        )}
+
         <Button fullWidth radius="lg" disabled={!valid} onClick={save}>
           {block ? 'Сохранить' : 'Создать блок'}
         </Button>

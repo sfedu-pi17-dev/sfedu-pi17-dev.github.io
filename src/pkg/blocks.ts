@@ -77,7 +77,22 @@ export function createAttendanceBlock(
 export type TextBlockDraft = {
   title: string;
   text: string;
+  email?: string;
 };
+
+// Простая проверка адреса: строже не нужно, почта здесь только для справки.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MAX_EMAIL_LENGTH = 120;
+
+export function isValidEmail(value: string): boolean {
+  const email = value.trim();
+  return email.length > 0 && email.length <= MAX_EMAIL_LENGTH && EMAIL_PATTERN.test(email);
+}
+
+// Пустая строка — «почты нет»: так её проще держать в форме и не хранить в блоке.
+export function normalizeEmail(value: unknown): string {
+  return typeof value === 'string' && isValidEmail(value) ? value.trim() : '';
+}
 
 export function createTextBlock(
   id: string,
@@ -85,7 +100,7 @@ export function createTextBlock(
   draft: TextBlockDraft,
   createdAt: number = Date.now(),
 ): TextBlock {
-  return {
+  const block: TextBlock = {
     id,
     type: BLOCK_TYPE_TEXT,
     variant,
@@ -93,6 +108,9 @@ export function createTextBlock(
     createdAt,
     text: draft.text.trim(),
   };
+  const email = variant === 'teacher' ? normalizeEmail(draft.email) : '';
+  if (email) block.email = email;
+  return block;
 }
 
 export function attendanceStats(block: AttendanceBlock): AttendanceStats {
@@ -128,10 +146,50 @@ export function resetVisits(block: AttendanceBlock): AttendanceBlock {
   return { ...block, dates: [], initialVisited: 0 };
 }
 
-export function blockSummary(block: Block): string {
+// Порядок блоков после перетаскивания. Индекс приходит из позиции пальца среди
+// строк, поэтому поджимается к границам списка; неизменённый порядок возвращается
+// тем же массивом, чтобы не перерисовывать карточку и не писать localStorage.
+export function moveBlock(blocks: Block[], id: string, toIndex: number): Block[] {
+  const fromIndex = blocks.findIndex((block) => block.id === id);
+  if (fromIndex === -1) return blocks;
+  const targetIndex = Math.min(Math.max(toIndex, 0), blocks.length - 1);
+  if (targetIndex === fromIndex) return blocks;
+  const next = [...blocks];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(targetIndex, 0, moved);
+  return next;
+}
+
+export type AttendanceScore = { points: number; max: number };
+
+// Баллы всех трекеров посещаемости дисциплины: «Мой балл» показывает их сам,
+// чтобы одно и то же не вписывали дважды. null — если ни одному трекеру баллы
+// за пару не заданы и считать нечего.
+export function attendanceScore(blocks: Block[]): AttendanceScore | null {
+  let points = 0;
+  let max = 0;
+  let found = false;
+  for (const block of blocks) {
+    if (block.type !== BLOCK_TYPE_ATTENDANCE) continue;
+    const stats = attendanceStats(block);
+    if (stats.points === null || stats.maxPoints === null) continue;
+    found = true;
+    points += stats.points;
+    max += stats.maxPoints;
+  }
+  return found ? { points, max } : null;
+}
+
+export function attendanceScoreLabel(score: AttendanceScore): string {
+  return `${score.points} из ${score.max}`;
+}
+
+// fallback — значение из расписания или трекера, которое показывается, пока
+// в блоке нет своего текста.
+export function blockSummary(block: Block, fallback?: string): string {
   if (block.type === BLOCK_TYPE_TEXT) {
     // В строке видно только начало — этого достаточно, чтобы узнать содержимое.
-    return block.text.split('\n')[0]?.trim() || 'Заполнить';
+    return block.text.split('\n')[0]?.trim() || fallback?.trim() || 'Заполнить';
   }
   const { visited } = attendanceStats(block);
   return `${visited} из ${block.maxPairs}`;
@@ -167,7 +225,7 @@ export function sanitizeTextBlock(raw: unknown): TextBlock | null {
   const variant: TextBlockVariant = raw.variant === 'teacher' ? 'teacher' : 'score';
   const createdAt =
     typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : 0;
-  return {
+  const block: TextBlock = {
     id,
     type: BLOCK_TYPE_TEXT,
     variant,
@@ -175,6 +233,9 @@ export function sanitizeTextBlock(raw: unknown): TextBlock | null {
     createdAt,
     text: typeof raw.text === 'string' ? raw.text : '',
   };
+  const email = variant === 'teacher' ? normalizeEmail(raw.email) : '';
+  if (email) block.email = email;
+  return block;
 }
 
 export function sanitizeBlock(raw: unknown): Block | null {

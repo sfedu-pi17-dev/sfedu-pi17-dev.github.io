@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addVisit,
+  attendanceScore,
   attendanceStats,
   blockSummary,
   createAttendanceBlock,
   createTextBlock,
   dayVisitCount,
+  moveBlock,
   removeVisits,
   resetVisits,
   sanitizeAttendanceBlock,
@@ -129,6 +131,28 @@ describe('отметки посещений', () => {
   });
 });
 
+describe('moveBlock', () => {
+  const ids = (list: { id: string }[]) => list.map((item) => item.id);
+  const list = [makeBlock({ id: 'a' }), makeBlock({ id: 'b' }), makeBlock({ id: 'c' })];
+
+  it('переносит блок на новое место', () => {
+    expect(ids(moveBlock(list, 'a', 2))).toEqual(['b', 'c', 'a']);
+    expect(ids(moveBlock(list, 'c', 0))).toEqual(['c', 'a', 'b']);
+  });
+
+  it('индекс за границами поджимает к краю', () => {
+    expect(ids(moveBlock(list, 'a', 99))).toEqual(['b', 'c', 'a']);
+    expect(ids(moveBlock(list, 'c', -5))).toEqual(['c', 'a', 'b']);
+  });
+
+  it('не трогает исходный массив и возвращает его же при пустом переносе', () => {
+    expect(ids(moveBlock(list, 'b', 2))).toEqual(['a', 'c', 'b']);
+    expect(ids(list)).toEqual(['a', 'b', 'c']);
+    expect(moveBlock(list, 'b', 1)).toBe(list);
+    expect(moveBlock(list, 'нет', 0)).toBe(list);
+  });
+});
+
 describe('blockSummary', () => {
   it('показывает посещения к цели', () => {
     expect(blockSummary(makeBlock({ initialVisited: 2, dates: ['2026-09-03'] }))).toBe('3 из 18');
@@ -142,6 +166,28 @@ describe('blockSummary', () => {
   it('пустой текстовый блок просит заполнить', () => {
     const block = createTextBlock('t', 'teacher', { title: 'ФИО', text: '   ' });
     expect(blockSummary(block)).toBe('Заполнить');
+  });
+
+  it('вместо пустого текста показывает значение трекера или расписания', () => {
+    const block = createTextBlock('t', 'teacher', { title: 'ФИО', text: '   ' });
+    expect(blockSummary(block, 'Каплицкий И. О.')).toBe('Каплицкий И. О.');
+    expect(blockSummary(block, '   ')).toBe('Заполнить');
+  });
+});
+
+describe('attendanceScore', () => {
+  it('суммирует баллы всех трекеров с баллами за пару', () => {
+    const blocks = [
+      makeBlock({ maxPairs: 18, initialVisited: 2, pointsPerPair: 3 }),
+      makeBlock({ id: 'block-2', maxPairs: 16, initialVisited: 0, pointsPerPair: 2 }),
+      makeBlock({ id: 'block-3', pointsPerPair: null }),
+    ];
+    expect(attendanceScore(blocks)).toEqual({ points: 6, max: 54 + 32 });
+  });
+
+  it('без баллов за пару считать нечего', () => {
+    expect(attendanceScore([makeBlock({ pointsPerPair: null })])).toBeNull();
+    expect(attendanceScore([])).toBeNull();
   });
 });
 
@@ -171,6 +217,53 @@ describe('текстовые блоки', () => {
   it('отбрасывает блок без id', () => {
     expect(sanitizeTextBlock({ type: 'text', id: '', text: 'x' })).toBeNull();
     expect(sanitizeTextBlock({ type: 'other', id: 'x' })).toBeNull();
+  });
+
+  it('почта есть только у преподавателя и только валидная', () => {
+    const teacher = createTextBlock('t', 'teacher', {
+      title: 'ФИО',
+      text: 'Иванов И. И.',
+      email: '  ivanov@sfedu.ru  ',
+    });
+    expect(teacher.email).toBe('ivanov@sfedu.ru');
+    const score = createTextBlock('s', 'score', {
+      title: 'Балл',
+      text: '78',
+      email: 'ivanov@sfedu.ru',
+    });
+    expect(score.email).toBeUndefined();
+    expect(createTextBlock('t2', 'teacher', { title: '', text: '', email: 'не почта' })).toEqual({
+      id: 't2',
+      type: 'text',
+      variant: 'teacher',
+      title: 'ФИО преподавателя',
+      createdAt: expect.any(Number),
+      text: '',
+    });
+  });
+
+  it('чинит почту в сохранённых данных', () => {
+    expect(
+      sanitizeTextBlock({
+        id: 't',
+        type: 'text',
+        variant: 'teacher',
+        email: 'ivanov@sfedu.ru',
+      }),
+    ).toMatchObject({ email: 'ivanov@sfedu.ru' });
+    expect(
+      sanitizeTextBlock({ id: 't', type: 'text', variant: 'teacher', email: 'мусор' }),
+    ).toEqual({
+      id: 't',
+      type: 'text',
+      variant: 'teacher',
+      title: 'ФИО преподавателя',
+      createdAt: 0,
+      text: '',
+    });
+    expect(
+      sanitizeTextBlock({ id: 't', type: 'text', variant: 'score', email: 'ivanov@sfedu.ru' }),
+    ).not.toHaveProperty('email');
   });
 });
 

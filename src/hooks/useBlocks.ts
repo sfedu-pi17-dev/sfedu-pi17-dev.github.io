@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { moveBlock as moveBlockInList } from '@/pkg/blocks';
 import { loadBlocks, saveBlocks } from '@/pkg/storage';
 import type { Block, BlocksMap } from '@/pkg/types';
 
@@ -36,5 +37,7 @@ export function useBlocks(discipline: string | null) {
     updateBlock: (block: Block) =>
       writeDiscipline((list) => list.map((item) => (item.id === block.id ? block : item))),
     removeBlock: (id: string) => writeDiscipline((list) => list.filter((item) => item.id !== id)),
+    moveBlock: (id: string, toIndex: number) =>
+      writeDiscipline((list) => moveBlockInList(list, id, toIndex)),
   };
 }

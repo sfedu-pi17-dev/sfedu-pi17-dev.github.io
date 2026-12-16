@@ -78,6 +78,7 @@ type RecordsScreenProps = {
   items: Item[];
   archivedItems: Item[];
   nextPairKey: string | null;
+  teacher?: string;
   archiveRetention: ArchiveRetention;
   onChangeArchiveRetention: (value: ArchiveRetention) => void;
   onAdd: (note: ItemNote, files: RecordFile[], id?: string) => void;
@@ -115,6 +116,7 @@ export default function RecordsScreen({
   items,
   archivedItems,
   nextPairKey,
+  teacher = '',
   archiveRetention,
   onChangeArchiveRetention,
   onAdd,
@@ -623,7 +625,7 @@ export default function RecordsScreen({
                 className="recordsPinnedScroll recordsSwipeScroll"
                 {...(sort ? {} : listPull.handlers)}
               >
-                <BlocksSection discipline={discipline} />
+                <BlocksSection discipline={discipline} teacher={teacher} />
                 {showFilter && (
                   <div className="recordsFilterRow">
                     <SegmentedControl

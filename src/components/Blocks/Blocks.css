@@ -12,6 +12,7 @@
 }
 
 .blockRow {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
@@ -28,6 +29,60 @@
 
 .blockRow:hover {
   background-color: var(--mantine-color-default-hover);
+}
+
+/* Строку можно перетащить долгим нажатием — курсор намекает на это мышью. */
+.blockRowSortable {
+  cursor: grab;
+}
+
+/* Сортировка блоков повторяет сортировку заметок: строки покачиваются, соседние
+   уезжают через top, а перетаскиваемая строка едет за пальцем через transform.
+   Карточка на время переноса перестаёт обрезать содержимое: строка может выйти
+   за её скруглённые края. */
+.blocksSectionSorting {
+  overflow: visible;
+}
+
+.blocksSectionSorting .blockRow {
+  transition: top 0.18s ease;
+  animation: blocksWiggle 0.28s ease-in-out infinite alternate;
+  cursor: grabbing;
+}
+
+.blocksSectionSorting .blockRow:nth-child(even) {
+  animation-delay: 0.14s;
+}
+
+.blocksSectionSorting .blockRow:not(.blockRowDragging),
+.blocksSectionSorting .blocksAdd {
+  pointer-events: none;
+}
+
+/* Перетаскиваемая строка следует за пальцем без перехода и покачивания; фон
+   непрозрачный, чтобы под ней не читались соседние строки, которые она накрывает. */
+.blocksSectionSorting .blockRowDragging {
+  z-index: 2;
+  background-color: var(--mantine-color-default);
+  border-top-color: transparent;
+  /* Тень видна в обеих схемах, а внутренняя рамка отделяет строку от соседей,
+     между которыми она проезжает. */
+  box-shadow:
+    inset 0 0 0 1px var(--mantine-color-default-border),
+    0 8px 24px rgb(0 0 0 / 0.18);
+  transition: none;
+  animation: none;
+  cursor: grabbing;
+}
+
+@keyframes blocksWiggle {
+  from {
+    transform: rotate(-0.4deg);
+  }
+
+  to {
+    transform: rotate(0.4deg);
+  }
 }
 
 /* Разделитель рисуем только между строками: у первого элемента карточки его нет. */
@@ -158,6 +213,25 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Значение, которое блоку не вводят руками: балл из трекера посещаемости
+   показывается заметной карточкой вместо поля. */
+.blockAuto {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--mantine-spacing-sm);
+  background-color: var(--mantine-color-default);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-xl);
+}
+
+.blockAutoValue {
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 /* Подтверждение необратимого действия прямо в форме блока: без отдельного слоя,
