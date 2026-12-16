@@ -1,13 +1,20 @@
 // Блоки на экране дисциплины: необязательные плагины поверх заметок.
-// Пока есть один вид — посещаемость со счётчиком пар и календарём отметок.
+// Виды: посещаемость со счётчиком пар и календарём отметок и текстовый блок
+// (мой балл, ФИО преподавателя) — небольшая заметка из одного поля.
 // Здесь только чистые операции над данными, без React и localStorage.
 
 import { isDateKey } from './records';
-import type { AttendanceBlock, Block, BlocksMap } from './types';
+import type { AttendanceBlock, Block, BlocksMap, TextBlock, TextBlockVariant } from './types';
 
 export const BLOCK_TYPE_ATTENDANCE = 'attendance';
+export const BLOCK_TYPE_TEXT = 'text';
 export const ATTENDANCE_BLOCK_TITLE = 'Посещаемость';
 export const MAX_ATTENDANCE_PAIRS = 999;
+
+export const TEXT_BLOCK_TITLES: Readonly<Record<TextBlockVariant, string>> = Object.freeze({
+  score: 'Мой балл',
+  teacher: 'ФИО преподавателя',
+});
 
 export type AttendanceDraft = {
   title: string;
@@ -38,8 +45,8 @@ function clampPairs(value: number): number {
   return Math.min(MAX_ATTENDANCE_PAIRS, Math.max(1, Math.round(value)));
 }
 
-function makeTitle(value: unknown): string {
-  return typeof value === 'string' && value.trim() ? value.trim() : ATTENDANCE_BLOCK_TITLE;
+function makeTitle(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
 }
 
 export function makeBlockId(): string {
@@ -58,12 +65,33 @@ export function createAttendanceBlock(
   return {
     id,
     type: BLOCK_TYPE_ATTENDANCE,
-    title: makeTitle(draft.title),
+    title: makeTitle(draft.title, ATTENDANCE_BLOCK_TITLE),
     createdAt,
     maxPairs,
     initialVisited: Math.min(maxPairs, Math.max(0, initial)),
     pointsPerPair: points !== null && points > 0 ? points : null,
     dates: [],
+  };
+}
+
+export type TextBlockDraft = {
+  title: string;
+  text: string;
+};
+
+export function createTextBlock(
+  id: string,
+  variant: TextBlockVariant,
+  draft: TextBlockDraft,
+  createdAt: number = Date.now(),
+): TextBlock {
+  return {
+    id,
+    type: BLOCK_TYPE_TEXT,
+    variant,
+    title: makeTitle(draft.title, TEXT_BLOCK_TITLES[variant]),
+    createdAt,
+    text: draft.text.trim(),
   };
 }
 
@@ -101,6 +129,10 @@ export function resetVisits(block: AttendanceBlock): AttendanceBlock {
 }
 
 export function blockSummary(block: Block): string {
+  if (block.type === BLOCK_TYPE_TEXT) {
+    // В строке видно только начало — этого достаточно, чтобы узнать содержимое.
+    return block.text.split('\n')[0]?.trim() || 'Заполнить';
+  }
   const { visited } = attendanceStats(block);
   return `${visited} из ${block.maxPairs}`;
 }
@@ -119,7 +151,7 @@ export function sanitizeAttendanceBlock(raw: unknown): AttendanceBlock | null {
   return {
     id,
     type: BLOCK_TYPE_ATTENDANCE,
-    title: makeTitle(raw.title),
+    title: makeTitle(raw.title, ATTENDANCE_BLOCK_TITLE),
     createdAt,
     maxPairs: clampPairs(maxPairs),
     initialVisited: Math.min(clampPairs(maxPairs), Math.max(0, initial ?? 0)),
@@ -128,12 +160,35 @@ export function sanitizeAttendanceBlock(raw: unknown): AttendanceBlock | null {
   };
 }
 
+export function sanitizeTextBlock(raw: unknown): TextBlock | null {
+  if (!isRecord(raw) || raw.type !== BLOCK_TYPE_TEXT) return null;
+  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  if (!id) return null;
+  const variant: TextBlockVariant = raw.variant === 'teacher' ? 'teacher' : 'score';
+  const createdAt =
+    typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : 0;
+  return {
+    id,
+    type: BLOCK_TYPE_TEXT,
+    variant,
+    title: makeTitle(raw.title, TEXT_BLOCK_TITLES[variant]),
+    createdAt,
+    text: typeof raw.text === 'string' ? raw.text : '',
+  };
+}
+
+export function sanitizeBlock(raw: unknown): Block | null {
+  if (!isRecord(raw)) return null;
+  if (raw.type === BLOCK_TYPE_TEXT) return sanitizeTextBlock(raw);
+  return sanitizeAttendanceBlock(raw);
+}
+
 export function sanitizeBlockList(raw: unknown): Block[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const blocks: Block[] = [];
   for (const item of raw) {
-    const block = sanitizeAttendanceBlock(item);
+    const block = sanitizeBlock(item);
     if (!block || seen.has(block.id)) continue;
     seen.add(block.id);
     blocks.push(block);

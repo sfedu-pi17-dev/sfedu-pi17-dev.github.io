@@ -1,61 +1,3 @@
-/* Экран блока повторяет устройство экрана дисциплины: серая подложка,
-   неподвижная шапка и прокручиваемое содержимое под ней. */
-.attendanceScreenContent.attendanceScreenContent {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background-color: var(--mantine-color-gray-2);
-}
-
-[data-mantine-color-scheme='dark'] .attendanceScreenContent.attendanceScreenContent {
-  background-color: var(--mantine-color-dark-7);
-}
-
-.attendanceScreenHeader.attendanceScreenHeader {
-  height: 48px;
-  min-height: 48px;
-  padding: 0 var(--mantine-spacing-md);
-  background-color: var(--mantine-color-gray-2);
-  border-bottom: none;
-}
-
-[data-mantine-color-scheme='dark'] .attendanceScreenHeader.attendanceScreenHeader {
-  background-color: var(--mantine-color-dark-7);
-}
-
-.attendanceScreenHeader .mantine-Modal-title {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  min-width: 0;
-}
-
-.attendanceTitle {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 17px;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.attendanceScreenBody.attendanceScreenBody {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  padding: var(--mantine-spacing-sm);
-  overflow: hidden;
-}
-
-.attendanceScroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .attendanceSummary {
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
   background-color: var(--mantine-color-default);
@@ -152,14 +94,4 @@
   font-size: 9px;
   font-weight: 700;
   line-height: 12px;
-}
-
-.attendanceConfirm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mantine-spacing-sm);
-  padding: var(--mantine-spacing-sm);
-  background-color: var(--mantine-color-default);
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-xl);
 }

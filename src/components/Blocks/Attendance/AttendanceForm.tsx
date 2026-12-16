@@ -120,7 +120,7 @@ export default function AttendanceForm({
       )}
 
       {pending === 'reset' && (
-        <div className="attendanceConfirm">
+        <div className="blockConfirm">
           <Text size="sm">Отметки и «уже отходил» обнулятся, настройки останутся.</Text>
           <Group grow gap="sm">
             <Button
@@ -139,7 +139,7 @@ export default function AttendanceForm({
       )}
 
       {pending === 'delete' && (
-        <div className="attendanceConfirm">
+        <div className="blockConfirm">
           <Text size="sm">Блок и все отметки будут удалены. Это необратимо.</Text>
           <Group grow gap="sm">
             <Button color="red" onClick={onDelete}>

@@ -1,11 +1,14 @@
-/* Блоки — необязательные плагины над списком заметок. Строка повторяет
-   поверхность карточек, а добавление намеренно тише: это не основное действие. */
+/* Блоки — необязательные плагины над списком заметок. Все строки собраны в одну
+   карточку, чтобы несколько блоков читались как один раздел, а не как стопка
+   отдельных карточек. Добавление намеренно тише: это не основное действие. */
 .blocksSection {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
-  padding-inline: var(--mantine-spacing-sm);
-  margin-bottom: var(--mantine-spacing-sm);
+  margin: 0 var(--mantine-spacing-sm) var(--mantine-spacing-sm);
+  overflow: hidden;
+  background-color: var(--mantine-color-default);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-xl);
 }
 
 .blockRow {
@@ -15,12 +18,22 @@
   width: 100%;
   min-height: 44px;
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-  background-color: var(--mantine-color-default);
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-xl);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   color: var(--mantine-color-text);
   text-align: left;
   cursor: pointer;
+}
+
+.blockRow:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+/* Разделитель рисуем только между строками: у первого элемента карточки его нет. */
+.blockRow + .blockRow,
+.blockRow + .blocksAdd {
+  border-top: 1px solid var(--mantine-color-default-border);
 }
 
 .blockRowIcon,
@@ -41,10 +54,14 @@
 }
 
 .blockRowSummary {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  max-width: 60%;
+  overflow: hidden;
   color: var(--mantine-color-dimmed);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .blocksAdd {
@@ -53,11 +70,11 @@
   justify-content: center;
   gap: 4px;
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   padding: var(--mantine-spacing-sm);
   background: transparent;
-  border: 1px dashed var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-xl);
+  border: 0;
+  border-radius: 0;
   color: var(--mantine-color-dimmed);
   font-size: 13px;
   font-weight: 500;
@@ -66,4 +83,91 @@
 
 .blocksAdd:hover {
   background-color: var(--mantine-color-default-hover);
+}
+
+.blocksMenuItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.blocksMenuItemTitle {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.blocksMenuItemDescription {
+  color: var(--mantine-color-dimmed);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+/* Оболочка экрана блока: серая подложка, неподвижная шапка и прокрутка под ней. */
+.blockScreenContent.blockScreenContent {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--mantine-color-gray-2);
+}
+
+[data-mantine-color-scheme='dark'] .blockScreenContent.blockScreenContent {
+  background-color: var(--mantine-color-dark-7);
+}
+
+.blockScreenHeader.blockScreenHeader {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 var(--mantine-spacing-md);
+  background-color: var(--mantine-color-gray-2);
+  border-bottom: none;
+}
+
+[data-mantine-color-scheme='dark'] .blockScreenHeader.blockScreenHeader {
+  background-color: var(--mantine-color-dark-7);
+}
+
+.blockScreenHeader .mantine-Modal-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.blockScreenTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 17px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.blockScreenBody.blockScreenBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--mantine-spacing-sm);
+  overflow: hidden;
+}
+
+.blockScreenScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Подтверждение необратимого действия прямо в форме блока: без отдельного слоя,
+   чтобы системный «назад» закрывал весь блок, а не подтверждение. */
+.blockConfirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm);
+  background-color: var(--mantine-color-default);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-xl);
 }

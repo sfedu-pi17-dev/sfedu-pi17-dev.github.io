@@ -85,7 +85,18 @@ export type AttendanceBlock = {
   dates: string[];
 };
 
-export type Block = AttendanceBlock;
+export type TextBlockVariant = 'score' | 'teacher';
+
+export type TextBlock = {
+  id: string;
+  type: 'text';
+  variant: TextBlockVariant;
+  title: string;
+  createdAt: number;
+  text: string;
+};
+
+export type Block = AttendanceBlock | TextBlock;
 
 export type BlocksMap = Record<string, Block[]>;
 

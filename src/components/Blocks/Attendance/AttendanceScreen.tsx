@@ -1,9 +1,10 @@
 import './Attendance.css';
 
-import { ActionIcon, Button, Group, Modal, Progress, Stack, Text, Title } from '@mantine/core';
-import { IconArrowLeft, IconCheck, IconSettings } from '@tabler/icons-react';
+import { Button, Group, Progress, Stack, Text } from '@mantine/core';
+import { IconCheck } from '@tabler/icons-react';
 import { useState } from 'react';
 
+import BlockScreenShell from '@/components/Blocks/BlockScreenShell';
 import { useBackScreen } from '@/hooks/useBackScreen';
 import type { AttendanceDraft } from '@/pkg/blocks';
 import {
@@ -103,47 +104,12 @@ export default function AttendanceScreen({
   const stats = block ? attendanceStats(block) : null;
 
   return (
-    <Modal
-      opened
-      onClose={handleClose}
-      fullScreen
-      withCloseButton={false}
-      transitionProps={{ transition: 'slide-left', duration: 250 }}
-      zIndex={300}
-      title={
-        <Group gap="xs" wrap="nowrap" w="100%">
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size={36}
-            onClick={handleClose}
-            aria-label="Назад"
-          >
-            <IconArrowLeft size={24} />
-          </ActionIcon>
-          <Title order={3} className="attendanceTitle">
-            {block?.title ?? 'Новый блок'}
-          </Title>
-          {block && !editing && (
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size={36}
-              onClick={() => setEditing(true)}
-              aria-label="Настройки блока"
-            >
-              <IconSettings size={24} />
-            </ActionIcon>
-          )}
-        </Group>
-      }
-      classNames={{
-        content: 'attendanceScreenContent',
-        header: 'attendanceScreenHeader',
-        body: 'attendanceScreenBody',
-      }}
-    >
-      <div className="attendanceScroll">
+    <>
+      <BlockScreenShell
+        title={block?.title ?? 'Новый блок'}
+        onClose={handleClose}
+        onSettings={block && !editing ? () => setEditing(true) : undefined}
+      >
         {block === null || editing || stats === null ? (
           <AttendanceForm
             initial={block}
@@ -211,7 +177,7 @@ export default function AttendanceScreen({
             />
           </Stack>
         )}
-      </div>
+      </BlockScreenShell>
 
       <AttendanceDayDialog
         date={day}
@@ -220,6 +186,6 @@ export default function AttendanceScreen({
         onRemove={removeDay}
         onClose={closeDay}
       />
-    </Modal>
+    </>
   );
 }

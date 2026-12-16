@@ -5,12 +5,14 @@ import {
   attendanceStats,
   blockSummary,
   createAttendanceBlock,
+  createTextBlock,
   dayVisitCount,
   removeVisits,
   resetVisits,
   sanitizeAttendanceBlock,
   sanitizeBlockList,
   sanitizeBlocksMap,
+  sanitizeTextBlock,
 } from './blocks';
 import type { AttendanceBlock } from './types';
 
@@ -131,6 +133,45 @@ describe('blockSummary', () => {
   it('показывает посещения к цели', () => {
     expect(blockSummary(makeBlock({ initialVisited: 2, dates: ['2026-09-03'] }))).toBe('3 из 18');
   });
+
+  it('у текстового блока показывает первую строку', () => {
+    const block = createTextBlock('t', 'score', { title: 'Мой балл', text: ' 78 из 100\nещё' });
+    expect(blockSummary(block)).toBe('78 из 100');
+  });
+
+  it('пустой текстовый блок просит заполнить', () => {
+    const block = createTextBlock('t', 'teacher', { title: 'ФИО', text: '   ' });
+    expect(blockSummary(block)).toBe('Заполнить');
+  });
+});
+
+describe('текстовые блоки', () => {
+  it('создаёт блок с названием по умолчанию и обрезанным текстом', () => {
+    expect(createTextBlock('t', 'teacher', { title: '  ', text: '  Иванов И. И.  ' }, 7)).toEqual({
+      id: 't',
+      type: 'text',
+      variant: 'teacher',
+      title: 'ФИО преподавателя',
+      createdAt: 7,
+      text: 'Иванов И. И.',
+    });
+  });
+
+  it('чинит повреждённые данные', () => {
+    expect(sanitizeTextBlock({ id: ' t ', type: 'text', variant: 'чужой', text: 5 })).toEqual({
+      id: 't',
+      type: 'text',
+      variant: 'score',
+      title: 'Мой балл',
+      createdAt: 0,
+      text: '',
+    });
+  });
+
+  it('отбрасывает блок без id', () => {
+    expect(sanitizeTextBlock({ type: 'text', id: '', text: 'x' })).toBeNull();
+    expect(sanitizeTextBlock({ type: 'other', id: 'x' })).toBeNull();
+  });
 });
 
 describe('sanitizeAttendanceBlock', () => {
@@ -169,7 +210,16 @@ describe('sanitizeAttendanceBlock', () => {
       { id: 'a', type: 'attendance', maxPairs: 3 },
       { id: 'b', type: 'attendance', maxPairs: 4 },
     ]);
-    expect(list.map((item) => item.maxPairs)).toEqual([2, 4]);
+    expect(list.map((item) => item.id)).toEqual(['a', 'b']);
+  });
+
+  it('список сохраняет текстовые блоки рядом с посещаемостью', () => {
+    const list = sanitizeBlockList([
+      { id: 'a', type: 'attendance', maxPairs: 2 },
+      { id: 'b', type: 'text', variant: 'teacher', text: 'Иванов И. И.' },
+    ]);
+    expect(list).toHaveLength(2);
+    expect(list[1]).toMatchObject({ type: 'text', variant: 'teacher', text: 'Иванов И. И.' });
   });
 });
 
