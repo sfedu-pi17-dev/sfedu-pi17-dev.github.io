@@ -41,6 +41,8 @@
    Карточка на время переноса перестаёт обрезать содержимое: строка может выйти
    за её скруглённые края. */
 .blocksSectionSorting {
+  position: relative;
+  z-index: 3;
   overflow: visible;
 }
 
@@ -77,11 +79,11 @@
 
 @keyframes blocksWiggle {
   from {
-    transform: rotate(-0.4deg);
+    transform: rotate(-0.2deg);
   }
 
   to {
-    transform: rotate(0.4deg);
+    transform: rotate(0.2deg);
   }
 }
 

@@ -647,7 +647,9 @@ export default function RecordsScreen({
                   ref={swipeTrackRef}
                   className={`recordsSwipeTrack${
                     swipeActive ? ' recordsSwipeTrackDragging' : ''
-                  }${swipeSettling ? ' recordsSwipeTrackSettling' : ''}`}
+                  }${swipeSettling ? ' recordsSwipeTrackSettling' : ''}${
+                    sort ? ' recordsSwipeTrackSorting' : ''
+                  }`}
                   style={{
                     // Соседняя панель стоит на один отступ экрана ближе ширины
                     // ленты: половину отступа даёт сама лента, половину — список.

@@ -467,7 +467,7 @@ export default function RecordCard({
             color="gray"
             size="sm"
             className="recordsDeleteBtn"
-            onClick={() => onArchive?.(item.id)}
+            onClick={startArchive}
             disabled={archiving}
             aria-label="Перенести в архив"
             mt={2}

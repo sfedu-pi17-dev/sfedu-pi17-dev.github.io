@@ -138,6 +138,14 @@
   -webkit-user-select: none;
 }
 
+/* will-change: transform делает ленту отдельным stacking context, поэтому
+   z-index перетаскиваемой карточки (3) не спорит с кнопками табов (2) и она
+   уходит под них. Во время сортировки поднимаем всю ленту над строкой табов. */
+.recordsSwipeTrackSorting {
+  position: relative;
+  z-index: 3;
+}
+
 .recordsSwipeTrackSettling {
   transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -238,11 +246,11 @@
 
 @keyframes recordsWiggle {
   from {
-    transform: rotate(-0.4deg);
+    transform: rotate(-0.2deg);
   }
 
   to {
-    transform: rotate(0.4deg);
+    transform: rotate(0.2deg);
   }
 }
 
