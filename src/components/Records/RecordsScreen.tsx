@@ -1,15 +1,16 @@
 import './Records.css';
 
-import { ActionIcon, Button, Group, Modal, SegmentedControl, Text, Title } from '@mantine/core';
+import { ActionIcon, Button, Group, Menu, Modal, Text, Title } from '@mantine/core';
 import {
   IconArchive,
   IconArrowLeft,
+  IconDotsVertical,
   IconFileImport,
   IconListCheck,
   IconPlus,
   IconX,
 } from '@tabler/icons-react';
-import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 
 import BlocksSection from '@/components/Blocks/BlocksSection';
 import PullToRefreshSpinner from '@/components/PullToRefresh';
@@ -17,27 +18,10 @@ import SectionTitle from '@/components/SectionTitle/SectionTitle';
 import { useBackScreen } from '@/hooks/useBackScreen';
 import { useItemShare } from '@/hooks/useItemShare';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
-import { useSwipeTabs } from '@/hooks/useSwipeTabs';
-import {
-  activeItems,
-  attachmentsOf,
-  filterItems,
-  ITEM_FILTER_ALL,
-  ITEM_KIND_NOTE,
-  ITEM_KIND_TASK,
-  kindCounts,
-} from '@/pkg/records';
+import { activeItems, attachmentsOf, isNote } from '@/pkg/records';
 import { ITEM_SHARE_ACCEPT, type SharedItem } from '@/pkg/shareItem';
 import { loadRecordFile } from '@/pkg/storage';
-import type {
-  ArchiveRetention,
-  Attachment,
-  Item,
-  ItemFilter,
-  ItemKind,
-  ItemNote,
-  RecordFile,
-} from '@/pkg/types';
+import type { ArchiveRetention, Attachment, Item, ItemNote, RecordFile } from '@/pkg/types';
 
 import ArchiveRetentionMenu from './ArchiveRetentionMenu';
 import RecordCard from './RecordCard';
@@ -129,12 +113,11 @@ export default function RecordsScreen({
   onRemoveMany,
   onClose,
 }: RecordsScreenProps) {
-  // Фильтр списка: все записи, только задания или только заметки. Если у другой
-  // дисциплины выбранного вида нет, ниже он превращается в «все».
-  const [filter, setFilter] = useState<ItemFilter>(ITEM_FILTER_ALL);
-  // Вид новой записи: в отфильтрованном списке «+ Добавить» начинает с того вида,
-  // который сейчас показан.
-  const [newKind, setNewKind] = useState<ItemKind>(ITEM_KIND_TASK);
+  // Заметки теперь живут блоками в «Информации»; старые записи-заметки из
+  // IndexedDB в разделе ДЗ не показываем, чтобы не смешивать две сущности.
+  const active = activeItems(items).filter((item) => !isNote(item));
+  const archived = archivedItems.filter((item) => !isNote(item));
+  const existingItems = items.filter((item) => !isNote(item));
 
   // id редактируемого задания; null — редактор создаёт новое. Редактор, архив и
   // просмотр фото — отдельные слои, поэтому системный «назад» закрывает верхний,
@@ -216,11 +199,8 @@ export default function RecordsScreen({
     openEditor(true, () => editorExitRef.current?.());
   };
 
-  // В режиме «Заметки» кнопка «Добавить» сразу открывает редактор заметкой —
-  // иначе новая запись попала бы в скрытую половину списка.
-  const openNewNote = () => {
+  const openNewRecord = () => {
     setEditingId(null);
-    setNewKind(filterValue === ITEM_KIND_NOTE ? ITEM_KIND_NOTE : ITEM_KIND_TASK);
     setEditorOrigin(null);
     openEditorLayer();
   };
@@ -353,10 +333,10 @@ export default function RecordsScreen({
     ids.forEach((id) => onRestore(id));
   };
 
-  const allSelected = archivedItems.length > 0 && selectedIds.length === archivedItems.length;
+  const allSelected = archived.length > 0 && selectedIds.length === archived.length;
 
   const toggleSelectAll = () => {
-    setSelectedIds(allSelected ? [] : archivedItems.map((item) => item.id));
+    setSelectedIds(allSelected ? [] : archived.map((item) => item.id));
   };
 
   // Системный «назад» и Esc закрывают архив через closeArchive, поэтому режим
@@ -393,64 +373,6 @@ export default function RecordsScreen({
       .catch((error: unknown) => console.error('Не удалось открыть файл:', error));
   };
 
-  const active = activeItems(items);
-  const { task: taskCount, note: noteCount } = kindCounts(active);
-  // Переключатель нужен, только когда в списке есть оба вида: один вид и «все»
-  // показывали бы одно и то же.
-  const showFilter = taskCount > 0 && noteCount > 0;
-  // Если выбранный вид опустел (удалили последнюю заметку), показываем все:
-  // пустой экран без видимой причины выглядел бы поломкой.
-  const filterValue: ItemFilter =
-    filter === ITEM_KIND_NOTE && !noteCount
-      ? ITEM_FILTER_ALL
-      : filter === ITEM_KIND_TASK && !taskCount
-        ? ITEM_FILTER_ALL
-        : filter;
-  const visible = filterItems(active, filterValue);
-  // Перестановка перетаскиванием считается по видимым карточкам, поэтому в
-  // отфильтрованном списке она бы путала индексы со скрытыми записями.
-  const canSort = filterValue === ITEM_FILTER_ALL;
-  const filterData = useMemo(() => {
-    if (!showFilter) return [];
-    return [
-      { value: ITEM_FILTER_ALL, label: 'Все' },
-      { value: ITEM_KIND_TASK, label: 'ДЗ' },
-      { value: ITEM_KIND_NOTE, label: 'Заметки' },
-    ];
-  }, [showFilter]);
-
-  // Порядок вкладок для свайпа совпадает с порядком сегментов в переключателе.
-  const filterOrder: ItemFilter[] = [ITEM_FILTER_ALL, ITEM_KIND_TASK, ITEM_KIND_NOTE];
-  const filterIndex = filterOrder.indexOf(filterValue);
-  const swipeDirectionIndex = (direction: 'next' | 'prev') =>
-    filterIndex + (direction === 'next' ? 1 : -1);
-  const {
-    trackRef: swipeTrackRef,
-    drag: swipeDrag,
-    settling: swipeSettling,
-    handlers: swipeHandlers,
-    onTransitionEnd: onSwipeTransitionEnd,
-  } = useSwipeTabs({
-    enabled: showFilter && !sort,
-    isBlocked: () => sortRef.current !== null,
-    canSwipe: (direction) => {
-      const next = swipeDirectionIndex(direction);
-      return next >= 0 && next < filterOrder.length;
-    },
-    onSwipe: (direction) => {
-      const next = filterOrder[swipeDirectionIndex(direction)];
-      if (next) setFilter(next);
-    },
-  });
-
-  // Соседние вкладки монтируем только на время свайпа: лента должна быть
-  // заполнена с обеих сторон, иначе уезжающая панель обрезалась бы рамкой.
-  const swipeActive = swipeDrag.x !== 0 || swipeSettling;
-  const firstPane = swipeActive ? Math.max(0, filterIndex - 1) : filterIndex;
-  const lastPane = swipeActive ? Math.min(filterOrder.length - 1, filterIndex + 1) : filterIndex;
-  const swipePanes = filterOrder.slice(firstPane, lastPane + 1);
-  const trackShift = filterIndex - firstPane;
-
   const editingItem = editingId ? items.find((item) => item.id === editingId) || null : null;
 
   // На сколько освободить место каждой карточке: при движении вниз карточки
@@ -470,8 +392,7 @@ export default function RecordsScreen({
 
   // Ищем запись с тем же id: файл сохраняет id карточки, поэтому повторный
   // импорт узнаётся, а не превращается в копию.
-  const importSharedExisting =
-    [...items, ...archivedItems].find((item) => item.id === importShared?.id) ?? null;
+  const importSharedExisting = existingItems.find((item) => item.id === importShared?.id) ?? null;
 
   const importShare = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
@@ -480,7 +401,7 @@ export default function RecordsScreen({
     if (!file) return;
     const shared = await share.readItemFile(file);
     if (!shared) return;
-    const existing = [...items, ...archivedItems].find((item) => item.id === shared.id);
+    const existing = existingItems.find((item) => item.id === shared.id);
     if (existing) openImportConfirm(shared);
     else onAdd(shared.note, shared.files, shared.id);
   };
@@ -496,7 +417,7 @@ export default function RecordsScreen({
     const shared = importShared;
     closeImportConfirm();
     if (!shared) return;
-    const existing = [...items, ...archivedItems].find((item) => item.id === shared.id);
+    const existing = existingItems.find((item) => item.id === shared.id);
     if (!existing) {
       onAdd(shared.note, shared.files);
       return;
@@ -509,7 +430,7 @@ export default function RecordsScreen({
   };
 
   const archiveButton =
-    archivedItems.length > 0 ? (
+    archived.length > 0 ? (
       <span className="recordsArchiveBtn">
         <ActionIcon
           variant="subtle"
@@ -519,46 +440,51 @@ export default function RecordsScreen({
             exitSelection();
             openArchive(true);
           }}
-          aria-label={`Архив: ${archivedItems.length}`}
+          aria-label={`Архив: ${archived.length}`}
         >
           <IconArchive size={20} />
         </ActionIcon>
         <span className="recordsBadge" aria-hidden="true">
-          {archivedItems.length > 9 ? '9+' : archivedItems.length}
+          {archived.length > 9 ? '9+' : archived.length}
         </span>
       </span>
     ) : null;
 
-  // Содержимое одной панели ленты. Сортируются только карточки активной
-  // вкладки «Все»: у отфильтрованных панелей порядок со скрытыми записями не совпал бы.
-  const renderPaneList = (paneFilter: ItemFilter) => {
-    const paneItems = paneFilter === filterValue ? visible : filterItems(active, paneFilter);
-    if (!paneItems.length) {
-      return (
-        <Text size="sm" c="dimmed" ta="center" py="md">
-          Пока записей нет
-        </Text>
-      );
-    }
-    const paneSortable = paneFilter === filterValue && canSort;
-    return (
-      <div
-        className={paneSortable && sort ? 'recordsList recordsListSorting' : 'recordsList'}
-        ref={paneFilter === filterValue ? listRef : undefined}
-      >
-        {paneItems.map((item, index) => (
+  const tasksActions = (
+    <Group gap="xs" wrap="nowrap">
+      <Menu width={240} position="bottom-end">
+        <Menu.Target>
+          <ActionIcon variant="subtle" color="gray" size={28} aria-label="Действия с заданиями">
+            <IconDotsVertical size={20} />
+          </ActionIcon>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item
+            leftSection={<IconFileImport size={20} />}
+            onClick={() => importInputRef.current?.click()}
+          >
+            Импортировать задание
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+      {archiveButton}
+    </Group>
+  );
+
+  const renderList = () =>
+    active.length ? (
+      <div className={sort ? 'recordsList recordsListSorting' : 'recordsList'} ref={listRef}>
+        {active.map((item, index) => (
           <RecordCard
             key={item.id}
             item={item}
-            dragging={Boolean(paneSortable && sort && sort.id === item.id)}
-            sortOffset={
-              paneSortable && sort && sort.id === item.id ? { dx: sort.dx, dy: sort.dy } : null
-            }
-            sortShift={paneSortable ? sortShiftFor(index) : 0}
+            dragging={Boolean(sort && sort.id === item.id)}
+            sortOffset={sort && sort.id === item.id ? { dx: sort.dx, dy: sort.dy } : null}
+            sortShift={sortShiftFor(index)}
             dueOnNextPair={Boolean(item.deadline && item.deadline === nextPairKey)}
-            onSortStart={paneSortable ? (pointer) => startSort(item.id, pointer) : undefined}
-            onSortMove={paneSortable ? (x, y) => moveSort(item.id, x, y) : undefined}
-            onSortEnd={paneSortable ? (pointer) => endSort(item.id, pointer) : undefined}
+            onSortStart={(pointer) => startSort(item.id, pointer)}
+            onSortMove={(x, y) => moveSort(item.id, x, y)}
+            onSortEnd={(pointer) => endSort(item.id, pointer)}
             onArchive={onArchive}
             onShare={shareItemById}
             onEdit={startEdit}
@@ -567,8 +493,16 @@ export default function RecordsScreen({
           />
         ))}
       </div>
+    ) : (
+      <div className="recordsEmpty">
+        <Text size="sm" fw={600}>
+          Пока заданий нет
+        </Text>
+        <Text size="xs" c="dimmed">
+          Добавьте первое задание кнопкой ниже
+        </Text>
+      </div>
     );
-  };
 
   return (
     <>
@@ -593,15 +527,6 @@ export default function RecordsScreen({
             <Title order={3} className="recordsScreenTitle" title={discipline || ''}>
               {discipline || ''}
             </Title>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size={36}
-              onClick={() => importInputRef.current?.click()}
-              aria-label="Импортировать задание"
-            >
-              <IconFileImport size={24} />
-            </ActionIcon>
           </Group>
         }
         classNames={{
@@ -612,76 +537,28 @@ export default function RecordsScreen({
       >
         {discipline && (
           <>
-            {/* Свайп вкладок ловим на всём экране, а не только на списке: тянуть
-                можно и с пустого места, и с нижней кнопки, и с самой строки табов. */}
-            <div className="recordsPinnedLayout recordsSwipeArea" {...swipeHandlers}>
+            <div className="recordsPinnedLayout">
               <PullToRefreshSpinner {...listPull} />
               {/* Во время сортировки жест принадлежит перетаскиваемой карточке:
                   иначе тяга вниз у верхнего края запускала бы обновление. */}
-              <div
-                className="recordsPinnedScroll recordsSwipeScroll"
-                {...(sort ? {} : listPull.handlers)}
-              >
+              <div className="recordsPinnedScroll" {...(sort ? {} : listPull.handlers)}>
                 <BlocksSection discipline={discipline} teacher={teacher} />
-                <SectionTitle action={archiveButton}>Записи</SectionTitle>
-                {showFilter && (
-                  <div className="recordsFilterRow">
-                    <SegmentedControl
-                      className="recordsFilter"
-                      withItemsBorders={false}
-                      size="xs"
-                      radius="xl"
-                      value={filterValue}
-                      onChange={(value) => setFilter(value as ItemFilter)}
-                      data={filterData}
-                      aria-label="Показать записи"
-                    />
-                  </div>
-                )}
-                {/* Лента вкладок: активная панель и, пока идёт свайп, соседние —
-                    тогда уезжающая панель не оставляет пустоту у рамки экрана. */}
-                <div
-                  ref={swipeTrackRef}
-                  className={`recordsSwipeTrack${
-                    swipeActive ? ' recordsSwipeTrackDragging' : ''
-                  }${swipeSettling ? ' recordsSwipeTrackSettling' : ''}${
-                    sort ? ' recordsSwipeTrackSorting' : ''
-                  }`}
-                  style={{
-                    // Соседняя панель стоит на один отступ экрана ближе ширины
-                    // ленты: половину отступа даёт сама лента, половину — список.
-                    transform:
-                      trackShift === 0
-                        ? `translateX(${swipeDrag.x}px)`
-                        : `translateX(calc(-100% + var(--mantine-spacing-sm) + ${swipeDrag.x}px))`,
-                  }}
-                  onTransitionEnd={onSwipeTransitionEnd}
-                >
-                  {swipePanes.map((paneFilter) => (
-                    <div
-                      key={paneFilter}
-                      className="recordsSwipePane"
-                      aria-hidden={paneFilter !== filterValue || undefined}
-                    >
-                      {renderPaneList(paneFilter)}
-                    </div>
-                  ))}
-                </div>
+                <SectionTitle action={tasksActions}>Задания</SectionTitle>
+                {renderList()}
               </div>
               <Button
                 variant="default"
                 fullWidth
                 className="recordsNewTaskBtn"
                 leftSection={<IconPlus size={16} />}
-                onClick={openNewNote}
+                onClick={openNewRecord}
               >
-                Добавить запись
+                Добавить задание
               </Button>
             </div>
             <RecordEditor
               opened={Boolean(editorOpen)}
               item={editingItem}
-              defaultKind={newKind}
               origin={editorOrigin}
               exitRef={editorExitRef}
               onSave={saveNote}
@@ -761,9 +638,9 @@ export default function RecordsScreen({
           <PullToRefreshSpinner {...archivePull} />
           {/* В режиме выделения свайп относится к выбору карточек, а не к обновлению. */}
           <div className="recordsPinnedScroll" {...(selectionMode ? {} : archivePull.handlers)}>
-            {archivedItems.length ? (
+            {archived.length ? (
               <div className="recordsList">
-                {archivedItems.map((item) => (
+                {archived.map((item) => (
                   <RecordCard
                     key={item.id}
                     item={item}
@@ -778,9 +655,11 @@ export default function RecordsScreen({
                 ))}
               </div>
             ) : (
-              <Text size="sm" c="dimmed" ta="center" py="md">
-                В архиве пока пусто
-              </Text>
+              <div className="recordsEmpty">
+                <Text size="sm" fw={600}>
+                  В архиве пока пусто
+                </Text>
+              </div>
             )}
           </div>
           {selectionMode && (

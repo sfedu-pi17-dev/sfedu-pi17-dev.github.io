@@ -3,11 +3,10 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--mantine-spacing-xs);
-  margin: 0 var(--mantine-spacing-sm) var(--mantine-spacing-xs);
+  margin: 0 0 var(--mantine-spacing-xs);
 }
 
 .sectionTitle {
-  padding-left: var(--mantine-spacing-md);
   color: var(--mantine-color-dimmed);
   font-size: 13px;
   font-weight: 600;

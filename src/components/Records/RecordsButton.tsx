@@ -30,7 +30,7 @@ export default function RecordsButton({
     <button
       type="button"
       className={classes}
-      aria-label={hasRecords ? `Записи по дисциплине: ${count}` : 'Записи по дисциплине'}
+      aria-label={hasRecords ? `Задания по дисциплине: ${count}` : 'Задания по дисциплине'}
       onClick={onClick}
     >
       <IconNotebook size={16} />

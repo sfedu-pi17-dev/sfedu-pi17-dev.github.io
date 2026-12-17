@@ -132,13 +132,13 @@ export default function SettingsMenu({
               <div className="settingsCard">
                 <SettingsRow
                   icon={<IconChecklist size={20} />}
-                  title="Записи по дисциплинам"
-                  description="Задания, заметки и дедлайны"
+                  title="Задания по дисциплинам"
+                  description="Задания, дедлайны и блоки"
                   right={
                     <Switch
                       checked={recordsEnabled}
                       onChange={onToggleRecords}
-                      aria-label="Записи по дисциплинам"
+                      aria-label="Задания по дисциплинам"
                       size="md"
                     />
                   }

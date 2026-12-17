@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Item, NoteSegment, RecordsMap } from '@/pkg/types';
+import type { NoteSegment, RecordsMap } from '@/pkg/types';
 
 import {
   activeItems,
@@ -14,18 +14,15 @@ import {
   DEFAULT_ARCHIVE_RETENTION,
   EMPTY_ATTACHMENTS,
   EMPTY_ITEMS,
-  filterItems,
   formatFileSize,
   hasUnfinishedDeadlineOn,
   isArchiveRetention,
   isDateKey,
   isNote,
-  ITEM_FILTER_ALL,
   ITEM_KIND_NOTE,
   ITEM_KIND_TASK,
   itemKind,
   itemsOf,
-  kindCounts,
   moveItem,
   normalizeDiscipline,
   noteSegments,
@@ -47,27 +44,6 @@ describe('вид записи', () => {
     expect(itemKind({ id: '1', text: 'a', kind: ITEM_KIND_NOTE })).toBe(ITEM_KIND_NOTE);
     expect(isNote({ id: '1', text: 'a', kind: ITEM_KIND_NOTE })).toBe(true);
     expect(itemKind(null)).toBe(ITEM_KIND_TASK);
-  });
-
-  it('kindCounts делит список на задания и заметки', () => {
-    expect(
-      kindCounts([
-        { id: '1', text: 'a' },
-        { id: '2', text: 'b', kind: ITEM_KIND_NOTE },
-        { id: '3', text: 'c', archivedAt: 1 },
-      ]),
-    ).toEqual({ task: 2, note: 1 });
-    expect(kindCounts(EMPTY_ITEMS)).toEqual({ task: 0, note: 0 });
-  });
-
-  it('filterItems отдаёт нужный вид, а «все» — исходный массив', () => {
-    const items: Item[] = [
-      { id: '1', text: 'a' },
-      { id: '2', text: 'b', kind: ITEM_KIND_NOTE },
-    ];
-    expect(filterItems(items, ITEM_FILTER_ALL)).toBe(items);
-    expect(filterItems(items, ITEM_KIND_TASK).map((item) => item.id)).toEqual(['1']);
-    expect(filterItems(items, ITEM_KIND_NOTE).map((item) => item.id)).toEqual(['2']);
   });
 });
 

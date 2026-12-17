@@ -16,20 +16,20 @@ type Gesture = {
 type UseSwipeTabsOptions = {
   enabled: boolean;
   // Синхронная проверка «жест занят другим взаимодействием» (например, идёт
-  // перетаскивание карточки): state успевает обновиться не к первому pointermove.
+  // перетаскивание): state успевает обновиться не к первому pointermove.
   isBlocked?: () => boolean;
   canSwipe: (direction: SwipeDirection) => boolean;
   onSwipe: (direction: SwipeDirection) => void;
 };
 
 const AXIS_DEAD_ZONE = 8;
-// После горизонтального свайпа браузер всё равно может прислать click по карточке —
-// гасим его одним перехватом на контейнере, иначе свайп открывал бы редактор.
+// После горизонтального свайпа браузер всё равно может прислать click по
+// элементу — гасим его одним перехватом на контейнере.
 const CLICK_GUARD_MS = 400;
 
-// Механика свайпа между вкладками списка — как у карусели дней: ось определяется
-// по мёртвой зоне, лента едет за пальцем 1:1, по отпусканию докручивается до
-// соседней вкладки. onSwipe вызывается после transition, поэтому смена фильтра
+// Механика свайпа между вкладками — как у карусели дней: ось определяется по
+// мёртвой зоне, лента едет за пальцем 1:1, по отпусканию докручивается до
+// соседней вкладки. onSwipe вызывается после transition, поэтому смена вкладки
 // происходит уже на конечной позиции ленты, без рывка.
 export function useSwipeTabs({ enabled, isBlocked, canSwipe, onSwipe }: UseSwipeTabsOptions) {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -62,7 +62,7 @@ export function useSwipeTabs({ enabled, isBlocked, canSwipe, onSwipe }: UseSwipe
     if (settling) {
       // Тап или новый жест во время докрутки отменяет ожидание transitionend:
       // иначе его событие, пришедшее уже после смены вкладки, применит старый
-      // свайп ещё раз и покажет не тот список.
+      // свайп ещё раз и покажет не ту вкладку.
       const commit = pendingRef.current;
       pendingRef.current = null;
       setSettling(false);
@@ -74,8 +74,6 @@ export function useSwipeTabs({ enabled, isBlocked, canSwipe, onSwipe }: UseSwipe
     // Поля ввода не тянем: там горизонтальный жест — это выделение текста.
     // Кнопки и ссылки свайпом не ломаются: клик после жеста гасится ниже.
     if ((event.target as Element).closest('input, textarea, select')) return;
-    // Шаг — ширина панели, а не ленты: у ленты есть боковые отступы, на которые
-    // панель уже.
     const pane = trackRef.current?.firstElementChild;
     gestureRef.current = {
       startX: event.clientX,
@@ -91,9 +89,9 @@ export function useSwipeTabs({ enabled, isBlocked, canSwipe, onSwipe }: UseSwipe
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const gesture = gestureRef.current;
     if (!gesture || settling) return;
-    // Сортировка включается долгим нажатием уже после pointerdown. Если жест
-    // перехватить сейчас, мы забрали бы capture у карточки и перетаскивание
-    // застыло бы на месте — поэтому отпускаем жест, как только она началась.
+    // Другой жест может начаться уже после pointerdown. Если перехватить его
+    // сейчас, мы забрали бы capture у этого жеста — поэтому отпускаем, как
+    // только он начался.
     if (!enabled || isBlocked?.()) {
       gestureRef.current = null;
       applyDrag(0);
@@ -109,7 +107,7 @@ export function useSwipeTabs({ enabled, isBlocked, canSwipe, onSwipe }: UseSwipe
         return;
       }
       // Захват нужен, только когда жест уже горизонтальный: до этого тап по
-      // карточке должен дойти до неё. После захвата click по карточке не сработает.
+      // элементу должен дойти до него. После захвата click не сработает.
       try {
         event.currentTarget.setPointerCapture(gesture.pointerId);
       } catch {
@@ -169,8 +167,8 @@ export function useSwipeTabs({ enabled, isBlocked, canSwipe, onSwipe }: UseSwipe
   };
 
   const onTransitionEnd = (event: TransitionEvent<HTMLDivElement>) => {
-    // Анимации transform у карточек внутри ленты всплывают сюда же — ждём только
-    // докрутку самой ленты.
+    // Анимации transform у элементов внутри ленты всплывают сюда же — ждём
+    // только докрутку самой ленты.
     if (event.target !== event.currentTarget) return;
     if (event.propertyName !== 'transform' || !settling) return;
     const commit = pendingRef.current;

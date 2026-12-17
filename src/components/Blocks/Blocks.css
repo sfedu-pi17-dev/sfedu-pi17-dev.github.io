@@ -4,7 +4,7 @@
 .blocksSection {
   display: flex;
   flex-direction: column;
-  margin: 0 var(--mantine-spacing-sm) var(--mantine-spacing-sm);
+  margin: 0 0 var(--mantine-spacing-sm);
   overflow: hidden;
   background-color: var(--mantine-color-default);
   border: 1px solid var(--mantine-color-default-border);
@@ -56,8 +56,7 @@
   animation-delay: 0.14s;
 }
 
-.blocksSectionSorting .blockRow:not(.blockRowDragging),
-.blocksSectionSorting .blocksAdd {
+.blocksSectionSorting .blockRow:not(.blockRowDragging) {
   pointer-events: none;
 }
 
@@ -88,8 +87,7 @@
 }
 
 /* Разделитель рисуем только между строками: у первого элемента карточки его нет. */
-.blockRow + .blockRow,
-.blockRow + .blocksAdd {
+.blockRow + .blockRow {
   border-top: 1px solid var(--mantine-color-default-border);
 }
 
@@ -119,27 +117,6 @@
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.blocksAdd {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 100%;
-  min-height: 44px;
-  padding: var(--mantine-spacing-sm);
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  color: var(--mantine-color-dimmed);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.blocksAdd:hover {
-  background-color: var(--mantine-color-default-hover);
 }
 
 .blocksMenuItem {

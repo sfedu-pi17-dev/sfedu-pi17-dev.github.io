@@ -1,0 +1,69 @@
+/* Табы — компактная пилюля слева, чтобы на всю ширину переключатель не
+   выглядел растянутым. */
+.uiTabs {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  touch-action: pan-y;
+}
+
+.uiTabsBar {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding-inline: var(--mantine-spacing-sm);
+  margin-bottom: var(--mantine-spacing-sm);
+}
+
+.uiTabsControl {
+  flex: 0 1 auto;
+  max-width: 260px;
+  min-width: 0;
+}
+
+/* Белый корень на серой странице и серая подложка активной вкладки; тень убираем,
+   потому что на плоском фоне списка она читалась как лишний объём. */
+.uiTabsControl.uiTabsControl {
+  padding: 2px;
+  background-color: var(--mantine-color-default);
+  --sc-color: var(--mantine-color-gray-2);
+  --sc-shadow: none;
+}
+
+.uiTabsControl .mantine-SegmentedControl-label {
+  padding: 2px 8px;
+  font-size: 15px;
+}
+
+[data-mantine-color-scheme='dark'] .uiTabsControl.uiTabsControl {
+  --sc-color: var(--mantine-color-dark-7);
+}
+
+/* Горизонталь обрабатываем сами, вертикальный скролл остаётся нативным. */
+.uiTabsViewport {
+  overflow-x: hidden;
+}
+
+/* Лента вкладок: панели стоят в ряд, соседние монтируются на время свайпа,
+   поэтому кадр всегда заполнен. */
+.uiTabsTrack {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  will-change: transform;
+}
+
+/* Панель едет за пальцем 1:1; плавность включается только на докрутку. */
+.uiTabsTrackDragging {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.uiTabsTrackSettling {
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.uiTabsPane {
+  flex: 0 0 100%;
+  min-width: 0;
+}

@@ -37,7 +37,6 @@ export type Slot = {
 };
 
 export type ItemKind = 'task' | 'note';
-export type ItemFilter = 'all' | 'task' | 'note';
 
 export type Attachment = {
   id: string;

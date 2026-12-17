@@ -4,7 +4,6 @@ import {
   IconCalendarEvent,
   IconCheck,
   IconChevronUp,
-  IconNote,
   IconPaperclip,
   IconShare,
 } from '@tabler/icons-react';
@@ -20,7 +19,7 @@ import {
   useState,
 } from 'react';
 
-import { attachmentsOf, isNote, noteSegments } from '@/pkg/records';
+import { attachmentsOf, noteSegments } from '@/pkg/records';
 import type { Attachment, Item, NoteSegment } from '@/pkg/types';
 
 import RecordsPhotoStrip from './RecordsPhotoStrip';
@@ -124,7 +123,7 @@ function photoAttachments(item: Item, attachments: Attachment[]): Attachment[] {
   return attachments.filter((attachment) => attachment.type?.startsWith('image/'));
 }
 
-// Карточка записи: задания или заметки. В свёрнутом виде заголовок крупным шрифтом
+// Карточка задания. В свёрнутом виде заголовок крупным шрифтом
 // и одна строка-превью тела (без заголовка тело занимает две строки); полное тело
 // с вложениями раскрывается стрелкой. Тап по карточке открывает редактор; в архиве
 // вместо этого карточка либо ничего не делает, либо переключает выделение.
@@ -401,10 +400,6 @@ export default function RecordCard({
           ) : (
             <IconArchive size={16} className="recordsArchivedIcon" />
           )
-        ) : isNote(item) ? (
-          // У заметки нет выполнения: на месте чекбокса — иконка, чтобы тексты
-          // карточек обоих видов начинались с одной вертикали.
-          <IconNote size={16} className="recordsNoteIcon" aria-hidden="true" />
         ) : (
           <Checkbox
             checked={archiving}

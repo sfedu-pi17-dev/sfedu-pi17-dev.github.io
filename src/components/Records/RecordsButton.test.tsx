@@ -8,7 +8,7 @@ import RecordsButton from './RecordsButton';
 describe('RecordsButton', () => {
   it('без записей не показывает бейдж и остаётся кликабельной', () => {
     renderWithProviders(<RecordsButton />);
-    const button = screen.getByRole('button', { name: 'Записи по дисциплине' });
+    const button = screen.getByRole('button', { name: 'Задания по дисциплине' });
     expect(button).not.toHaveClass('recordsBtnDimmed');
     expect(button).not.toHaveClass('recordsBtnActive');
     expect(within(button).queryByText(/\d/)).not.toBeInTheDocument();
@@ -21,7 +21,7 @@ describe('RecordsButton', () => {
 
   it('показывает количество записей', () => {
     renderWithProviders(<RecordsButton count={3} />);
-    const button = screen.getByRole('button', { name: 'Записи по дисциплине: 3' });
+    const button = screen.getByRole('button', { name: 'Задания по дисциплине: 3' });
     expect(within(button).getByText('3')).toHaveClass('recordsBadge');
   });
 

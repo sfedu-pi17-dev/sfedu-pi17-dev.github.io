@@ -55,106 +55,6 @@
   gap: var(--mantine-spacing-xs);
 }
 
-/* Табы и архив стоят в одной строке над списком: табы — компактная пилюля
-   слева (на всю ширину они выглядели растянутыми), архив прижат вправо. */
-.recordsFilterRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mantine-spacing-xs);
-  /* Скролл со свайпом тянется до краёв экрана, поэтому свой отступ у строки. */
-  padding-inline: var(--mantine-spacing-sm);
-  margin-bottom: var(--mantine-spacing-sm);
-}
-
-.recordsFilter {
-  flex: 0 1 auto;
-  max-width: 260px;
-  min-width: 0;
-}
-
-/* Цвета инвертированы относительно редактора: белый корень на серой странице и
-   серая подложка активной вкладки. Тень убираем — на плоском фоне списка она
-   читалась как лишний объём. */
-.recordsFilter.recordsFilter {
-  background-color: var(--mantine-color-default);
-  --sc-color: var(--mantine-color-gray-2);
-  --sc-shadow: none;
-}
-
-/* Весь переключатель крупнее штатного размера xs примерно на четверть: кегль
-   12px -> 15px. Подписи даём запас по бокам от текста, чтобы активная подложка
-   не липла к буквам. В редакторе те же размеры, иначе одинаковые переключатели
-   различались бы по высоте. */
-.recordsFilter.recordsFilter,
-.recordsEditorKind.recordsEditorKind {
-  padding: 2px;
-}
-
-.recordsFilter .mantine-SegmentedControl-label,
-.recordsEditorKind .mantine-SegmentedControl-label {
-  padding: 2px 8px;
-  font-size: 15px;
-}
-
-[data-mantine-color-scheme='dark'] .recordsFilter.recordsFilter {
-  --sc-color: var(--mantine-color-dark-7);
-}
-
-/* Горизонталь экрана обрабатываем сами, вертикальный скролл и pull-to-refresh
-   остаются нативными. */
-.recordsSwipeArea {
-  touch-action: pan-y;
-}
-
-/* Скролл списка растягиваем на всю ширину экрана: иначе лента при свайпе
-   обрезается по отступу тела и по бокам остаются пустые полосы. Отступ снова
-   получают сами списки внутри панелей. */
-.recordsSwipeScroll {
-  margin-inline: calc(-1 * var(--mantine-spacing-sm));
-}
-
-.recordsSwipePane .recordsList {
-  padding-inline: calc(var(--mantine-spacing-sm) / 2);
-}
-
-/* Лента вкладок устроена как карусель дней в расписании: панели стоят в ряд,
-   соседние монтируются на время свайпа, поэтому кадр всегда заполнен.
-   Обрезает ленту сам скролл-контейнер (overflow-x: hidden). */
-.recordsSwipeTrack {
-  display: flex;
-  width: 100%;
-  align-items: flex-start;
-  /* Половина отступа экрана у ленты и половина у списка внутри панели: в покое
-     карточка отстоит от края на один отступ, а между соседними панелями
-     остаётся ровно один такой отступ. */
-  padding-inline: calc(var(--mantine-spacing-sm) / 2);
-  will-change: transform;
-}
-
-/* Панель едет за пальцем 1:1; плавность включается только на докрутку. */
-.recordsSwipeTrackDragging {
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* will-change: transform делает ленту отдельным stacking context, поэтому
-   z-index перетаскиваемой карточки (3) не спорит с кнопками табов (2) и она
-   уходит под них. Во время сортировки поднимаем всю ленту над строкой табов. */
-.recordsSwipeTrackSorting {
-  position: relative;
-  z-index: 3;
-}
-
-.recordsSwipeTrackSettling {
-  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.recordsSwipePane {
-  flex: 0 0 100%;
-  min-width: 0;
-}
-
 /* Бейдж количества живёт рядом с кнопкой: внутри ActionIcon он обрезается
    из-за overflow: hidden. */
 .recordsArchiveBtn {
@@ -280,13 +180,6 @@
 }
 
 .recordsArchivedIcon {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--mantine-color-dimmed);
-}
-
-/* Заметка без чекбокса: иконка занимает его место, чтобы тексты не съезжали */
-.recordsNoteIcon {
   flex-shrink: 0;
   margin-top: 2px;
   color: var(--mantine-color-dimmed);
@@ -634,13 +527,6 @@
   padding: var(--mantine-spacing-md) var(--mantine-spacing-sm) 0;
 }
 
-/* Вид записи — компактный переключатель над заголовком, а не на всю ширину:
-   страница остаётся похожей на заметки, где текст начинается сверху. */
-.recordsEditorKind {
-  align-self: flex-start;
-  max-width: 100%;
-}
-
 .recordsEditorTitle {
   display: block;
   width: 100%;
@@ -733,6 +619,24 @@
 .recordsNewTaskBtn.recordsNewTaskBtn {
   height: calc(2.75rem * var(--mantine-scale));
   border-radius: var(--mantine-radius-xl);
+  background-color: var(--mantine-color-default-hover);
+  font-weight: 600;
+}
+
+.recordsNewTaskBtn.recordsNewTaskBtn:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.recordsEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-md);
+  background-color: var(--mantine-color-default);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-xl);
+  text-align: center;
 }
 
 /* Скругление панели и её кнопок — как у «Нового задания»: мягкий прямоугольник,

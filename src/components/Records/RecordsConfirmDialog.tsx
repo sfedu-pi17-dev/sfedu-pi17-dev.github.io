@@ -33,13 +33,13 @@ export default function RecordsConfirmDialog({
       transitionProps={{ duration: 150 }}
       overlayProps={{ backgroundOpacity: 0.55 }}
       zIndex={zIndex}
-      title={title ?? (count > 1 ? 'Удалить выбранные записи?' : 'Удалить запись?')}
+      title={title ?? (count > 1 ? 'Удалить выбранные задания?' : 'Удалить задание?')}
     >
       <Text size="sm" c="dimmed">
         {message ??
           (count > 1
-            ? `Будет удалено записей: ${count}. Восстановить их не получится.`
-            : 'Запись будет удалена без возможности восстановления.')}
+            ? `Будет удалено заданий: ${count}. Восстановить их не получится.`
+            : 'Задание будет удалено без возможности восстановления.')}
       </Text>
       <Group grow gap="sm" mt="lg">
         <Button variant="default" onClick={onCancel}>

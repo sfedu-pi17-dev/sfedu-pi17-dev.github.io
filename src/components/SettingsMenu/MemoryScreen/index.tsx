@@ -300,7 +300,7 @@ export default function MemoryScreen({
                 <SettingsRow
                   icon={<IconDownload size={20} />}
                   title="Экспортировать задания"
-                  description="Только записи и вложения"
+                  description="Только задания и вложения"
                   disabled={busy || loading}
                   onClick={() => void backup.exportHomework()}
                 />

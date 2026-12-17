@@ -1,6 +1,6 @@
 import './Blocks.css';
 
-import { Menu } from '@mantine/core';
+import { ActionIcon, Menu } from '@mantine/core';
 import { IconAward, IconCalendarCheck, IconNotes, IconPlus, IconUser } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -315,7 +315,37 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
 
   return (
     <>
-      <SectionTitle>Информация</SectionTitle>
+      <SectionTitle
+        action={
+          <Menu width={280} position="bottom-end" classNames={{ dropdown: 'blocksMenu' }}>
+            <Menu.Target>
+              <ActionIcon variant="subtle" color="gray" size={28} aria-label="Добавить блок">
+                <IconPlus size={20} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Label>Тип блока</Menu.Label>
+              {PRESETS.map((preset) => {
+                const Icon = preset.icon;
+                return (
+                  <Menu.Item
+                    key={preset.kind}
+                    leftSection={<Icon size={20} />}
+                    onClick={() => startBlock({ kind: preset.kind })}
+                  >
+                    <span className="blocksMenuItem">
+                      <span className="blocksMenuItemTitle">{preset.title}</span>
+                      <span className="blocksMenuItemDescription">{preset.description}</span>
+                    </span>
+                  </Menu.Item>
+                );
+              })}
+            </Menu.Dropdown>
+          </Menu>
+        }
+      >
+        Информация
+      </SectionTitle>
       <div ref={listRef} className={sort ? 'blocksSection blocksSectionSorting' : 'blocksSection'}>
         {blocks.map((block, index) => {
           const isDragging = Boolean(sort && sort.id === block.id);
@@ -334,32 +364,6 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
             />
           );
         })}
-        <Menu width={280} position="bottom-start" classNames={{ dropdown: 'blocksMenu' }}>
-          <Menu.Target>
-            <button type="button" className="blocksAdd">
-              <IconPlus size={16} />
-              <span>Добавить блок</span>
-            </button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Label>Тип блока</Menu.Label>
-            {PRESETS.map((preset) => {
-              const Icon = preset.icon;
-              return (
-                <Menu.Item
-                  key={preset.kind}
-                  leftSection={<Icon size={20} />}
-                  onClick={() => startBlock({ kind: preset.kind })}
-                >
-                  <span className="blocksMenuItem">
-                    <span className="blocksMenuItemTitle">{preset.title}</span>
-                    <span className="blocksMenuItemDescription">{preset.description}</span>
-                  </span>
-                </Menu.Item>
-              );
-            })}
-          </Menu.Dropdown>
-        </Menu>
 
         {textBlock || draftTextVariant ? (
           <TextBlockScreen

@@ -50,7 +50,6 @@ export type Transition = {
 
 export type EditorParts = {
   header: HTMLElement | null;
-  kind: HTMLElement | null;
   deadline: HTMLElement | null;
   body: HTMLElement | null;
   toolbar: HTMLElement | null;
@@ -136,7 +135,6 @@ function makeFlyTitle(rect: Rect, text: string, style: TitleStyle): HTMLElement 
 export function editorParts(content: HTMLElement, body: HTMLElement | null): EditorParts {
   return {
     header: content.querySelector('.recordsScreenHeader'),
-    kind: content.querySelector('.recordsEditorKind'),
     deadline: content.querySelector('.recordsEditorDeadlineWrap'),
     body,
     toolbar: content.querySelector('.recordsEditorToolbar'),

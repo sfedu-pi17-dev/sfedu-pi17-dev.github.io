@@ -13,7 +13,6 @@ import type {
   ArchiveRetention,
   Attachment,
   Item,
-  ItemFilter,
   ItemKind,
   ItemNote,
   NoteSegment,
@@ -25,7 +24,6 @@ export const EMPTY_ATTACHMENTS: Attachment[] = Object.freeze([]) as unknown as A
 
 export const ITEM_KIND_TASK = 'task';
 export const ITEM_KIND_NOTE = 'note';
-export const ITEM_FILTER_ALL = 'all';
 
 // Физ-ра ставится поверх расписания и не приходит из CSV, поэтому у её записей
 // нет названия дисциплины-ключа — используем постоянную подпись.
@@ -124,24 +122,6 @@ export function itemKind(item: Item | null | undefined): ItemKind {
 
 export function isNote(item: Item | null | undefined): boolean {
   return item?.kind === ITEM_KIND_NOTE;
-}
-
-export function kindCounts(items: Item[] | null | undefined): { task: number; note: number } {
-  let task = 0;
-  let note = 0;
-  for (const item of items || EMPTY_ITEMS) {
-    if (isNote(item)) note += 1;
-    else task += 1;
-  }
-  return { task, note };
-}
-
-// filter — 'all' | 'task' | 'note'. Для «все» отдаём исходный массив по ссылке,
-// чтобы список не пересобирался без причины.
-export function filterItems(items: Item[], filter: ItemFilter): Item[] {
-  if (filter === ITEM_KIND_NOTE) return items.filter(isNote);
-  if (filter === ITEM_KIND_TASK) return items.filter((item) => !isNote(item));
-  return items;
 }
 
 // Активные записи: задания без archivedAt и все заметки — у заметок чекбокса нет,

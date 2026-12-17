@@ -67,7 +67,7 @@ export const MEMORY_CATEGORY_META: Readonly<Record<MemoryCategoryId, MemoryCateg
       color: 'var(--memory-series-prefs)',
     },
     homework: {
-      label: 'Домашние задания',
+      label: 'Задания',
       description: 'Активные задания и вложения хранятся только на устройстве',
       safe: false,
       color: 'var(--memory-series-homework)',

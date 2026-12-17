@@ -1,4 +1,4 @@
-import { ActionIcon, Group, Modal, SegmentedControl, Title } from '@mantine/core';
+import { ActionIcon, Group, Modal, Title } from '@mantine/core';
 import {
   IconArrowBackUp,
   IconArrowForwardUp,
@@ -23,13 +23,7 @@ import type {
 } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import {
-  attachmentsOf,
-  ITEM_KIND_NOTE,
-  ITEM_KIND_TASK,
-  itemKind,
-  noteSegments,
-} from '@/pkg/records';
+import { attachmentsOf, ITEM_KIND_NOTE, ITEM_KIND_TASK, noteSegments } from '@/pkg/records';
 import { loadRecordFile } from '@/pkg/storage';
 import type { Attachment, Item, ItemKind, ItemNote, RecordFile } from '@/pkg/types';
 
@@ -79,7 +73,7 @@ const PAPERCLIP_ICON = `<svg ${ICON_ATTRS}><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0
 const CROSS_ICON = `<svg ${ICON_ATTRS}><path d="M18 6l-12 12" /><path d="M6 6l12 12" /></svg>`;
 
 type Direction = 'backward' | 'forward';
-type ActionKind = 'body' | 'title' | 'deadline' | 'format' | 'attachment' | 'kind';
+type ActionKind = 'body' | 'title' | 'deadline' | 'format' | 'attachment';
 
 // Запись вложения, которой оперирует редактор: метаданные плюс либо blob в
 // IndexedDB, либо уже созданный object URL у только что добавленного файла.
@@ -95,7 +89,6 @@ type AttachmentStore = Map<string, AttachmentRecord>;
 type Formats = { bold: boolean; italic: boolean; heading: boolean; check: boolean };
 
 type Snapshot = {
-  kind: ItemKind;
   title: string;
   deadline: string;
   text: string;
@@ -706,7 +699,6 @@ function rangeLine(range: Range, body: HTMLElement): { rect: LineRect; side: 'be
 type RecordEditorProps = {
   opened: boolean;
   item: Item | null;
-  defaultKind?: ItemKind;
   origin: EditorOrigin | null;
   exitRef: RefObject<(() => unknown) | null>;
   onSave: (note: ItemNote, newFiles: RecordFile[], removedFileIds: string[]) => void;
@@ -717,14 +709,13 @@ type RecordEditorProps = {
   ) => void;
   onClose: () => void;
   onDelete?: () => void;
-  // Блок-заметка на экране дисциплины: заголовок и тело, без вида записи и дедлайна.
+  // Блок-заметка на экране дисциплины: заголовок и тело, без дедлайна.
   variant?: 'record' | 'block';
 };
 
 export default function RecordEditor({
   opened,
   item,
-  defaultKind = ITEM_KIND_TASK,
   origin,
   exitRef,
   onSave,
@@ -735,8 +726,8 @@ export default function RecordEditor({
   variant = 'record',
 }: RecordEditorProps) {
   const isBlock = variant === 'block';
+  const kind: ItemKind = isBlock ? ITEM_KIND_NOTE : ITEM_KIND_TASK;
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [kind, setKind] = useState<ItemKind>(ITEM_KIND_TASK);
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
   const [deadlineFocused, setDeadlineFocused] = useState(false);
@@ -801,8 +792,6 @@ export default function RecordEditor({
     revokeUrls(urlsRef.current);
     storeRef.current.clear();
     savedRangeRef.current = null;
-    const initialKind = item ? itemKind(item) : defaultKind;
-    setKind(initialKind);
     setTitle(item?.title || '');
     setDeadline(item?.deadline || '');
     setDeadlineFocused(false);
@@ -810,7 +799,6 @@ export default function RecordEditor({
     loadAttachmentImages(body, storeRef.current, urlsRef.current);
     syncBodyState(body);
     currentRef.current = {
-      kind: initialKind,
       title: item?.title || '',
       deadline: item?.deadline || '',
       ...readBody(body, storeRef.current),
@@ -819,7 +807,7 @@ export default function RecordEditor({
     undoRef.current = [];
     redoRef.current = [];
     lastActionRef.current = { kind: '', at: 0 };
-  }, [opened, item, defaultKind, bodyReady]);
+  }, [opened, item, bodyReady]);
 
   // Правка начинается со снимка текущего состояния — именно к нему вернёт
   // отмена. Снимок берётся до изменения: у поля ввода React ещё хранит прежнее
@@ -852,13 +840,11 @@ export default function RecordEditor({
   const restoreSnapshot = (snapshot: Snapshot) => {
     const body = bodyRef.current;
     if (!body) return;
-    setKind(snapshot.kind || ITEM_KIND_TASK);
     setTitle(snapshot.title);
     setDeadline(snapshot.deadline);
     renderBody(body, snapshot, storeRef.current);
     syncBodyState(body);
     currentRef.current = {
-      kind: snapshot.kind || ITEM_KIND_TASK,
       title: snapshot.title,
       deadline: snapshot.deadline,
       text: snapshot.text,
@@ -1003,7 +989,6 @@ export default function RecordEditor({
         easing: FADE_EASING,
       });
     fadeIn(parts.header, 160);
-    fadeIn(parts.kind, 160);
     fadeIn(parts.deadline, 200, 20);
     fadeIn(parts.body, 180, 40);
     fadeIn(parts.toolbar, 200, 20);
@@ -1264,7 +1249,7 @@ export default function RecordEditor({
     const { text, attachments } = readBody(body, storeRef.current);
     // html снимается после каждой правки: снимок истории должен уметь вернуть
     // и разметку, а не только плоский текст.
-    currentRef.current = { kind, title, deadline, text, attachments, html: serializeBody(body) };
+    currentRef.current = { title, deadline, text, attachments, html: serializeBody(body) };
     const range = currentRange();
     const next = range ? formatsAt(body, range) : EMPTY_FORMATS;
     setFormats((prev) => (sameFormats(prev, next) ? prev : next));
@@ -1804,13 +1789,6 @@ export default function RecordEditor({
     input.click();
   };
 
-  const handleKindChange = (value: string) => {
-    if (value !== ITEM_KIND_NOTE && value !== ITEM_KIND_TASK) return;
-    beginAction('kind');
-    setKind(value);
-    if (currentRef.current) currentRef.current = { ...currentRef.current, kind: value };
-  };
-
   const handleTitleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     const value = event.currentTarget.value;
     beginAction('title');
@@ -2001,21 +1979,6 @@ export default function RecordEditor({
           <div className="recordsEditorFocusAnchor" data-autofocus tabIndex={-1} />
           <div className="recordsPinnedScroll">
             <div className={isBlock ? 'recordsEditor recordsEditorBlock' : 'recordsEditor'}>
-              {!isBlock && (
-                <SegmentedControl
-                  className="recordsEditorKind"
-                  withItemsBorders={false}
-                  size="xs"
-                  radius="xl"
-                  value={kind}
-                  onChange={handleKindChange}
-                  data={[
-                    { value: ITEM_KIND_TASK, label: 'Задание' },
-                    { value: ITEM_KIND_NOTE, label: 'Заметка' },
-                  ]}
-                  aria-label="Вид записи"
-                />
-              )}
               <textarea
                 ref={titleInputRef}
                 className="recordsEditorTitle"
@@ -2027,43 +1990,35 @@ export default function RecordEditor({
                 aria-label={isBlock ? 'Название заметки' : 'Заголовок'}
               />
               {!isBlock && (
-                <>
-                  {/* У заметки нет выполнения, поэтому дедлайн ей ни к чему и в
-                    расписании она не подсвечивается. */}
-                  {kind === ITEM_KIND_TASK && (
-                    <div
-                      className={
-                        deadline || deadlineFocused
-                          ? 'recordsEditorDeadlineWrap recordsEditorDeadlineActive'
-                          : 'recordsEditorDeadlineWrap'
-                      }
-                    >
-                      {/* Место под иконку зарезервировано всегда: при появлении календаря
-                        строка не дёргается и не смещается. */}
-                      <span className="recordsEditorDeadline">
-                        <span>
-                          {deadline
-                            ? `Дедлайн: ${formatDeadlineShort(deadline)}`
-                            : 'Дедлайн: дд.мм.гг'}
-                        </span>
-                        <span className="recordsEditorDeadlineIcon" aria-hidden="true">
-                          <IconCalendarEvent size={16} />
-                        </span>
-                      </span>
-                      {/* Прозрачный нативный date-инпут поверх строки: на телефоне сам
-                        открывает системный календарь, своего пикера не держим. */}
-                      <input
-                        type="date"
-                        className="recordsEditorDateInput"
-                        value={deadline}
-                        onChange={handleDeadlineChange}
-                        onFocus={() => setDeadlineFocused(true)}
-                        onBlur={() => setDeadlineFocused(false)}
-                        aria-label="Дедлайн"
-                      />
-                    </div>
-                  )}
-                </>
+                <div
+                  className={
+                    deadline || deadlineFocused
+                      ? 'recordsEditorDeadlineWrap recordsEditorDeadlineActive'
+                      : 'recordsEditorDeadlineWrap'
+                  }
+                >
+                  {/* Место под иконку зарезервировано всегда: при появлении календаря
+                    строка не дёргается и не смещается. */}
+                  <span className="recordsEditorDeadline">
+                    <span>
+                      {deadline ? `Дедлайн: ${formatDeadlineShort(deadline)}` : 'Дедлайн: дд.мм.гг'}
+                    </span>
+                    <span className="recordsEditorDeadlineIcon" aria-hidden="true">
+                      <IconCalendarEvent size={16} />
+                    </span>
+                  </span>
+                  {/* Прозрачный нативный date-инпут поверх строки: на телефоне сам
+                    открывает системный календарь, своего пикера не держим. */}
+                  <input
+                    type="date"
+                    className="recordsEditorDateInput"
+                    value={deadline}
+                    onChange={handleDeadlineChange}
+                    onFocus={() => setDeadlineFocused(true)}
+                    onBlur={() => setDeadlineFocused(false)}
+                    aria-label="Дедлайн"
+                  />
+                </div>
               )}
               <div
                 ref={attachBody}
@@ -2072,20 +2027,8 @@ export default function RecordEditor({
                 suppressContentEditableWarning
                 role="textbox"
                 aria-multiline="true"
-                aria-label={
-                  isBlock
-                    ? 'Заметка о дисциплине'
-                    : kind === ITEM_KIND_NOTE
-                      ? 'Текст заметки'
-                      : 'Текст задания'
-                }
-                data-placeholder={
-                  isBlock
-                    ? 'Заметка о дисциплине…'
-                    : kind === ITEM_KIND_NOTE
-                      ? 'Текст заметки…'
-                      : 'Текст задания…'
-                }
+                aria-label={isBlock ? 'Заметка о дисциплине' : 'Текст задания'}
+                data-placeholder={isBlock ? 'Заметка о дисциплине…' : 'Текст задания…'}
                 onInput={handleBodyInput}
                 onKeyDown={handleBodyKeyDown}
                 onPaste={handleBodyPaste}
