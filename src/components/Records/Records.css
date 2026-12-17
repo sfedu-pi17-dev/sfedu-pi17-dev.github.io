@@ -267,13 +267,19 @@
 }
 
 .recordsPinnedScroll {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   /* Перетаскиваемая карточка уезжает за границы translate'ом и расширяет область
      прокрутки: без явного overflow-x список начинает скроллиться вбок. */
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.recordsPinnedScroll > * {
+  flex-shrink: 0;
 }
 
 /* Кнопки «Удалить выделенные», «Удалить все», «Отмена» внизу экрана архива.
@@ -629,14 +635,10 @@
 
 .recordsEmpty {
   display: flex;
-  flex-direction: column;
+  flex: 1 0 auto;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
-  padding: var(--mantine-spacing-md);
-  background-color: var(--mantine-color-default);
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-xl);
-  text-align: center;
+  justify-content: center;
+  padding: var(--mantine-spacing-md) 0;
 }
 
 /* Скругление панели и её кнопок — как у «Нового задания»: мягкий прямоугольник,

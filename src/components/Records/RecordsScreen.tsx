@@ -495,11 +495,8 @@ export default function RecordsScreen({
       </div>
     ) : (
       <div className="recordsEmpty">
-        <Text size="sm" fw={600}>
+        <Text size="sm" c="dimmed" ta="center">
           Пока заданий нет
-        </Text>
-        <Text size="xs" c="dimmed">
-          Добавьте первое задание кнопкой ниже
         </Text>
       </div>
     );
@@ -656,7 +653,7 @@ export default function RecordsScreen({
               </div>
             ) : (
               <div className="recordsEmpty">
-                <Text size="sm" fw={600}>
+                <Text size="sm" c="dimmed" ta="center">
                   В архиве пока пусто
                 </Text>
               </div>
