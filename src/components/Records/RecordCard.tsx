@@ -1,11 +1,5 @@
 import { ActionIcon, Button, Checkbox, Group, Text } from '@mantine/core';
-import {
-  IconArchive,
-  IconCalendarEvent,
-  IconCheck,
-  IconChevronUp,
-  IconPaperclip,
-} from '@tabler/icons-react';
+import { IconCalendarEvent, IconCheck, IconChevronUp, IconPaperclip } from '@tabler/icons-react';
 import {
   type CSSProperties,
   type MouseEvent,
@@ -396,16 +390,23 @@ export default function RecordCard({
     >
       <Group wrap="nowrap" align="flex-start" gap="sm">
         {archived ? (
-          selectionMode ? (
+          <button
+            type="button"
+            className="recordsSelectBtn"
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelectToggle?.(item.id);
+            }}
+            aria-label={selected ? 'Снять выбор' : 'Выбрать задание'}
+            aria-pressed={selected}
+          >
             <span
               className={selected ? 'recordsSelectMark recordsSelectMarkOn' : 'recordsSelectMark'}
               aria-hidden="true"
             >
               {selected && <IconCheck size={12} />}
             </span>
-          ) : (
-            <IconArchive size={16} className="recordsArchivedIcon" />
-          )
+          </button>
         ) : (
           <Checkbox
             checked={archiving}

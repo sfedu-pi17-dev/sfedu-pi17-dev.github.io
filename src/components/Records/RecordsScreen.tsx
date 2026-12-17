@@ -298,6 +298,10 @@ export default function RecordsScreen({
   };
 
   const toggleSelection = (id: string) => {
+    if (!selectionMode) {
+      startSelection(id);
+      return;
+    }
     setSelectedIds((ids) =>
       ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id],
     );
@@ -662,6 +666,7 @@ export default function RecordsScreen({
                 <Button
                   variant="default"
                   c="red"
+                  className="recordsDeleteSelectedBtn"
                   disabled={!selectedIds.length}
                   onClick={requestRemoveSelected}
                 >
