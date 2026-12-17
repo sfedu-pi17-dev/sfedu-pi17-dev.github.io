@@ -6,7 +6,6 @@ import {
   IconArrowLeft,
   IconDotsVertical,
   IconFileImport,
-  IconListCheck,
   IconPlus,
   IconX,
 } from '@tabler/icons-react';
@@ -302,9 +301,16 @@ export default function RecordsScreen({
       startSelection(id);
       return;
     }
-    setSelectedIds((ids) =>
-      ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id],
-    );
+    if (selectedIds.includes(id)) {
+      const next = selectedIds.filter((value) => value !== id);
+      if (next.length) {
+        setSelectedIds(next);
+      } else {
+        exitSelection();
+      }
+      return;
+    }
+    setSelectedIds([...selectedIds, id]);
   };
 
   const exitSelection = () => {
@@ -340,7 +346,11 @@ export default function RecordsScreen({
   const allSelected = archived.length > 0 && selectedIds.length === archived.length;
 
   const toggleSelectAll = () => {
-    setSelectedIds(allSelected ? [] : archived.map((item) => item.id));
+    if (allSelected) {
+      exitSelection();
+      return;
+    }
+    setSelectedIds(archived.map((item) => item.id));
   };
 
   // Системный «назад» и Esc закрывают архив через closeArchive, поэтому режим
@@ -602,19 +612,18 @@ export default function RecordsScreen({
               </ActionIcon>
             )}
             <Title order={3} className="recordsScreenTitle">
-              Архив
+              {selectionMode ? `Выбрано: ${selectedIds.length}` : 'Архив'}
             </Title>
-            {/* Пока идёт выбор, настройки не нужны: на их месте — «отметить все» */}
             {selectionMode ? (
-              <ActionIcon
+              <Button
                 variant="subtle"
                 color="gray"
-                size={36}
+                size="compact-sm"
                 onClick={toggleSelectAll}
                 aria-label={allSelected ? 'Снять выделение' : 'Отметить все'}
               >
-                <IconListCheck size={24} />
-              </ActionIcon>
+                {allSelected ? 'Снять' : 'Все'}
+              </Button>
             ) : (
               <ArchiveRetentionMenu
                 retention={archiveRetention}
@@ -657,7 +666,7 @@ export default function RecordsScreen({
               </div>
             )}
           </div>
-          {selectionMode && (
+          {selectionMode && selectedIds.length > 0 && (
             <div className="recordsSelectionActions">
               <Group grow gap="sm">
                 <Button variant="default" disabled={!selectedIds.length} onClick={restoreSelected}>

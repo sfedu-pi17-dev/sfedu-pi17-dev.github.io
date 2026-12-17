@@ -150,9 +150,11 @@
 }
 
 .blockScreenHeader.blockScreenHeader {
-  height: 48px;
-  min-height: 48px;
-  padding: 0 var(--mantine-spacing-md);
+  height: calc(48px + env(safe-area-inset-top, 0px));
+  min-height: calc(48px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px)
+    calc(var(--mantine-spacing-md) + env(safe-area-inset-right, 0px)) 0
+    calc(var(--mantine-spacing-md) + env(safe-area-inset-left, 0px));
   background-color: var(--mantine-color-gray-2);
   border-bottom: none;
 }
@@ -183,7 +185,10 @@
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  padding: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm)
+    calc(var(--mantine-spacing-sm) + env(safe-area-inset-right, 0px))
+    calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom, 0px))
+    calc(var(--mantine-spacing-sm) + env(safe-area-inset-left, 0px));
   overflow: hidden;
 }
 

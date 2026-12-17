@@ -159,6 +159,14 @@
   font-weight: 600;
 }
 
+.recordsDeadlineOverdue {
+  padding: 0 8px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-red-6);
+  color: var(--mantine-color-white);
+  font-weight: 600;
+}
+
 /* Двойной класс нужен, чтобы перебить margin: 0 у Mantine Text */
 .recordsItem .recordsCreatedDate {
   margin-top: 4px;
@@ -487,8 +495,8 @@
 
 .recordsViewerClose {
   position: fixed;
-  top: 12px;
-  right: 12px;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
   z-index: 10;
   display: flex;
   align-items: center;
@@ -526,11 +534,11 @@
 }
 
 .recordsViewerPrev {
-  left: 12px;
+  left: calc(12px + env(safe-area-inset-left, 0px));
 }
 
 .recordsViewerNext {
-  right: 12px;
+  right: calc(12px + env(safe-area-inset-right, 0px));
 }
 
 /* Редактор — страница заметки: текст живёт прямо на фоне, а не в карточке,
@@ -884,9 +892,11 @@
    Двойной класс — чтобы перебить дефолтные стили шапки модалки независимо от порядка
    подключения CSS: Mantine-стили могут оказаться ниже по каскаду. */
 .recordsScreenHeader.recordsScreenHeader {
-  height: 48px;
-  min-height: 48px;
-  padding: 0 var(--mantine-spacing-md);
+  height: calc(48px + env(safe-area-inset-top, 0px));
+  min-height: calc(48px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px)
+    calc(var(--mantine-spacing-md) + env(safe-area-inset-right, 0px)) 0
+    calc(var(--mantine-spacing-md) + env(safe-area-inset-left, 0px));
   background-color: var(--mantine-color-gray-2);
   border-bottom: none;
 }
@@ -908,7 +918,10 @@
 /* Отступ как у AppShell.Main (padding="sm") на главной — двойной padding
    шапки/тела модалки нам не нужен. */
 .recordsScreenBody.recordsScreenBody {
-  padding: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm)
+    calc(var(--mantine-spacing-sm) + env(safe-area-inset-right, 0px))
+    calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom, 0px))
+    calc(var(--mantine-spacing-sm) + env(safe-area-inset-left, 0px));
 }
 
 /* Страница редактирования привязана к видимой области: когда открывается
@@ -1036,7 +1049,7 @@
 /* Ошибка обмена заданием: короткий тост внизу, не перекрывающий список. */
 .recordsToast {
   position: fixed;
-  bottom: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   z-index: 5000;
   max-width: calc(100% - var(--mantine-spacing-xl));

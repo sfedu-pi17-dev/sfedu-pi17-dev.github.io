@@ -42,7 +42,7 @@
 .errorToast {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 1000;
   padding: 8px 16px;
   border-radius: var(--mantine-radius-md);

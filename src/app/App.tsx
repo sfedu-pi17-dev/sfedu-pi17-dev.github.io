@@ -97,7 +97,11 @@ export default function App() {
   const isConnecting = isRefreshing || !isOnline;
   return (
     <>
-      <AppShell header={{ height: 48 }} padding="sm" withBorder={false}>
+      <AppShell
+        header={{ height: 'calc(48px + env(safe-area-inset-top, 0px))' }}
+        padding="sm"
+        withBorder={false}
+      >
         <AppShell.Header className="appHeader">
           <Group justify="space-between" h="100%" px="md">
             <Group gap="xs">

@@ -49,11 +49,38 @@ function formatShortDate(date: Date): string {
   return formatter.format(date);
 }
 
+type DeadlineLabel = { text: string; overdue: boolean; today: boolean };
+
+function pluralDays(value: number): string {
+  const mod10 = value % 10;
+  const mod100 = value % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'день';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'дня';
+  return 'дней';
+}
+
 // Дедлайн хранится как «yyyy-mm-dd» (без времени и часового пояса).
-function formatDeadline(value: string): string {
+function formatDeadlineLabel(value: string): DeadlineLabel | null {
   const [year, month, day] = value.split('-').map(Number);
-  if (!year || !month || !day) return '';
-  return formatShortDate(new Date(year, month - 1, day));
+  if (!year || !month || !day) return null;
+  const date = new Date(year, month - 1, day);
+  if (Number.isNaN(date.getTime())) return null;
+  const now = new Date();
+  const diff = Math.round(
+    (Date.UTC(year, month - 1, day) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) /
+      (24 * 60 * 60 * 1000),
+  );
+  if (diff < 0) {
+    const overdueDays = -diff;
+    return {
+      text: `Просрочено на ${overdueDays} ${pluralDays(overdueDays)}`,
+      overdue: true,
+      today: false,
+    };
+  }
+  if (diff === 0) return { text: 'Сегодня', overdue: false, today: true };
+  if (diff === 1) return { text: 'Завтра', overdue: false, today: false };
+  return { text: formatShortDate(date), overdue: false, today: false };
 }
 
 // Старые задания без html: тело раскладывается на текст и вложения, а идущие
@@ -306,6 +333,7 @@ export default function RecordCard({
         onSortStart({ x: hold.lastX, y: hold.lastY });
         return;
       }
+      if (typeof navigator.vibrate === 'function') navigator.vibrate(10);
       onLongPress?.(item.id);
     }, LONG_PRESS_MS);
   };
@@ -369,6 +397,7 @@ export default function RecordCard({
 
   // Свободные карточки разъезжаются относительным top: он анимируется отдельно
   // от анимации покачивания, которая живёт в transform.
+  const deadlineLabel = item.deadline ? formatDeadlineLabel(item.deadline) : null;
   const cardStyle: CSSProperties = {};
   if (sortShift) cardStyle.top = sortShift;
   // Без масштаба: увеличенная карточка при переносе к краю вылезала за экран.
@@ -468,12 +497,18 @@ export default function RecordCard({
           </ActionIcon>
         )}
       </Group>
-      {item.deadline && (
+      {item.deadline && deadlineLabel && (
         <span
-          className={dueOnNextPair ? 'recordsDeadline recordsDeadlineUrgent' : 'recordsDeadline'}
+          className={
+            deadlineLabel.overdue
+              ? 'recordsDeadline recordsDeadlineOverdue'
+              : dueOnNextPair || deadlineLabel.today
+                ? 'recordsDeadline recordsDeadlineUrgent'
+                : 'recordsDeadline'
+          }
         >
           <IconCalendarEvent size={12} />
-          {formatDeadline(item.deadline)}
+          {deadlineLabel.text}
           {dueOnNextPair ? ' · следующая пара' : ''}
         </span>
       )}

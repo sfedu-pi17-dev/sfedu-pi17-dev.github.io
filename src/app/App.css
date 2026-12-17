@@ -10,6 +10,14 @@
   min-height: 0;
   overflow: hidden;
   padding-top: calc(var(--app-shell-header-offset, 0rem));
+  padding-right: calc(var(--mantine-spacing-sm) + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(var(--mantine-spacing-sm) + env(safe-area-inset-left, 0px));
+}
+
+.appHeader {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0
+    env(safe-area-inset-left, 0px);
 }
 
 /* Общая серая «оболочка» для шапки и фона: карточка расписания (белая) лежит
