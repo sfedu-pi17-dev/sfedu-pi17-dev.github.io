@@ -385,11 +385,6 @@ export default function RecordsScreen({
     return index >= sort.targetIndex && index < sort.fromIndex ? sort.step : 0;
   };
 
-  const shareItemById = (id: string) => {
-    const item = items.find((entry) => entry.id === id);
-    if (item) void share.shareItem(item);
-  };
-
   // Ищем запись с тем же id: файл сохраняет id карточки, поэтому повторный
   // импорт узнаётся, а не превращается в копию.
   const importSharedExisting = existingItems.find((item) => item.id === importShared?.id) ?? null;
@@ -452,6 +447,7 @@ export default function RecordsScreen({
 
   const tasksActions = (
     <Group gap="xs" wrap="nowrap">
+      {archiveButton}
       <Menu width={240} position="bottom-end">
         <Menu.Target>
           <ActionIcon variant="subtle" color="gray" size={28} aria-label="Действия с заданиями">
@@ -467,7 +463,6 @@ export default function RecordsScreen({
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>
-      {archiveButton}
     </Group>
   );
 
@@ -486,7 +481,6 @@ export default function RecordsScreen({
             onSortMove={(x, y) => moveSort(item.id, x, y)}
             onSortEnd={(pointer) => endSort(item.id, pointer)}
             onArchive={onArchive}
-            onShare={shareItemById}
             onEdit={startEdit}
             onOpenImage={openImage}
             onDownloadAttachment={downloadAttachment}

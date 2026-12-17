@@ -5,7 +5,6 @@ import {
   IconCheck,
   IconChevronUp,
   IconPaperclip,
-  IconShare,
 } from '@tabler/icons-react';
 import {
   type CSSProperties,
@@ -38,20 +37,29 @@ const LONG_PRESS_MOVE_PX = 8;
 // Тапы по этим элементам — это действия, а не открытие редактора.
 const INTERACTIVE_SELECTOR = 'button, a, input, textarea, label';
 
-const itemDateFormatter = new Intl.DateTimeFormat('ru-RU', {
+const shortDateFormatter = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric',
+  month: 'long',
+});
+
+const shortDateYearFormatter = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
   month: 'long',
   year: 'numeric',
 });
 
-// Дедлайн хранится как «yyyy-mm-dd» (без времени и часового пояса). Год
-// показываем только если он не текущий — иначе дата раздувается без пользы.
+// Год показываем только если он не текущий — иначе дата раздувается без пользы.
+function formatShortDate(date: Date): string {
+  const formatter =
+    date.getFullYear() === new Date().getFullYear() ? shortDateFormatter : shortDateYearFormatter;
+  return formatter.format(date);
+}
+
+// Дедлайн хранится как «yyyy-mm-dd» (без времени и часового пояса).
 function formatDeadline(value: string): string {
   const [year, month, day] = value.split('-').map(Number);
   if (!year || !month || !day) return '';
-  const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' };
-  if (year !== new Date().getFullYear()) options.year = 'numeric';
-  return new Intl.DateTimeFormat('ru-RU', options).format(new Date(year, month - 1, day));
+  return formatShortDate(new Date(year, month - 1, day));
 }
 
 // Старые задания без html: тело раскладывается на текст и вложения, а идущие
@@ -144,7 +152,6 @@ type RecordCardProps = {
   onSortEnd?: (point: SortPoint | null) => void;
   onSelectToggle?: (id: string) => void;
   onArchive?: (id: string) => void;
-  onShare?: (id: string) => void;
   onEdit?: (id: string) => void;
   onOpenImage?: (attachment: Attachment, photos: Attachment[]) => void;
   onDownloadAttachment?: (attachment: Attachment) => void;
@@ -165,7 +172,6 @@ export default function RecordCard({
   onSortEnd,
   onSelectToggle,
   onArchive,
-  onShare,
   onEdit,
   onOpenImage,
   onDownloadAttachment,
@@ -355,9 +361,9 @@ export default function RecordCard({
   };
 
   // Свёрнутая карточка показывает превью тела (одна строка под заголовком или две
-  // строки без него). Активную карточку можно раскрыть всегда, архивную — когда
-  // есть что показать сверх превью.
-  const expandable = excerptOverflows || attachments.length > 0 || !archived;
+  // строки без него). Раскрывать имеет смысл только когда есть что показать сверх
+  // превью: тело не помещается, есть вложения или разметка.
+  const expandable = excerptOverflows || attachments.length > 0 || Boolean(item.html?.trim());
   let bodyClass = 'recordsText';
   if (!expanded) bodyClass += title ? ' recordsPreview' : ' recordsExcerpt';
 
@@ -442,35 +448,7 @@ export default function RecordCard({
             )
           )}
         </div>
-        {!archived && expanded && (
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            className="recordsShareBtn"
-            onClick={() => onShare?.(item.id)}
-            disabled={archiving}
-            aria-label="Поделиться заданием"
-            mt={2}
-          >
-            <IconShare size={16} />
-          </ActionIcon>
-        )}
-        {!archived && expanded && (
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            className="recordsDeleteBtn"
-            onClick={startArchive}
-            disabled={archiving}
-            aria-label="Перенести в архив"
-            mt={2}
-          >
-            <IconArchive size={16} />
-          </ActionIcon>
-        )}
-        {/* Стрелка раскрытия всегда крайняя справа, корзина — перед ней */}
+        {/* Стрелка раскрытия — единственное действие в строке заголовка */}
         {!selectionMode && expandable && (
           <ActionIcon
             variant="subtle"
@@ -494,7 +472,7 @@ export default function RecordCard({
           className={dueOnNextPair ? 'recordsDeadline recordsDeadlineUrgent' : 'recordsDeadline'}
         >
           <IconCalendarEvent size={12} />
-          Дедлайн: {formatDeadline(item.deadline)}
+          {formatDeadline(item.deadline)}
           {dueOnNextPair ? ' · следующая пара' : ''}
         </span>
       )}
@@ -508,12 +486,12 @@ export default function RecordCard({
       )}
       {expanded && (item.createdAt ?? 0) > 0 && (
         <Text size="xs" c="dimmed" className="recordsCreatedDate">
-          Создано {itemDateFormatter.format(new Date(item.createdAt ?? 0))}
+          Создано {formatShortDate(new Date(item.createdAt ?? 0))}
         </Text>
       )}
       {archived && (item.archivedAt ?? 0) > 0 && (
         <Text size="xs" c="dimmed" className="recordsArchivedDate">
-          Выполнено {itemDateFormatter.format(new Date(item.archivedAt ?? 0))}
+          Выполнено {formatShortDate(new Date(item.archivedAt ?? 0))}
         </Text>
       )}
     </div>

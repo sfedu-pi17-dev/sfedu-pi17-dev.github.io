@@ -93,20 +93,6 @@
   opacity: 0.5;
 }
 
-/* В светлой теме удаление не акцентируем красным: оно стоит рядом с раскрытием
-   и должно быть того же цвета. В тёмной красный остаётся. */
-[data-mantine-color-scheme='light'] .recordsDeleteBtn.recordsDeleteBtn,
-[data-mantine-color-scheme='light'] .recordsDeleteBtn.recordsDeleteBtn:hover,
-[data-mantine-color-scheme='light'] .recordsDeleteBtn.recordsDeleteBtn:active {
-  color: var(--mantine-color-gray-light-color);
-  background-color: transparent;
-}
-
-[data-mantine-color-scheme='light'] .recordsDeleteBtn.recordsDeleteBtn:hover,
-[data-mantine-color-scheme='light'] .recordsDeleteBtn.recordsDeleteBtn:active {
-  background-color: var(--mantine-color-gray-light-hover);
-}
-
 /* Режим сортировки: карточки слегка покачиваются, как в iOS, а соседние
    освобождают место плавным сдвигом (top, без влияния на раскладку списка).
    Кнопки и чекбоксы на время режима не реагируют на тапы. */
@@ -157,7 +143,7 @@
   align-items: center;
   gap: 4px;
   align-self: flex-start;
-  margin: 4px 0 0 28px;
+  margin: 4px 0 0 24px;
   font-size: 12px;
   line-height: 20px;
   color: var(--mantine-color-dimmed);
@@ -167,7 +153,7 @@
    поэтому акцентный (синий) фон, как у выбранного дня в расписании */
 .recordsDeadlineUrgent {
   padding: 0 8px;
-  border-radius: 1000px;
+  border-radius: var(--mantine-radius-sm);
   background: var(--mantine-color-blue-filled);
   color: var(--mantine-color-white);
   font-weight: 600;
@@ -176,7 +162,7 @@
 /* Двойной класс нужен, чтобы перебить margin: 0 у Mantine Text */
 .recordsItem .recordsCreatedDate {
   margin-top: 4px;
-  margin-left: 28px;
+  margin-left: 24px;
 }
 
 .recordsArchivedIcon {
@@ -292,7 +278,7 @@
 
 .recordsItem .recordsArchivedDate {
   margin-top: 4px;
-  margin-left: 28px;
+  margin-left: 24px;
 }
 
 /* Полоска трёхсекундной задержки перед отправкой в архив и кнопка отмены */
@@ -300,7 +286,7 @@
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
-  margin: 8px 0 0 28px;
+  margin: 8px 0 0 24px;
 }
 
 .recordsArchiveBar {
