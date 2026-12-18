@@ -84,6 +84,9 @@ export const theme = createTheme({
   /** Подсветка активного состояния */
   primaryColor: 'blue',
 
+  /** Как в нативном приложении: фокус не рисует синюю рамку */
+  focusRing: 'never',
+
   /** Глобальные стили компонентов */
   components: {
     Title: {

@@ -216,20 +216,20 @@ describe('настройка «Данные и память»', () => {
 });
 
 describe('настройка «Жидкое стекло»', () => {
-  it('по умолчанию выключена', () => {
-    expect(loadLiquidGlassEnabled()).toBe(false);
-  });
-
-  it('включение переживает перезапуск', () => {
-    saveLiquidGlassEnabled(true);
+  it('по умолчанию включена', () => {
     expect(loadLiquidGlassEnabled()).toBe(true);
-    expect(localStorage.getItem('sfedu.liquidGlassEnabled')).toBe('true');
   });
 
-  it('выключение убирает ключ', () => {
-    saveLiquidGlassEnabled(true);
+  it('выключение переживает перезапуск', () => {
     saveLiquidGlassEnabled(false);
     expect(loadLiquidGlassEnabled()).toBe(false);
+    expect(localStorage.getItem('sfedu.liquidGlassEnabled')).toBe('false');
+  });
+
+  it('включение убирает ключ', () => {
+    saveLiquidGlassEnabled(false);
+    saveLiquidGlassEnabled(true);
+    expect(loadLiquidGlassEnabled()).toBe(true);
     expect(localStorage.getItem('sfedu.liquidGlassEnabled')).toBeNull();
   });
 });

@@ -8,6 +8,21 @@
   padding: 0;
 }
 
+/* Нативное приложение не подсвечивает кнопки и поля браузерной рамкой фокуса */
+:focus,
+:focus-visible {
+  outline: none !important;
+}
+
+/* Mantine красит рамку поля в синий на фокусе — оставляем нейтральную */
+:root[data-mantine-color-scheme='light'] .m_6c018570.m_6c018570 {
+  --input-bd-focus: var(--mantine-color-gray-4);
+}
+
+:root[data-mantine-color-scheme='dark'] .m_6c018570.m_6c018570 {
+  --input-bd-focus: var(--mantine-color-dark-4);
+}
+
 /* Фиксируем высоту вьюпорта вместо min-height: 100dvh, чтобы страница не росла,
    когда мобильная адресная строка разворачивается/сворачивается и dvh с реальным
    видимым вьюпортом расходятся. Иначе появлялась внешняя прокрутка с пустым местом

@@ -26,8 +26,10 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#161616',
-        theme_color: '#161616',
+        // Эксперимент: прозрачный цвет, чтобы системная панель WebAPK не рисовала
+        // непрозрачную полосу. Поведение зависит от версии Chrome/Android.
+        background_color: '#00000000',
+        theme_color: '#00000000',
         // File Handling: система предлагает открыть .sfusch этой PWA, а файл
         // приходит в window.launchQueue (см. src/app/main.tsx).
         file_handlers: [

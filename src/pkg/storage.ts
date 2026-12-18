@@ -182,21 +182,21 @@ export function saveDataMemoryEnabled(enabled: boolean): void {
 }
 
 // Экспериментальный эффект «жидкое стекло» на плавающих поверхностях.
-// По умолчанию выключен, как и остальные экспериментальные функции.
+// Включён по умолчанию, поэтому в localStorage храним только отключение.
 const LIQUID_GLASS_ENABLED_KEY = 'sfedu.liquidGlassEnabled';
 
 export function loadLiquidGlassEnabled(): boolean {
   try {
-    return localStorage.getItem(LIQUID_GLASS_ENABLED_KEY) === 'true';
+    return localStorage.getItem(LIQUID_GLASS_ENABLED_KEY) !== 'false';
   } catch {
-    return false;
+    return true;
   }
 }
 
 export function saveLiquidGlassEnabled(enabled: boolean): void {
   try {
-    if (enabled) localStorage.setItem(LIQUID_GLASS_ENABLED_KEY, 'true');
-    else localStorage.removeItem(LIQUID_GLASS_ENABLED_KEY);
+    if (enabled) localStorage.removeItem(LIQUID_GLASS_ENABLED_KEY);
+    else localStorage.setItem(LIQUID_GLASS_ENABLED_KEY, 'false');
   } catch {
     // приватный режим / переполнение хранилища — игнорируем
   }

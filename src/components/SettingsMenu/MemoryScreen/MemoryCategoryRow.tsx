@@ -84,7 +84,7 @@ export default function MemoryCategoryRow({
               первой строкой «Удалить все». */}
           <ActionIcon
             variant="subtle"
-            color={category.safe ? 'gray' : 'red'}
+            color="gray"
             size={36}
             loading={clearing}
             disabled={disabled || category.size <= 0}

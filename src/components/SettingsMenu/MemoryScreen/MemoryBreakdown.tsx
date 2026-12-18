@@ -85,7 +85,7 @@ export default function MemoryBreakdown({
               </div>
               <ActionIcon
                 variant="subtle"
-                color="red"
+                color="gray"
                 size={32}
                 loading={deleting === item.discipline}
                 disabled={deleting !== null && deleting !== item.discipline}
