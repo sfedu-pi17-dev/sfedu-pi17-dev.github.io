@@ -35,6 +35,11 @@ html,
 body {
   height: 100%;
   overscroll-behavior: none;
+  background-color: #edf0f2;
+}
+
+[data-mantine-color-scheme='dark'] body {
+  background-color: var(--mantine-color-dark-7);
 }
 
 #root {

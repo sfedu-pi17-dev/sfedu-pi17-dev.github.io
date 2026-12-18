@@ -26,6 +26,9 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
+        // Пробуем immersive-режим: на Android WebAPK он прячет системные панели,
+        // а там, где override не поддержан, остаётся обычный standalone.
+        display_override: ['fullscreen', 'standalone'],
         // WebAPK не принимает прозрачный цвет (панель становится чёрной), поэтому
         // держим светлый цвет приложения: в светлой теме панель сливается с фоном.
         background_color: '#edf0f2',
