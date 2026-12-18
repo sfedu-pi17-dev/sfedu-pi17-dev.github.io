@@ -20,9 +20,11 @@ import type {
   MouseEvent,
   PointerEvent,
   RefObject,
+  UIEvent,
 } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { useThemeColorOverride } from '@/hooks/useThemeColorSurface';
 import { attachmentsOf, ITEM_KIND_NOTE, ITEM_KIND_TASK, noteSegments } from '@/pkg/records';
 import { loadRecordFile } from '@/pkg/storage';
 import type { Attachment, Item, ItemKind, ItemNote, RecordFile } from '@/pkg/types';
@@ -739,6 +741,7 @@ export default function RecordEditor({
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const titleInputRef = useRef<HTMLTextAreaElement | null>(null);
   const openedKeyRef = useRef<string | null>(null);
+  useThemeColorOverride(opened);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const savedRangeRef = useRef<Range | null>(null);
@@ -763,6 +766,9 @@ export default function RecordEditor({
     bodyRef.current = node;
     setBodyReady(Boolean(node));
     if (!node) return;
+    const content = node.closest<HTMLElement>('.recordsEditorScreenContent');
+    content?.classList.remove('recordsEditorScrolled');
+    content?.style.removeProperty('--records-editor-scroll');
     currentRef.current = null;
     undoRef.current = [];
     redoRef.current = [];
@@ -989,7 +995,9 @@ export default function RecordEditor({
         easing: FADE_EASING,
       });
     fadeIn(parts.header, 160);
-    fadeIn(parts.deadline, 200, 20);
+    // Дедлайн проявляется, когда копия заголовка уже села на место: иначе она
+    // пролетает поверх него и строки на миг накладываются.
+    fadeIn(parts.deadline, 200, flyEnd - contentDelay + 20);
     fadeIn(parts.body, 180, 40);
     fadeIn(parts.toolbar, 200, 20);
 
@@ -1796,22 +1804,20 @@ export default function RecordEditor({
     if (currentRef.current) currentRef.current = { ...currentRef.current, title: value };
   };
 
-  // Заголовок — textarea в одну строку по умолчанию: высоту растягиваем по
-  // содержимому, чтобы длинное название переносилось, а не уезжало за край.
-  const resizeTitle = useCallback(() => {
-    const element = titleInputRef.current;
-    if (!element) return;
-    element.style.height = 'auto';
-    element.style.height = `${element.scrollHeight}px`;
-  }, []);
-
-  useLayoutEffect(resizeTitle, [title, opened, resizeTitle]);
-
   // Enter в заголовке не создаёт новую строку: карточка показывает заголовок
   // одним абзацем, а перенос на экране и так даёт сам textarea.
   const handleTitleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
   };
+
+  const handleScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
+    const content = event.currentTarget.closest<HTMLElement>('.recordsEditorScreenContent');
+    if (!content) return;
+    const scrollTop = event.currentTarget.scrollTop;
+    const progress = Math.min(scrollTop / 24, 1);
+    content.style.setProperty('--records-editor-scroll', String(progress));
+    content.classList.toggle('recordsEditorScrolled', scrollTop > 0);
+  }, []);
 
   const handleDeadlineChange = (event: ChangeEvent<HTMLInputElement>) => {
     const value = event.currentTarget.value;
@@ -1977,18 +1983,26 @@ export default function RecordEditor({
             этот автофокус вместо поля: клавиатура не всплывает сама, а «Enter»
             не срабатывает на кнопке «Назад». */}
           <div className="recordsEditorFocusAnchor" data-autofocus tabIndex={-1} />
-          <div className="recordsPinnedScroll">
+          <div className="recordsPinnedScroll" onScroll={handleScroll}>
             <div className={isBlock ? 'recordsEditor recordsEditorBlock' : 'recordsEditor'}>
-              <textarea
-                ref={titleInputRef}
-                className="recordsEditorTitle"
-                placeholder={isBlock ? 'Заметка' : 'Заголовок'}
-                value={title}
-                onChange={handleTitleChange}
-                onKeyDown={handleTitleKeyDown}
-                rows={1}
-                aria-label={isBlock ? 'Название заметки' : 'Заголовок'}
-              />
+              <div className="recordsEditorTitleWrap">
+                {/* Невидимая копия текста задаёт высоту строки: textarea сама по
+                    себе её не меняет, а ручной замер scrollHeight на телефонах
+                    отставал от реального переноса и дедлайн наезжал на заголовок. */}
+                <span className="recordsEditorTitleSizer" aria-hidden="true">
+                  {title || ' '}
+                </span>
+                <textarea
+                  ref={titleInputRef}
+                  className="recordsEditorTitle"
+                  placeholder={isBlock ? 'Заметка' : 'Заголовок'}
+                  value={title}
+                  onChange={handleTitleChange}
+                  onKeyDown={handleTitleKeyDown}
+                  rows={1}
+                  aria-label={isBlock ? 'Название заметки' : 'Заголовок'}
+                />
+              </div>
               {!isBlock && (
                 <div
                   className={

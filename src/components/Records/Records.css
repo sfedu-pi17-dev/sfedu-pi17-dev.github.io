@@ -545,29 +545,51 @@
    поэтому тело заполняет весь экран и тап по пустому месту ставит курсор. */
 .recordsEditor {
   display: flex;
-  flex: 1 1 auto;
+  /* Растягивается на свободное место, но не сжимается под длинный текст:
+     иначе тело вылезало бы под плавающую панель, а прокрутка не доходила до конца. */
+  flex: 1 0 auto;
   flex-direction: column;
   gap: var(--mantine-spacing-xs);
   min-height: 100%;
   padding: var(--mantine-spacing-md) var(--mantine-spacing-sm) 0;
 }
 
-.recordsEditorTitle {
-  display: block;
+/* Скрытая копия заголовка и само поле лежат в одной клетке сетки: высоту
+   строки задаёт текст, поэтому перенос на несколько строк никогда не залезает
+   под дедлайн — даже если браузер иначе померил scrollHeight. */
+.recordsEditorTitleWrap {
+  display: grid;
   width: 100%;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--mantine-color-text);
+}
+
+.recordsEditorTitleSizer,
+.recordsEditorTitle {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
   font: inherit;
   font-size: 24px;
   font-weight: 700;
   line-height: 1.25;
-  /* Высоту задаёт JS по содержимому, полоса прокрутки у поля не нужна. */
-  overflow: hidden;
-  resize: none;
   overflow-wrap: break-word;
   word-break: break-word;
+}
+
+.recordsEditorTitleSizer {
+  visibility: hidden;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+
+.recordsEditorTitle {
+  display: block;
+  align-self: stretch;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--mantine-color-text);
+  overflow: hidden;
+  resize: none;
 }
 
 .recordsEditorTitle::placeholder {
@@ -622,7 +644,9 @@
 }
 
 .recordsEditorBody {
-  flex: 1 1 auto;
+  /* Без запрета сжатия длинный текст ужимался под высоту экрана и вылезал
+     под нижнюю панель вместо того, чтобы раздвигать прокрутку. */
+  flex: 1 0 auto;
   min-height: 72px;
   padding-top: var(--mantine-spacing-sm);
   font-size: var(--mantine-font-size-md);
@@ -663,19 +687,27 @@
 /* Скругление панели и её кнопок — как у «Нового задания»: мягкий прямоугольник,
    а не пилюля. Разделитель отделяет форматирование от вложений. */
 .recordsEditorToolbar {
+  position: absolute;
+  bottom: calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  z-index: 2;
   display: flex;
   /* Высота как у кнопки «Добавить» в списке */
+  width: max-content;
+  max-width: calc(100% - var(--mantine-spacing-lg));
   height: calc(2.75rem * var(--mantine-scale));
   align-items: center;
   gap: 2px;
-  padding: 0 4px;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-xl);
-  background-color: var(--mantine-color-gray-2);
+  padding: 2px 4px;
+  transform: translateX(-50%);
+  border-radius: 1000px;
+  background-color: color-mix(in srgb, var(--mantine-color-white) 89%, transparent);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 16%);
 }
 
 [data-mantine-color-scheme='dark'] .recordsEditorToolbar {
-  background-color: var(--mantine-color-dark-7);
+  background-color: color-mix(in srgb, var(--mantine-color-dark-4) 89%, transparent);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 36%);
 }
 
 .recordsEditorTool {
@@ -687,7 +719,7 @@
   min-width: 0;
   padding: 8px;
   border: none;
-  border-radius: var(--mantine-radius-xl);
+  border-radius: 1000px;
   background: transparent;
   color: var(--mantine-color-text);
   font: inherit;
@@ -698,9 +730,12 @@
 }
 
 .recordsEditorToolIcon {
-  flex: 1 1 0;
-  align-self: stretch;
+  flex: 0 0 40px;
+  align-self: center;
+  width: 40px;
+  height: 40px;
   padding: 0;
+  border-radius: 50%;
 }
 
 .recordsEditorToolbarDivider {
@@ -712,7 +747,11 @@
 }
 
 .recordsEditorTool:hover {
-  background: var(--mantine-color-default-hover);
+  background: color-mix(in srgb, var(--mantine-color-white) 95%, transparent);
+}
+
+[data-mantine-color-scheme='dark'] .recordsEditorTool:hover {
+  background: color-mix(in srgb, var(--mantine-color-dark-4) 95%, transparent);
 }
 
 /* Кнопка показывает формат текущего выделения: вернувшись к уже жирному
@@ -934,8 +973,6 @@
   right: 0;
   height: var(--sfedu-vv-height, 100dvh);
   max-height: none;
-  /* Страница записи — та же поверхность, что и карточка в списке, а панель
-     инструментов берёт серый фон списка. */
   background-color: var(--mantine-color-default);
 }
 
@@ -945,15 +982,74 @@
   background-color: var(--mantine-color-default);
 }
 
-/* В редакторе шапка сливается со страницей записи: шва между ними быть не должно. */
+/* Шапка редактора лежит поверх прокрутки: контент уходит под неё, а после
+   прокрутки кнопки получают круглые полупрозрачные подложки, как в нативном
+   редакторе заметок. */
 .recordsEditorScreenContent .recordsScreenHeader.recordsScreenHeader {
-  background-color: var(--mantine-color-default);
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  background-color: transparent;
+  pointer-events: none;
+}
+
+/* Градиент под кнопками появляется вместе с прокруткой: сверху цвет фона,
+   к нижней границе шапки — прозрачный. */
+.recordsEditorScreenContent .recordsScreenHeader.recordsScreenHeader::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: linear-gradient(to bottom, var(--mantine-color-default) 0%, transparent 100%);
+  opacity: var(--records-editor-scroll, 0);
+  pointer-events: none;
+}
+
+.recordsEditorScreenContent .recordsScreenHeader button {
+  pointer-events: auto;
+}
+
+.recordsEditorScreenContent.recordsEditorScrolled .recordsScreenHeader .mantine-ActionIcon-root {
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--mantine-color-white) 89%, transparent);
+  box-shadow: 0 2px 12px rgb(0 0 0 / calc(0.16 * var(--records-editor-scroll, 1)));
+}
+
+.recordsEditorScreenContent.recordsEditorScrolled
+  .recordsScreenHeader
+  .mantine-ActionIcon-root:hover {
+  background-color: color-mix(in srgb, var(--mantine-color-white) 95%, transparent);
 }
 
 [data-mantine-color-scheme='dark']
-  .recordsEditorScreenContent
-  .recordsScreenHeader.recordsScreenHeader {
-  background-color: var(--mantine-color-default);
+  .recordsEditorScreenContent.recordsEditorScrolled
+  .recordsScreenHeader
+  .mantine-ActionIcon-root {
+  background-color: color-mix(in srgb, var(--mantine-color-dark-4) 89%, transparent);
+  box-shadow: 0 2px 12px rgb(0 0 0 / calc(0.36 * var(--records-editor-scroll, 1)));
+}
+
+[data-mantine-color-scheme='dark']
+  .recordsEditorScreenContent.recordsEditorScrolled
+  .recordsScreenHeader
+  .mantine-ActionIcon-root:hover {
+  background-color: color-mix(in srgb, var(--mantine-color-dark-4) 95%, transparent);
+}
+
+.recordsEditorScreenContent .recordsScreenBody.recordsScreenBody {
+  padding: 0 calc(var(--mantine-spacing-sm) + env(safe-area-inset-right, 0px)) 0
+    calc(var(--mantine-spacing-sm) + env(safe-area-inset-left, 0px));
+}
+
+/* Сверху отступ под плавающую шапку, снизу — под плавающую панель: контент при
+   этом прокручивается под обеими и виден вплоть до края экрана. */
+.recordsEditorScreenContent .recordsPinnedScroll {
+  padding-top: calc(48px + env(safe-area-inset-top, 0px) + var(--mantine-spacing-sm));
+  padding-bottom: calc(
+    2.75rem * var(--mantine-scale) + env(safe-area-inset-bottom, 0px) + var(--mantine-spacing-xl)
+  );
 }
 
 /* Отменить/повторить — без подложки в любом состоянии. Mantine disabled-кнопке
