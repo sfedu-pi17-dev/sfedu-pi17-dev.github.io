@@ -26,6 +26,7 @@ import {
   loadHomeworkFiles,
   loadInstallPromptDismissals,
   loadInstallPromptShownAt,
+  loadLiquidGlassEnabled,
   loadRecordFile,
   loadRecords,
   loadRecordsEnabled,
@@ -42,6 +43,7 @@ import {
   saveGymPairs,
   saveInstallPromptDismissals,
   saveInstallPromptShownAt,
+  saveLiquidGlassEnabled,
   saveRecordsEnabled,
   saveScheduleCache,
 } from './storage';
@@ -210,6 +212,25 @@ describe('настройка «Данные и память»', () => {
     saveDataMemoryEnabled(false);
     expect(loadDataMemoryEnabled()).toBe(false);
     expect(localStorage.getItem('sfedu.dataMemoryEnabled')).toBeNull();
+  });
+});
+
+describe('настройка «Жидкое стекло»', () => {
+  it('по умолчанию выключена', () => {
+    expect(loadLiquidGlassEnabled()).toBe(false);
+  });
+
+  it('включение переживает перезапуск', () => {
+    saveLiquidGlassEnabled(true);
+    expect(loadLiquidGlassEnabled()).toBe(true);
+    expect(localStorage.getItem('sfedu.liquidGlassEnabled')).toBe('true');
+  });
+
+  it('выключение убирает ключ', () => {
+    saveLiquidGlassEnabled(true);
+    saveLiquidGlassEnabled(false);
+    expect(loadLiquidGlassEnabled()).toBe(false);
+    expect(localStorage.getItem('sfedu.liquidGlassEnabled')).toBeNull();
   });
 });
 

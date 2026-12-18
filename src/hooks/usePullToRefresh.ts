@@ -11,6 +11,8 @@ import { type TouchEvent, useCallback, useEffect, useRef, useState } from 'react
 const THRESHOLD_PX = 70;
 // Предел оттягивания (перетягивать дальше порога смысла нет).
 const MAX_PULL_PX = 110;
+// Минимальное смещение, после которого фиксируем направление жеста.
+const DIRECTION_LOCK_PX = 8;
 
 export function usePullToRefresh(onRefresh: () => void) {
   const [pull, setPull] = useState(0);
@@ -36,6 +38,9 @@ export function usePullToRefresh(onRefresh: () => void) {
     x: 0,
     canPull: false,
   });
+  // Жест фиксирует направление один раз: если сначала пошли вверх (скроллим вниз),
+  // то возврат пальцем вниз уже не должен превращаться в обновление.
+  const directionRef = useRef<'pending' | 'pulling' | 'ignored'>('pending');
   const draggingRef = useRef(false);
   const lastClientYRef = useRef(0);
   const refreshingRef = useRef(false);
@@ -62,6 +67,7 @@ export function usePullToRefresh(onRefresh: () => void) {
     const scrollTop = e.currentTarget.scrollTop;
     startRef.current = { y: t.clientY, x: t.clientX, canPull: scrollTop <= 0 };
     lastClientYRef.current = t.clientY;
+    directionRef.current = 'pending';
     draggingRef.current = true;
     setSettling(false);
     // Стрелка при новом касании стартует с нуля (в начале тяги она ещё не видна, скачок не заметен).
@@ -73,11 +79,27 @@ export function usePullToRefresh(onRefresh: () => void) {
     const { y, x, canPull } = startRef.current;
     if (!canPull) return;
     const t = e.touches[0];
-    // Вертикальность определяем по суммарному смещению от старта — так карусель (горизонталь)
-    // остаётся в покое, а лёгкий боковой снос по пути не дёргает стрелку.
-    const totalDy = t.clientY - y;
-    const totalDx = t.clientX - x;
-    if (Math.abs(totalDx) > Math.abs(totalDy)) return;
+    // Направление фиксируем по первому заметному смещению: обновление разрешаем
+    // только если вектор преимущественно вниз, а не вбок и не вверх.
+    if (directionRef.current === 'pending') {
+      const startDy = t.clientY - y;
+      const startDx = t.clientX - x;
+      if (Math.max(Math.abs(startDy), Math.abs(startDx)) < DIRECTION_LOCK_PX) return;
+      if (startDy > 0 && startDy > Math.abs(startDx)) {
+        directionRef.current = 'pulling';
+        lastClientYRef.current = y;
+      } else {
+        directionRef.current = 'ignored';
+        return;
+      }
+    }
+    if (directionRef.current !== 'pulling') return;
+    // Если контент уже прокручен (например, после движения вверх), тяга — это
+    // обычный скролл; до конца жеста обновление больше не включаем.
+    if (e.currentTarget.scrollTop > 0) {
+      directionRef.current = 'ignored';
+      return;
+    }
     // pull считаем приращением от последней точки, а не от старта: тогда при смене вектора
     // (начинаешь вести вверх) стрелка сразу едет вверх, а не ждёт, пока суммарное смещение,
     // упёртое в MAX, не упадёт ниже MAX. Вниз — с сопротивлением, вверх — 1:1.

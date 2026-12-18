@@ -68,6 +68,9 @@ const DRAG_MOVE_PX = 8;
 // стек, и сами снимки. Соседние нажатия в одном поле склеиваются в одно действие.
 const HISTORY_LIMIT = 30;
 const HISTORY_COALESCE_MS = 700;
+// Отступ каретки от панели при открытии клавиатуры: строка под курсором
+// остаётся видимой над панелью, как и до появления клавиатуры.
+const KEYBOARD_CARET_GAP_PX = 12;
 
 const ICON_ATTRS =
   'xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
@@ -698,6 +701,19 @@ function rangeLine(range: Range, body: HTMLElement): { rect: LineRect; side: 'be
 
 // Редактор задания — страница как в заметках: крупный заголовок, мета-строка
 // дедлайна и тело прямо на фоне, без карточки и подписей-полей.
+function caretLineRect(body: HTMLElement): DOMRect | null {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  if (!range.collapsed || !body.contains(range.startContainer)) return null;
+  const rect = range.getBoundingClientRect();
+  if (rect.height > 0) return rect;
+  for (const lineRect of range.getClientRects()) {
+    if (lineRect.height > 0) return lineRect;
+  }
+  return null;
+}
+
 type RecordEditorProps = {
   opened: boolean;
   item: Item | null;
@@ -737,8 +753,10 @@ export default function RecordEditor({
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [formats, setFormats] = useState<Formats>(EMPTY_FORMATS);
+  const [scrolled, setScrolled] = useState(false);
 
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const titleInputRef = useRef<HTMLTextAreaElement | null>(null);
   const openedKeyRef = useRef<string | null>(null);
   useThemeColorOverride(opened);
@@ -769,6 +787,7 @@ export default function RecordEditor({
     const content = node.closest<HTMLElement>('.recordsEditorScreenContent');
     content?.classList.remove('recordsEditorScrolled');
     content?.style.removeProperty('--records-editor-scroll');
+    setScrolled(false);
     currentRef.current = null;
     undoRef.current = [];
     redoRef.current = [];
@@ -778,6 +797,57 @@ export default function RecordEditor({
     setCanRedo(false);
     setFormats(EMPTY_FORMATS);
   }, []);
+
+  // При появлении клавиатуры не даём браузеру уводить каретку в середину:
+  // поджимаем прокрутку ровно настолько, чтобы строка курсора осталась над
+  // плавающей панелью (с запасом в одну строку снизу, если она есть).
+  useEffect(() => {
+    if (!opened) return undefined;
+    const viewport = window.visualViewport;
+    if (!viewport) return undefined;
+    let previousHeight = viewport.height;
+    let frame = 0;
+
+    const alignCaret = (onlyIfBelow: boolean) => {
+      const body = bodyRef.current;
+      const scroll = scrollRef.current;
+      if (!body || !scroll || document.activeElement !== body) return false;
+      const rect = caretLineRect(body);
+      if (!rect) return false;
+      const content = scroll.closest<HTMLElement>('.recordsEditorScreenContent');
+      const toolbar = content?.querySelector<HTMLElement>('.recordsEditorToolbar');
+      const toolbarTop =
+        toolbar?.getBoundingClientRect().top ?? scroll.getBoundingClientRect().bottom;
+      const bodyRect = body.getBoundingClientRect();
+      const lineHeight = parseFloat(getComputedStyle(body).lineHeight) || 25;
+      const below = Math.max(0, bodyRect.bottom - rect.bottom);
+      const reserve = Math.min(below, lineHeight);
+      const targetBottom = toolbarTop - KEYBOARD_CARET_GAP_PX - reserve;
+      const delta = rect.bottom - targetBottom;
+      if (onlyIfBelow ? delta <= 0 : Math.abs(delta) <= 1) return false;
+      scroll.scrollTop += delta;
+      return true;
+    };
+
+    const onResize = () => {
+      const height = viewport.height;
+      const shrank = height < previousHeight - 1;
+      previousHeight = height;
+      if (!shrank) return;
+      const moved = alignCaret(true);
+      if (!moved) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        alignCaret(false);
+      });
+    };
+
+    viewport.addEventListener('resize', onResize);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener('resize', onResize);
+    };
+  }, [opened]);
 
   useEffect(() => {
     if (!opened) {
@@ -1080,12 +1150,19 @@ export default function RecordEditor({
   // promise, поэтому слой не пропадёт раньше времени (работает и при системном
   // «назад»).
   const playClose = useCallback(async (): Promise<void> => {
+    // Сначала снимаем фокус с активного поля: клавиатура и каретка должны
+    // исчезнуть до старта анимации, иначе кадры считаются по старой высоте.
+    const activeElement = document.activeElement;
+    const activeContent = findEditorContent(bodyRef.current);
+    if (activeElement instanceof HTMLElement && activeContent?.contains(activeElement)) {
+      activeElement.blur();
+    }
     // Любой выход — это сохранение: отдельной галочки в шапке больше нет.
     saveNote();
     if (isBlock || prefersReducedMotion()) return undefined;
-    // Новая запись добавляется в список только сейчас; без отрисованной
-    // карточки копия заголовка летела бы в пустоту и анимация ломалась.
-    if (!item?.id) await nextFrame();
+    // Даём кадр на blur и отрисовку новой карточки: без этого копия заголовка
+    // летела бы в пустоту или мерила ещё не обновлённую раскладку.
+    await nextFrame();
     const content = findEditorContent(bodyRef.current);
     const titleElement = titleInputRef.current;
     if (!content) return undefined;
@@ -1817,6 +1894,7 @@ export default function RecordEditor({
     const progress = Math.min(scrollTop / 24, 1);
     content.style.setProperty('--records-editor-scroll', String(progress));
     content.classList.toggle('recordsEditorScrolled', scrollTop > 0);
+    setScrolled(scrollTop > 0);
   }, []);
 
   const handleDeadlineChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -1911,6 +1989,7 @@ export default function RecordEditor({
                 variant="subtle"
                 color="gray"
                 size={36}
+                className={scrolled ? 'glassSurface' : undefined}
                 onClick={onClose}
                 aria-label="Назад"
               >
@@ -1928,7 +2007,7 @@ export default function RecordEditor({
                   variant="transparent"
                   color="red"
                   size={36}
-                  className="recordsHistoryBtn"
+                  className={scrolled ? 'recordsHistoryBtn glassSurface' : 'recordsHistoryBtn'}
                   onClick={() => setConfirmDelete(true)}
                   aria-label="Удалить заметку"
                 >
@@ -1940,7 +2019,7 @@ export default function RecordEditor({
                   variant="transparent"
                   color="gray"
                   size={36}
-                  className="recordsHistoryBtn"
+                  className={scrolled ? 'recordsHistoryBtn glassSurface' : 'recordsHistoryBtn'}
                   onClick={shareCurrent}
                   aria-label="Поделиться заданием"
                 >
@@ -1951,7 +2030,7 @@ export default function RecordEditor({
                 variant="transparent"
                 color="gray"
                 size={36}
-                className="recordsHistoryBtn"
+                className={scrolled ? 'recordsHistoryBtn glassSurface' : 'recordsHistoryBtn'}
                 onClick={handleUndo}
                 disabled={!canUndo}
                 aria-label="Отменить"
@@ -1962,7 +2041,7 @@ export default function RecordEditor({
                 variant="transparent"
                 color="gray"
                 size={36}
-                className="recordsHistoryBtn"
+                className={scrolled ? 'recordsHistoryBtn glassSurface' : 'recordsHistoryBtn'}
                 onClick={handleRedo}
                 disabled={!canRedo}
                 aria-label="Повторить"
@@ -1983,7 +2062,7 @@ export default function RecordEditor({
             этот автофокус вместо поля: клавиатура не всплывает сама, а «Enter»
             не срабатывает на кнопке «Назад». */}
           <div className="recordsEditorFocusAnchor" data-autofocus tabIndex={-1} />
-          <div className="recordsPinnedScroll" onScroll={handleScroll}>
+          <div ref={scrollRef} className="recordsPinnedScroll" onScroll={handleScroll}>
             <div className={isBlock ? 'recordsEditor recordsEditorBlock' : 'recordsEditor'}>
               <div className="recordsEditorTitleWrap">
                 {/* Невидимая копия текста задаёт высоту строки: textarea сама по
@@ -2059,7 +2138,7 @@ export default function RecordEditor({
             поэтому панель остаётся видимой при вводе. Все кнопки — иконки
             одинакового размера: с подписями шесть кнопок не помещаются по ширине.
             preventDefault на mousedown не даёт кнопке отобрать выделение у тела. */}
-          <div className="recordsEditorToolbar">
+          <div className="recordsEditorToolbar glassSurface">
             <button
               type="button"
               className={

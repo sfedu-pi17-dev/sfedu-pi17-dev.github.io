@@ -22,10 +22,12 @@ import {
   loadDataMemoryEnabled,
   loadInstallPromptDismissals,
   loadInstallPromptShownAt,
+  loadLiquidGlassEnabled,
   loadRecordsEnabled,
   saveDataMemoryEnabled,
   saveInstallPromptDismissals,
   saveInstallPromptShownAt,
+  saveLiquidGlassEnabled,
   saveRecordsEnabled,
 } from '@/pkg/storage';
 
@@ -52,6 +54,18 @@ export default function App() {
     saveDataMemoryEnabled(next);
     setDataMemoryEnabled(next);
   };
+  const [liquidGlassEnabled, setLiquidGlassEnabled] = useState(loadLiquidGlassEnabled);
+  const toggleLiquidGlass = () => {
+    const next = !liquidGlassEnabled;
+    saveLiquidGlassEnabled(next);
+    setLiquidGlassEnabled(next);
+  };
+  // Эффект включается атрибутом на корне, поэтому общий класс .glassSurface
+  // работает в любом слое без проброса пропсов через всё дерево.
+  useEffect(() => {
+    if (liquidGlassEnabled) document.documentElement.dataset.liquidGlass = 'true';
+    else delete document.documentElement.dataset.liquidGlass;
+  }, [liquidGlassEnabled]);
   // Баннер установки предлагаем не чаще раза в день: день показа запоминаем
   // при появлении. Всего предложений три — после третьего закрытия больше не
   // показываем; в пределах сессии закрытый баннер не всплывает.
@@ -112,6 +126,8 @@ export default function App() {
               onToggleRecords={toggleRecords}
               dataMemoryEnabled={dataMemoryEnabled}
               onToggleDataMemory={toggleDataMemory}
+              liquidGlassEnabled={liquidGlassEnabled}
+              onToggleLiquidGlass={toggleLiquidGlass}
               canInstall={canInstall}
               onInstall={() => void promptInstall()}
               archiveRetention={recordsSel.retention}

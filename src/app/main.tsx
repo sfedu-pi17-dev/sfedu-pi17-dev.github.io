@@ -1,4 +1,5 @@
 import './index.css';
+import './glass.css';
 
 import { MantineProvider } from '@mantine/core';
 import { StrictMode } from 'react';

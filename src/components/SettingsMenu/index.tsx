@@ -16,6 +16,7 @@ import {
   IconDatabase,
   IconDeviceLaptop,
   IconDownload,
+  IconDroplet,
   IconMoon,
   IconSettings,
   IconSun,
@@ -33,6 +34,8 @@ type SettingsMenuProps = {
   onToggleRecords: () => void;
   dataMemoryEnabled: boolean;
   onToggleDataMemory: () => void;
+  liquidGlassEnabled: boolean;
+  onToggleLiquidGlass: () => void;
   canInstall: boolean;
   onInstall: () => void;
   archiveRetention: ArchiveRetention;
@@ -57,6 +60,8 @@ export default function SettingsMenu({
   onToggleRecords,
   dataMemoryEnabled,
   onToggleDataMemory,
+  liquidGlassEnabled,
+  onToggleLiquidGlass,
   canInstall,
   onInstall,
   archiveRetention,
@@ -152,6 +157,19 @@ export default function SettingsMenu({
                       checked={dataMemoryEnabled}
                       onChange={onToggleDataMemory}
                       aria-label="Данные и память"
+                      size="md"
+                    />
+                  }
+                />
+                <SettingsRow
+                  icon={<IconDroplet size={20} />}
+                  title="Жидкое стекло"
+                  description="Стеклянный эффект на плавающих панелях"
+                  right={
+                    <Switch
+                      checked={liquidGlassEnabled}
+                      onChange={onToggleLiquidGlass}
+                      aria-label="Жидкое стекло"
                       size="md"
                     />
                   }

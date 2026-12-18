@@ -698,16 +698,9 @@
   height: calc(2.75rem * var(--mantine-scale));
   align-items: center;
   gap: 2px;
-  padding: 2px 4px;
+  padding: 1px 4px;
   transform: translateX(-50%);
   border-radius: 1000px;
-  background-color: color-mix(in srgb, var(--mantine-color-white) 89%, transparent);
-  box-shadow: 0 4px 20px rgb(0 0 0 / 16%);
-}
-
-[data-mantine-color-scheme='dark'] .recordsEditorToolbar {
-  background-color: color-mix(in srgb, var(--mantine-color-dark-4) 89%, transparent);
-  box-shadow: 0 4px 20px rgb(0 0 0 / 36%);
 }
 
 .recordsEditorTool {
@@ -747,11 +740,11 @@
 }
 
 .recordsEditorTool:hover {
-  background: color-mix(in srgb, var(--mantine-color-white) 95%, transparent);
+  background: rgb(255 255 255 / 32%);
 }
 
 [data-mantine-color-scheme='dark'] .recordsEditorTool:hover {
-  background: color-mix(in srgb, var(--mantine-color-dark-4) 95%, transparent);
+  background: rgb(255 255 255 / 12%);
 }
 
 /* Кнопка показывает формат текущего выделения: вернувшись к уже жирному
@@ -1040,31 +1033,31 @@
   pointer-events: auto;
 }
 
-.recordsEditorScreenContent.recordsEditorScrolled .recordsScreenHeader .mantine-ActionIcon-root {
+.recordsEditorScreenContent.recordsEditorScrolled
+  .recordsScreenHeader
+  .mantine-ActionIcon-root.glassSurface {
+  --glass-shadow: 0 2px 12px rgb(0 0 0 / calc(0.16 * var(--records-editor-scroll, 1)));
   border-radius: 50%;
-  background-color: color-mix(in srgb, var(--mantine-color-white) 89%, transparent);
-  box-shadow: 0 2px 12px rgb(0 0 0 / calc(0.16 * var(--records-editor-scroll, 1)));
 }
 
 .recordsEditorScreenContent.recordsEditorScrolled
   .recordsScreenHeader
-  .mantine-ActionIcon-root:hover {
-  background-color: color-mix(in srgb, var(--mantine-color-white) 95%, transparent);
+  .mantine-ActionIcon-root.glassSurface:hover {
+  --glass-background: var(--glass-background-hover);
 }
 
 [data-mantine-color-scheme='dark']
   .recordsEditorScreenContent.recordsEditorScrolled
   .recordsScreenHeader
-  .mantine-ActionIcon-root {
-  background-color: color-mix(in srgb, var(--mantine-color-dark-4) 89%, transparent);
-  box-shadow: 0 2px 12px rgb(0 0 0 / calc(0.36 * var(--records-editor-scroll, 1)));
+  .mantine-ActionIcon-root.glassSurface {
+  --glass-shadow: 0 2px 12px rgb(0 0 0 / calc(0.36 * var(--records-editor-scroll, 1)));
 }
 
 [data-mantine-color-scheme='dark']
   .recordsEditorScreenContent.recordsEditorScrolled
   .recordsScreenHeader
-  .mantine-ActionIcon-root:hover {
-  background-color: color-mix(in srgb, var(--mantine-color-dark-4) 95%, transparent);
+  .mantine-ActionIcon-root.glassSurface:hover {
+  --glass-background: var(--glass-background-hover);
 }
 
 .recordsEditorScreenContent .recordsScreenBody.recordsScreenBody {
