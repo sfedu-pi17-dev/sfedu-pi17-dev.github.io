@@ -22,20 +22,32 @@
          Атрибута достаточно — фон body сам заполнит весь холст. -->
     <script>
       (function () {
+        var computedColorScheme = 'light';
         try {
           var saved = window.localStorage.getItem('mantine-color-scheme-value');
           var colorScheme =
             saved === 'light' || saved === 'dark' || saved === 'auto' ? saved : 'auto';
-          var computedColorScheme =
+          computedColorScheme =
             colorScheme !== 'auto'
               ? colorScheme
               : window.matchMedia('(prefers-color-scheme: dark)').matches
                 ? 'dark'
                 : 'light';
-          document.documentElement.setAttribute('data-mantine-color-scheme', computedColorScheme);
         } catch (e) {
           /* storage недоступен — полагаемся на дефолт Mantine */
         }
+        document.documentElement.setAttribute('data-mantine-color-scheme', computedColorScheme);
+        // Два одинаковых манифеста под светлую и тёмную темы: Android WebAPK берёт
+        // из манифеста цвет системной нижней панели, а один статичный цвет не
+        // подходит обеим темам. Ссылку ставим до первого рендера, чтобы браузер
+        // увидел нужный манифест сразу.
+        var manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href =
+          computedColorScheme === 'dark'
+            ? '/manifest-dark.webmanifest'
+            : '/manifest-light.webmanifest';
+        document.head.appendChild(manifestLink);
       })();
     </script>
     <!-- Yandex.Metrika counter -->

@@ -8,9 +8,12 @@ import { useThemeColorSurface } from '@/hooks/useThemeColorSurface';
 // рантайм-тегом, чтобы панель следовала включённой теме. У полноэкранного
 // редактора своя поверхность (--mantine-color-default), поэтому панель под него
 // тоже перекрашиваем, чтобы не было полосы другого цвета над шапкой.
-const COLORS_BY_SCHEME: Record<'light' | 'dark', { page: string; surface: string }> = {
-  light: { page: '#edf0f2', surface: '#ffffff' },
-  dark: { page: '#161616', surface: '#202020' },
+const COLORS_BY_SCHEME: Record<
+  'light' | 'dark',
+  { page: string; surface: string; manifest: string }
+> = {
+  light: { page: '#edf0f2', surface: '#ffffff', manifest: '/manifest-light.webmanifest' },
+  dark: { page: '#161616', surface: '#202020', manifest: '/manifest-dark.webmanifest' },
 };
 
 export function ThemeColorMeta() {
@@ -22,6 +25,7 @@ export function ThemeColorMeta() {
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', surface === 'surface' ? colors.surface : colors.page);
+    document.querySelector('link[rel="manifest"]')?.setAttribute('href', colors.manifest);
   }, [scheme, surface]);
 
   return null;

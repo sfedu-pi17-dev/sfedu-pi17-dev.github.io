@@ -17,48 +17,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       // Ассеты, которые попадают в прекэш помимо сгенерированных (js/css/html).
       includeAssets: ['favicon.ico', 'favicon-96x96.png', 'apple-touch-icon.png'],
-      manifest: {
-        name: 'Расписание ПИ-1.7',
-        short_name: 'Расписание',
-        description: 'Электронное расписание группы ПИ-17 ЮФУ',
-        lang: 'ru',
-        // Репозиторий <user>.github.io — деплой в корень, поэтому start_url/scope = '/'.
-        start_url: '/',
-        scope: '/',
-        display: 'standalone',
-        // Пробуем immersive-режим: на Android WebAPK он прячет системные панели,
-        // а там, где override не поддержан, остаётся обычный standalone.
-        display_override: ['fullscreen', 'standalone'],
-        // WebAPK не принимает прозрачный цвет (панель становится чёрной), поэтому
-        // держим светлый цвет приложения: в светлой теме панель сливается с фоном.
-        background_color: '#edf0f2',
-        theme_color: '#edf0f2',
-        // File Handling: система предлагает открыть .sfusch этой PWA, а файл
-        // приходит в window.launchQueue (см. src/app/main.tsx).
-        file_handlers: [
-          {
-            action: '/',
-            accept: { 'application/x-sfusch-backup': ['.sfusch'] },
-          },
-        ],
-        icons: [
-          // Прозрачная any — календарь на прозрачном фоне, подложку даёт сам сплэш/лаунчер.
-          {
-            src: '/web-app-manifest-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'any',
-          },
-          {
-            src: '/web-app-manifest-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any',
-          },
-        ],
-      },
+      // Манифесты лежат в public/ парой (светлый и тёмный) — нужный выбирает
+      // синхронный скрипт в index.html до того, как браузер его обнаружит.
+      manifest: false,
       workbox: {
-        globPatterns: ['**/*.{js,css,html}'],
+        globPatterns: ['**/*.{js,css,html,webmanifest}'],
         globIgnores: ['**/sw.js'],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
