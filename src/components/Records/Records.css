@@ -666,14 +666,18 @@
 /* На 20% выше стандартной кнопки размера sm (2.25rem): крупная цель внизу
    экрана. Ту же высоту держит панель инструментов редактора. */
 .recordsNewTaskBtn.recordsNewTaskBtn {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  z-index: 2;
   height: calc(2.75rem * var(--mantine-scale));
   border-radius: var(--mantine-radius-xl);
-  background-color: var(--mantine-color-default-hover);
   font-weight: 600;
 }
 
-.recordsNewTaskBtn.recordsNewTaskBtn:hover {
-  background-color: var(--mantine-color-default-hover);
+.recordsNewTaskBtn.glassSurface.glassSurface:hover {
+  --glass-background: var(--glass-background-hover);
 }
 
 .recordsEmpty {
@@ -929,7 +933,7 @@
   padding: env(safe-area-inset-top, 0px)
     calc(var(--mantine-spacing-md) + env(safe-area-inset-right, 0px)) 0
     calc(var(--mantine-spacing-md) + env(safe-area-inset-left, 0px));
-  background-color: var(--mantine-color-gray-2);
+  background-color: #edf0f2;
   border-bottom: none;
 }
 
@@ -940,7 +944,7 @@
 /* Фон экрана как у главной: серая подложка, а карточками стали сами задачи.
    Скроллит контент модалки (overflow-y: auto у Mantine), шапка залипает. */
 .recordsScreenContent.recordsScreenContent {
-  background-color: var(--mantine-color-gray-2);
+  background-color: #edf0f2;
 }
 
 [data-mantine-color-scheme='dark'] .recordsScreenContent.recordsScreenContent {
@@ -965,6 +969,7 @@
   left: 0;
   right: 0;
   height: var(--sfedu-vv-height, 100dvh);
+  --records-header-bg: var(--mantine-color-default);
   max-height: none;
   background-color: var(--mantine-color-default);
 }
@@ -975,10 +980,47 @@
   background-color: var(--mantine-color-default);
 }
 
+/* Экран дисциплины использует тот же плавающий хэдер, что и редактор, но фон
+   у него — серая подложка списка. */
+.recordsDisciplineScreenContent.recordsDisciplineScreenContent {
+  --records-header-bg: #edf0f2;
+  background-color: #edf0f2;
+}
+
+[data-mantine-color-scheme='dark'] .recordsDisciplineScreenContent.recordsDisciplineScreenContent {
+  --records-header-bg: var(--mantine-color-dark-7);
+}
+
+/* Пока список наверху, кнопка «Назад» прозрачная; стеклянная подложка
+   появляется только при прокрутке — как в редакторе. */
+.recordsDisciplineScreenContent:not(.recordsScrolled)
+  .recordsScreenHeader
+  .mantine-ActionIcon-root.glassSurface {
+  --glass-border-color: transparent;
+  --glass-background: transparent;
+  --glass-inset-shadow: 0 0 0 rgb(0 0 0 / 0);
+  --glass-shadow: 0 0 0 rgb(0 0 0 / 0);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.recordsDisciplineScreenContent .recordsScreenBody.recordsScreenBody {
+  padding: 0 calc(var(--mantine-spacing-sm) + env(safe-area-inset-right, 0px)) 0
+    calc(var(--mantine-spacing-sm) + env(safe-area-inset-left, 0px));
+}
+
+.recordsDisciplineScreenContent .recordsPinnedScroll {
+  padding-top: calc(48px + env(safe-area-inset-top, 0px) + var(--mantine-spacing-sm));
+  padding-bottom: calc(
+    2.75rem * var(--mantine-scale) + env(safe-area-inset-bottom, 0px) + var(--mantine-spacing-xl)
+  );
+}
+
 /* Шапка редактора лежит поверх прокрутки: контент уходит под неё, а после
    прокрутки кнопки получают круглые полупрозрачные подложки, как в нативном
    редакторе заметок. */
-.recordsEditorScreenContent .recordsScreenHeader.recordsScreenHeader {
+.recordsEditorScreenContent .recordsScreenHeader.recordsScreenHeader,
+.recordsDisciplineScreenContent .recordsScreenHeader.recordsScreenHeader {
   position: absolute;
   top: 0;
   right: 0;
@@ -990,7 +1032,8 @@
 
 /* Градиент под кнопками появляется вместе с прокруткой: сверху цвет фона,
    к нижней границе шапки — прозрачный. */
-.recordsEditorScreenContent .recordsScreenHeader.recordsScreenHeader::before {
+.recordsEditorScreenContent .recordsScreenHeader.recordsScreenHeader::before,
+.recordsDisciplineScreenContent .recordsScreenHeader.recordsScreenHeader::before {
   content: '';
   position: absolute;
   top: 0;
@@ -1004,57 +1047,72 @@
      нелинейное затухание: сверху шапка лишь слегка просвечивает, а к низу тает. */
   background-image: linear-gradient(
     to bottom,
-    var(--mantine-color-default) 0%,
-    var(--mantine-color-default) calc(env(safe-area-inset-top, 0px) + 5px),
-    color-mix(in srgb, var(--mantine-color-default) 97%, transparent)
+    var(--records-header-bg) 0%,
+    var(--records-header-bg) calc(env(safe-area-inset-top, 0px) + 5px),
+    color-mix(in srgb, var(--records-header-bg) 97%, transparent)
       calc(env(safe-area-inset-top, 0px) + 16px),
-    color-mix(in srgb, var(--mantine-color-default) 95%, transparent)
+    color-mix(in srgb, var(--records-header-bg) 95%, transparent)
       calc(env(safe-area-inset-top, 0px) + 22px),
-    color-mix(in srgb, var(--mantine-color-default) 91%, transparent)
+    color-mix(in srgb, var(--records-header-bg) 91%, transparent)
       calc(env(safe-area-inset-top, 0px) + 28px),
-    color-mix(in srgb, var(--mantine-color-default) 88%, transparent)
+    color-mix(in srgb, var(--records-header-bg) 88%, transparent)
       calc(env(safe-area-inset-top, 0px) + 32px),
-    color-mix(in srgb, var(--mantine-color-default) 80%, transparent)
+    color-mix(in srgb, var(--records-header-bg) 80%, transparent)
       calc(env(safe-area-inset-top, 0px) + 36px),
-    color-mix(in srgb, var(--mantine-color-default) 64%, transparent)
+    color-mix(in srgb, var(--records-header-bg) 64%, transparent)
       calc(env(safe-area-inset-top, 0px) + 40px),
-    color-mix(in srgb, var(--mantine-color-default) 44%, transparent)
+    color-mix(in srgb, var(--records-header-bg) 44%, transparent)
       calc(env(safe-area-inset-top, 0px) + 44px),
-    color-mix(in srgb, var(--mantine-color-default) 24%, transparent)
+    color-mix(in srgb, var(--records-header-bg) 24%, transparent)
       calc(env(safe-area-inset-top, 0px) + 48px),
-    color-mix(in srgb, var(--mantine-color-default) 9%, transparent)
+    color-mix(in srgb, var(--records-header-bg) 9%, transparent)
       calc(env(safe-area-inset-top, 0px) + 52px),
     transparent calc(env(safe-area-inset-top, 0px) + 58px)
   );
   pointer-events: none;
 }
 
-.recordsEditorScreenContent .recordsScreenHeader button {
+/* На экране дисциплины градиент целиком укладывается в высоту хедера: сверху
+   плотный, до 2/3 высоты плавно нелинейно до ~0.9, дальше линейно до нуля. */
+.recordsDisciplineScreenContent .recordsScreenHeader.recordsScreenHeader::before {
+  /* Профиль градиента сдвинут вниз на 16px: до этой отметки он полностью
+     перекрывает верх шапки, а затухание уходит чуть ниже её нижнего края. */
+  height: calc(100% + var(--mantine-spacing-lg));
+  background-image: linear-gradient(
+    to bottom,
+    var(--records-header-bg) 0%,
+    var(--records-header-bg) 16px,
+    color-mix(in srgb, var(--records-header-bg) 99%, transparent) calc(30% + 11.2px),
+    color-mix(in srgb, var(--records-header-bg) 97%, transparent) calc(50% + 8px),
+    color-mix(in srgb, var(--records-header-bg) 94%, transparent) calc(60% + 6.4px),
+    color-mix(in srgb, var(--records-header-bg) 90%, transparent) calc(66.67% + 5.33px),
+    transparent 100%
+  );
+}
+
+.recordsEditorScreenContent .recordsScreenHeader button,
+.recordsDisciplineScreenContent .recordsScreenHeader button {
   pointer-events: auto;
 }
 
-.recordsEditorScreenContent.recordsEditorScrolled
-  .recordsScreenHeader
-  .mantine-ActionIcon-root.glassSurface {
-  --glass-shadow: 0 2px 12px rgb(0 0 0 / calc(0.16 * var(--records-editor-scroll, 1)));
+.recordsScrolled .recordsScreenHeader .mantine-ActionIcon-root.glassSurface.glassSurface {
+  --glass-shadow: 0 1px 6px rgb(0 0 0 / calc(0.1 * var(--records-scroll-progress, 1)));
   border-radius: 50%;
 }
 
-.recordsEditorScreenContent.recordsEditorScrolled
-  .recordsScreenHeader
-  .mantine-ActionIcon-root.glassSurface:hover {
+.recordsScrolled .recordsScreenHeader .mantine-ActionIcon-root.glassSurface:hover {
   --glass-background: var(--glass-background-hover);
 }
 
 [data-mantine-color-scheme='dark']
-  .recordsEditorScreenContent.recordsEditorScrolled
+  .recordsScrolled
   .recordsScreenHeader
-  .mantine-ActionIcon-root.glassSurface {
-  --glass-shadow: 0 2px 12px rgb(0 0 0 / calc(0.36 * var(--records-editor-scroll, 1)));
+  .mantine-ActionIcon-root.glassSurface.glassSurface {
+  --glass-shadow: 0 1px 6px rgb(0 0 0 / calc(0.28 * var(--records-scroll-progress, 1)));
 }
 
 [data-mantine-color-scheme='dark']
-  .recordsEditorScreenContent.recordsEditorScrolled
+  .recordsScrolled
   .recordsScreenHeader
   .mantine-ActionIcon-root.glassSurface:hover {
   --glass-background: var(--glass-background-hover);

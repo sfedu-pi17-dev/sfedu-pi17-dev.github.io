@@ -9,7 +9,7 @@ import { useThemeColorSurface } from '@/hooks/useThemeColorSurface';
 // редактора своя поверхность (--mantine-color-default), поэтому панель под него
 // тоже перекрашиваем, чтобы не было полосы другого цвета над шапкой.
 const COLORS_BY_SCHEME: Record<'light' | 'dark', { page: string; surface: string }> = {
-  light: { page: '#e9ecef', surface: '#ffffff' },
+  light: { page: '#edf0f2', surface: '#ffffff' },
   dark: { page: '#161616', surface: '#202020' },
 };
 

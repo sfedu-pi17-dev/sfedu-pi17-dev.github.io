@@ -24,7 +24,7 @@
    поверх, а разделителя между панелью и контентом нет (withBorder={false}). */
 .appMain,
 .appHeader {
-  background-color: var(--mantine-color-gray-2);
+  background-color: #edf0f2;
 }
 [data-mantine-color-scheme='dark'] .appMain,
 [data-mantine-color-scheme='dark'] .appHeader {

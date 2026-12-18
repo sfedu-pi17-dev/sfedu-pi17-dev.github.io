@@ -785,8 +785,8 @@ export default function RecordEditor({
     setBodyReady(Boolean(node));
     if (!node) return;
     const content = node.closest<HTMLElement>('.recordsEditorScreenContent');
-    content?.classList.remove('recordsEditorScrolled');
-    content?.style.removeProperty('--records-editor-scroll');
+    content?.classList.remove('recordsScrolled');
+    content?.style.removeProperty('--records-scroll-progress');
     setScrolled(false);
     currentRef.current = null;
     undoRef.current = [];
@@ -1892,8 +1892,8 @@ export default function RecordEditor({
     if (!content) return;
     const scrollTop = event.currentTarget.scrollTop;
     const progress = Math.min(scrollTop / 24, 1);
-    content.style.setProperty('--records-editor-scroll', String(progress));
-    content.classList.toggle('recordsEditorScrolled', scrollTop > 0);
+    content.style.setProperty('--records-scroll-progress', String(progress));
+    content.classList.toggle('recordsScrolled', scrollTop > 0);
     setScrolled(scrollTop > 0);
   }, []);
 

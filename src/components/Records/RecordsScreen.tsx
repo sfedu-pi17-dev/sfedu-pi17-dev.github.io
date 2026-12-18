@@ -9,7 +9,7 @@ import {
   IconPlus,
   IconX,
 } from '@tabler/icons-react';
-import { type ChangeEvent, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type UIEvent, useEffect, useRef, useState } from 'react';
 
 import BlocksSection from '@/components/Blocks/BlocksSection';
 import PullToRefreshSpinner from '@/components/PullToRefresh';
@@ -480,6 +480,15 @@ export default function RecordsScreen({
     </Group>
   );
 
+  const handleListScroll = (event: UIEvent<HTMLDivElement>) => {
+    const content = event.currentTarget.closest<HTMLElement>('.recordsDisciplineScreenContent');
+    if (!content) return;
+    const scrollTop = event.currentTarget.scrollTop;
+    const progress = Math.min(scrollTop / 24, 1);
+    content.style.setProperty('--records-scroll-progress', String(progress));
+    content.classList.toggle('recordsScrolled', scrollTop > 0);
+  };
+
   const renderList = () =>
     active.length ? (
       <div className={sort ? 'recordsList recordsListSorting' : 'recordsList'} ref={listRef}>
@@ -524,6 +533,7 @@ export default function RecordsScreen({
               variant="subtle"
               color="gray"
               size={36}
+              className="glassSurface glassSurfaceRound"
               onClick={onClose}
               aria-label="Назад"
             >
@@ -535,7 +545,7 @@ export default function RecordsScreen({
           </Group>
         }
         classNames={{
-          content: 'recordsScreenContent recordsPinnedContent',
+          content: 'recordsScreenContent recordsPinnedContent recordsDisciplineScreenContent',
           header: 'recordsScreenHeader',
           body: 'recordsScreenBody recordsPinnedBody',
         }}
@@ -546,7 +556,11 @@ export default function RecordsScreen({
               <PullToRefreshSpinner {...listPull} />
               {/* Во время сортировки жест принадлежит перетаскиваемой карточке:
                   иначе тяга вниз у верхнего края запускала бы обновление. */}
-              <div className="recordsPinnedScroll" {...(sort ? {} : listPull.handlers)}>
+              <div
+                className="recordsPinnedScroll"
+                onScroll={handleListScroll}
+                {...(sort ? {} : listPull.handlers)}
+              >
                 <BlocksSection discipline={discipline} teacher={teacher} />
                 <SectionTitle action={tasksActions}>Задания</SectionTitle>
                 {renderList()}
@@ -554,7 +568,7 @@ export default function RecordsScreen({
               <Button
                 variant="default"
                 fullWidth
-                className="recordsNewTaskBtn"
+                className="recordsNewTaskBtn glassSurface"
                 leftSection={<IconPlus size={16} />}
                 onClick={openNewRecord}
               >
