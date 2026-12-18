@@ -32,3 +32,16 @@ body {
   display: flex;
   flex-direction: column;
 }
+
+/* На тач-устройствах полосы прокрутки выглядят браузерными и мешают нативному
+   ощущению PWA: скрываем их, прокрутка и overscroll при этом остаются. */
+@media (hover: none) and (pointer: coarse) {
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
+}
