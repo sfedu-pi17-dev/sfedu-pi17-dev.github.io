@@ -7,9 +7,6 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["fullscreen", "standalone"],
-  "background_color": "#161616",
-  "theme_color": "#161616",
   "file_handlers": [
     {
       "action": "/",
