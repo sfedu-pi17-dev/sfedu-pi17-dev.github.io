@@ -1000,10 +1000,39 @@
 .recordsEditorScreenContent .recordsScreenHeader.recordsScreenHeader::before {
   content: '';
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  left: 0;
+  /* На 10px ниже шапки, чтобы сдвинутое затухание успевало дойти до нуля
+     и не обрывалось резкой границей по низу хедера. */
+  height: calc(100% + var(--mantine-spacing-sm) + 2px);
   z-index: -1;
-  background-image: linear-gradient(to bottom, var(--mantine-color-default) 0%, transparent 100%);
-  opacity: var(--records-editor-scroll, 0);
+  /* Полностью непрозрачно до 5px, дальше несколько опорных точек задают
+     нелинейное затухание: сверху шапка лишь слегка просвечивает, а к низу тает. */
+  background-image: linear-gradient(
+    to bottom,
+    var(--mantine-color-default) 0%,
+    var(--mantine-color-default) calc(env(safe-area-inset-top, 0px) + 5px),
+    color-mix(in srgb, var(--mantine-color-default) 97%, transparent)
+      calc(env(safe-area-inset-top, 0px) + 16px),
+    color-mix(in srgb, var(--mantine-color-default) 95%, transparent)
+      calc(env(safe-area-inset-top, 0px) + 22px),
+    color-mix(in srgb, var(--mantine-color-default) 91%, transparent)
+      calc(env(safe-area-inset-top, 0px) + 28px),
+    color-mix(in srgb, var(--mantine-color-default) 88%, transparent)
+      calc(env(safe-area-inset-top, 0px) + 32px),
+    color-mix(in srgb, var(--mantine-color-default) 80%, transparent)
+      calc(env(safe-area-inset-top, 0px) + 36px),
+    color-mix(in srgb, var(--mantine-color-default) 64%, transparent)
+      calc(env(safe-area-inset-top, 0px) + 40px),
+    color-mix(in srgb, var(--mantine-color-default) 44%, transparent)
+      calc(env(safe-area-inset-top, 0px) + 44px),
+    color-mix(in srgb, var(--mantine-color-default) 24%, transparent)
+      calc(env(safe-area-inset-top, 0px) + 48px),
+    color-mix(in srgb, var(--mantine-color-default) 9%, transparent)
+      calc(env(safe-area-inset-top, 0px) + 52px),
+    transparent calc(env(safe-area-inset-top, 0px) + 58px)
+  );
   pointer-events: none;
 }
 
