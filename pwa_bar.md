@@ -20,6 +20,9 @@ edge-to-edge (`WindowInsetsController`, `setDecorFitsSystemWindows(false)`), о�
 - `#161616` → панель чёрная в обеих темах (в светлой теме выглядит чужеродно).
 - `#edf0f2` → панель светлая в обеих темах (в тёмной теме выглядит чужеродно).
 - Прозрачный `#00000000` Chrome/Android не принимает: панель становится чёрной.
+- `background_color` дополнительно красит сплеш при запуске WebAPK: без него заставка
+  белая. Поэтому он всё же задан (`#161616` в обоих манифестах) ради чёрного сплеша;
+  `theme_color` не задаём.
 - `meta name="theme-color"` (в том числе обновляемый из JS при смене темы) красит
   верхнюю системную область/статус-бар, но нижнюю панель WebAPK не перекрашивает.
 - Цвета манифеста фиксируются при установке/обновлении WebAPK и не следуют за сменой
@@ -69,7 +72,8 @@ edge-to-edge (`WindowInsetsController`, `setDecorFitsSystemWindows(false)`), о�
 Лучший вариант — **без цветов в манифесте + `display: standalone`** (коммит
 `19f8dde`, тег `best-bar`):
 
-- в манифесте нет `theme_color` и `background_color`;
+- в манифесте нет `theme_color`;
+- `background_color: "#161616"` задан только ради чёрного сплеша при запуске;
 - `display: "standalone"`, без `display_override: fullscreen`;
 - `viewport-fit=cover` и `env(safe-area-inset-*)` учитывают системные зоны;
 - у `html`/`body` заданы фоны для светлой и тёмной темы (`#edf0f2` / `var(--mantine-color-dark-7)`);
