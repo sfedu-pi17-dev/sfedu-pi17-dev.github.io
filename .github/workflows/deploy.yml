@@ -45,7 +45,7 @@ jobs:
         env:
           VITE_APP_NAME: ${{ github.repository == 'sfedu-pi17-dev/sfedu-pi17-dev.github.io' && 'Расписание DEV' || '' }}
       - name: Upload dist as Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
