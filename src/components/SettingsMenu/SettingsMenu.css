@@ -80,6 +80,12 @@
   background-color: var(--mantine-color-body);
 }
 
+/* В тёмной теме body совпадает с фоном экрана (dark-7), поэтому карточку
+   чуть приподнимаем на dark-6 — как белую карточку на сером фоне в светлой. */
+[data-mantine-color-scheme='dark'] .settingsCard {
+  background-color: var(--mantine-color-dark-6);
+}
+
 .settingsRow {
   display: flex;
   align-items: center;
