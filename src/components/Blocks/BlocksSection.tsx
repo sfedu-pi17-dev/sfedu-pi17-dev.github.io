@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import AttendanceScreen from '@/components/Blocks/Attendance/AttendanceScreen';
 import BlockRow from '@/components/Blocks/BlockRow';
 import TextBlockScreen from '@/components/Blocks/TextBlockScreen';
-import RecordEditor from '@/components/Records/RecordEditor';
+import RecordEditor, { type EditorOrigin } from '@/components/Records/RecordEditor';
 import RecordsImageViewer from '@/components/Records/RecordsImageViewer';
 import SectionTitle from '@/components/SectionTitle/SectionTitle';
 import { useBackScreen } from '@/hooks/useBackScreen';
@@ -49,6 +49,27 @@ type SortState = {
 
 type ViewerPhoto = Attachment & { previewUrl?: string };
 type PhotoView = { attachment: ViewerPhoto; photos: ViewerPhoto[] };
+
+function blockTitleElement(id: string): HTMLElement | null {
+  const row = document.querySelector<HTMLElement>(`[data-block-id="${id}"]`);
+  return row?.querySelector<HTMLElement>('.blockRowTitle') ?? null;
+}
+
+function editorOriginFrom(titleElement: HTMLElement | null): EditorOrigin | null {
+  const rect = titleElement?.getBoundingClientRect();
+  const style = titleElement ? getComputedStyle(titleElement) : null;
+  if (!rect?.width || !style) return null;
+  return {
+    left: rect.left,
+    top: rect.top,
+    width: rect.width,
+    height: rect.height,
+    fontSize: parseFloat(style.fontSize) || 15,
+    fontWeight: style.fontWeight || '600',
+    lineHeight: style.lineHeight,
+    text: titleElement?.textContent?.trim() ?? '',
+  };
+}
 
 // Индекс вставки — число чужих строк, чья видимая середина выше пальца; так он
 // сразу совпадает с позицией в массиве блоков (0..n-1).
@@ -111,6 +132,7 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
   const [draft, setDraft] = useState<BlockDraft | null>(null);
   const [viewedPhoto, openPhoto, closePhoto] = useBackScreen<PhotoView>();
   const editorExitRef = useRef<(() => unknown) | null>(null);
+  const [editorOrigin, setEditorOrigin] = useState<EditorOrigin | null>(null);
   const skipNoteSaveRef = useRef(false);
 
   const openedBlock = openedId ? (blocks.find((block) => block.id === openedId) ?? null) : null;
@@ -247,14 +269,20 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
   const openExisting = (block: Block) => {
     setDraft(null);
     skipNoteSaveRef.current = false;
-    if (block.type === 'note') openBlock(block.id, closeNoteLayer, { slide: false });
-    else openBlock(block.id);
+    if (block.type === 'note') {
+      setEditorOrigin(editorOriginFrom(blockTitleElement(block.id)));
+      openBlock(block.id, closeNoteLayer, { slide: false });
+    } else {
+      setEditorOrigin(null);
+      openBlock(block.id);
+    }
   };
 
   const startBlock = (next: BlockDraft) => {
     setDraft(next);
     const id = makeBlockId();
     skipNoteSaveRef.current = false;
+    setEditorOrigin(null);
     if (next.kind === 'note') openBlock(id, closeNoteLayer, { slide: false });
     else openBlock(id);
   };
@@ -391,7 +419,7 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
         <RecordEditor
           opened={noteOpen}
           item={noteItem}
-          origin={null}
+          origin={editorOrigin}
           exitRef={editorExitRef}
           variant="block"
           onSave={handleSaveNote}

@@ -165,6 +165,7 @@ export default function BlockRow({
   if (dragging && sortOffset) style.transform = `translate(${sortOffset.dx}px, ${sortOffset.dy}px)`;
 
   let className = 'blockRow';
+  if (block.type === 'note') className += ' blockRowNote';
   if (onSortStart) className += ' blockRowSortable';
   if (dragging) className += ' blockRowDragging';
 
@@ -191,7 +192,9 @@ export default function BlockRow({
         <BlockIcon block={block} />
       </span>
       <span className="blockRowTitle">{block.title}</span>
-      <span className="blockRowSummary">{blockSummary(block, summaryFallback)}</span>
+      <span className="blockRowSummary">
+        <span className="blockRowSummaryText">{blockSummary(block, summaryFallback)}</span>
+      </span>
       <span className="blockRowChevron">
         <IconChevronRight size={16} />
       </span>

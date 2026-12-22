@@ -105,11 +105,18 @@ export function cardTitleElement(id: string | null | undefined, text: string): E
     const card = document.querySelector(`[data-note-id="${id}"]`);
     const element = card?.querySelector('.recordsTitle, .recordsText');
     if (element) return element;
+    const block = document.querySelector(`[data-block-id="${id}"]`);
+    const blockTitle = block?.querySelector('.blockRowTitle');
+    if (blockTitle) return blockTitle;
   }
   if (!text) return null;
   for (const card of document.querySelectorAll('[data-note-id]')) {
     const element = card.querySelector('.recordsTitle, .recordsText');
     if (element && element.textContent?.trim() === text) return element;
+  }
+  for (const block of document.querySelectorAll('[data-block-id]')) {
+    const blockTitle = block.querySelector('.blockRowTitle');
+    if (blockTitle && blockTitle.textContent?.trim() === text) return blockTitle;
   }
   return null;
 }

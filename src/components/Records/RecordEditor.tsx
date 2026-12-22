@@ -968,7 +968,7 @@ export default function RecordEditor({
     const key = item?.id || 'new';
     if (openedKeyRef.current === key) return undefined;
     openedKeyRef.current = key;
-    if (isBlock || prefersReducedMotion()) return undefined;
+    if (prefersReducedMotion()) return undefined;
 
     const content = findEditorContent(bodyRef.current);
     const titleElement = titleInputRef.current;
@@ -1159,7 +1159,7 @@ export default function RecordEditor({
     }
     // Любой выход — это сохранение: отдельной галочки в шапке больше нет.
     saveNote();
-    if (isBlock || prefersReducedMotion()) {
+    if (prefersReducedMotion()) {
       setThemeColorSurface('page');
       return undefined;
     }
@@ -1303,7 +1303,7 @@ export default function RecordEditor({
       // Слой списка опускаем только после того, как редактор точно снят.
       requestAnimationFrame(() => requestAnimationFrame(restore));
     });
-  }, [isBlock, item, origin, saveNote]);
+  }, [item, origin, saveNote]);
 
   useEffect(() => {
     if (!exitRef) return undefined;
@@ -1999,7 +1999,7 @@ export default function RecordEditor({
         // Переход рисуем сами (Web Animations API): встроенный slide-left не знает
         // про место карточки и не даёт растворить заголовок в фоне.
         transitionProps={{ duration: 0 }}
-        overlayProps={{ backgroundOpacity: isBlock ? 0.5 : 0 }}
+        overlayProps={{ backgroundOpacity: 0 }}
         zIndex={isBlock ? 300 : undefined}
         title={
           <Group justify="space-between" wrap="nowrap" w="100%">

@@ -109,14 +109,40 @@
 }
 
 .blockRowSummary {
+  display: flex;
   flex: 0 1 auto;
+  justify-content: flex-end;
   max-width: 60%;
+  min-width: 0;
   overflow: hidden;
   color: var(--mantine-color-dimmed);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+.blockRowSummaryText {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* У заметки заголовок важнее превью: показываем его целиком (при необходимости
+   переносим), а текст заметки получает только оставшееся место и обрезается. */
+.blockRowNote .blockRowTitle {
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow: visible;
+  overflow-wrap: break-word;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.blockRowNote .blockRowSummary {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  padding-left: var(--mantine-spacing-xs);
 }
 
 .blocksMenuItem {
