@@ -24,7 +24,7 @@ import type {
 } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { useThemeColorOverride } from '@/hooks/useThemeColorSurface';
+import { setThemeColorSurface, useThemeColorOverride } from '@/hooks/useThemeColorSurface';
 import { attachmentsOf, ITEM_KIND_NOTE, ITEM_KIND_TASK, noteSegments } from '@/pkg/records';
 import { loadRecordFile } from '@/pkg/storage';
 import type { Attachment, Item, ItemKind, ItemNote, RecordFile } from '@/pkg/types';
@@ -1159,6 +1159,9 @@ export default function RecordEditor({
     }
     // Любой выход — это сохранение: отдельной галочки в шапке больше нет.
     saveNote();
+    // Системная панель не перекрывается анимацией страницы, поэтому меняем её
+    // цвет сразу при старте выхода, а не после завершения перехода.
+    setThemeColorSurface('page');
     if (isBlock || prefersReducedMotion()) return undefined;
     // Даём кадр на blur и отрисовку новой карточки: без этого копия заголовка
     // летела бы в пустоту или мерила ещё не обновлённую раскладку.

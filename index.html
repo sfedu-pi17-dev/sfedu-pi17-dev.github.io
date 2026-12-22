@@ -10,7 +10,6 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Расписание" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#edf0f2" />
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>schedule</title>
@@ -37,6 +36,13 @@
           /* storage недоступен — полагаемся на дефолт Mantine */
         }
         document.documentElement.setAttribute('data-mantine-color-scheme', computedColorScheme);
+        // theme-color создаём динамически до первого рендера: статический тег в
+        // шаблоне давал бы неверный цвет панели до запуска скриптов, а манифест
+        // на адресную строку обычного браузера не влияет.
+        var themeMeta = document.createElement('meta');
+        themeMeta.name = 'theme-color';
+        themeMeta.content = computedColorScheme === 'dark' ? '#161616' : '#edf0f2';
+        document.head.appendChild(themeMeta);
         // Два одинаковых манифеста под светлую и тёмную темы: Android WebAPK берёт
         // из манифеста цвет системной нижней панели, а один статичный цвет не
         // подходит обеим темам. Ссылку ставим до первого рендера, чтобы браузер

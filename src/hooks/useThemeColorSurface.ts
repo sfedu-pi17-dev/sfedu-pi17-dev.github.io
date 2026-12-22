@@ -25,6 +25,12 @@ function setSurface(surface: ThemeColorSurface): void {
   listeners.forEach((listener) => listener());
 }
 
+// Ручное переключение поверхности нужно анимации закрытия редактора: цвет
+// системной панели меняется в середине перехода, а не после снятия слоя.
+export function setThemeColorSurface(surface: ThemeColorSurface): void {
+  setSurface(surface);
+}
+
 export function useThemeColorSurface(): ThemeColorSurface {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
