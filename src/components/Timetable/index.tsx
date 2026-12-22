@@ -60,7 +60,7 @@ export default function Timetable({ recordsEnabled = false, recordsSel }: Timeta
   // Состояние записей приходит из App (оно же нужно меню настроек); здесь — только
   // открытая дисциплина. useBackScreen добавляет запись в историю: системный жест
   // «назад» (Android/iOS) закрывает экран, а не уводит со страницы.
-  const [recordsDiscipline, openRecords, closeRecords] = useBackScreen<string>();
+  const [recordsDiscipline, openRecords, closeRecords] = useBackScreen<string>({ slide: true });
 
   // Обновление свайпом вниз: нативный pull-to-refresh отключён из-за overscroll-behavior: none,
   // поэтому делаем свой. Свайп из любого места (но только сверху прокрутки). Вместо сдвига

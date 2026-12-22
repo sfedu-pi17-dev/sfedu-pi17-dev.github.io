@@ -26,7 +26,7 @@ export default function BlockScreenShell({
       onClose={onClose}
       fullScreen
       withCloseButton={false}
-      transitionProps={{ transition: 'slide-left', duration: 250 }}
+      transitionProps={{ duration: 0 }}
       zIndex={400}
       title={
         <Group gap="xs" wrap="nowrap" w="100%">

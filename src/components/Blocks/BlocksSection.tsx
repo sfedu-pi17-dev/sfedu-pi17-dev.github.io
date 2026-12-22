@@ -107,7 +107,7 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
     if (block.type !== 'text') return undefined;
     return block.variant === 'teacher' ? teacher : scoreLabel;
   };
-  const [openedId, openBlock, closeBlock] = useBackScreen<string>();
+  const [openedId, openBlock, closeBlock] = useBackScreen<string>({ slide: true });
   const [draft, setDraft] = useState<BlockDraft | null>(null);
   const [viewedPhoto, openPhoto, closePhoto] = useBackScreen<PhotoView>();
   const editorExitRef = useRef<(() => unknown) | null>(null);
@@ -247,7 +247,7 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
   const openExisting = (block: Block) => {
     setDraft(null);
     skipNoteSaveRef.current = false;
-    if (block.type === 'note') openBlock(block.id, closeNoteLayer);
+    if (block.type === 'note') openBlock(block.id, closeNoteLayer, { slide: false });
     else openBlock(block.id);
   };
 
@@ -255,7 +255,7 @@ export default function BlocksSection({ discipline, teacher = '' }: BlocksSectio
     setDraft(next);
     const id = makeBlockId();
     skipNoteSaveRef.current = false;
-    if (next.kind === 'note') openBlock(id, closeNoteLayer);
+    if (next.kind === 'note') openBlock(id, closeNoteLayer, { slide: false });
     else openBlock(id);
   };
 

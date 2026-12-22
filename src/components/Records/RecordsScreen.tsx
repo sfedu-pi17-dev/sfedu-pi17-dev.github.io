@@ -123,7 +123,7 @@ export default function RecordsScreen({
   // не уходя с экрана.
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editorOpen, openEditor, closeEditor] = useBackScreen<boolean>();
-  const [archiveOpen, openArchive, closeArchive] = useBackScreen<boolean>();
+  const [archiveOpen, openArchive, closeArchive] = useBackScreen<boolean>({ slide: true });
   const share = useItemShare();
   const importInputRef = useRef<HTMLInputElement>(null);
   const [viewedPhoto, openPhoto, closePhoto] = useBackScreen<PhotoView>();
@@ -526,7 +526,7 @@ export default function RecordsScreen({
         fullScreen
         withCloseButton={false}
         // Экран въезжает справа и так же уезжает при закрытии — как нативная навигация.
-        transitionProps={{ transition: 'slide-left', duration: 250 }}
+        transitionProps={{ duration: 0 }}
         title={
           <Group gap="xs" wrap="nowrap" w="100%">
             <ActionIcon
@@ -601,7 +601,7 @@ export default function RecordsScreen({
         onClose={closeArchiveLayer}
         fullScreen
         withCloseButton={false}
-        transitionProps={{ transition: 'slide-left', duration: 250 }}
+        transitionProps={{ duration: 0 }}
         title={
           <Group gap="xs" wrap="nowrap" w="100%">
             {selectionMode ? (

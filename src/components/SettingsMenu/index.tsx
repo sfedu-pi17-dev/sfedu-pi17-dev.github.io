@@ -70,8 +70,8 @@ export default function SettingsMenu({
   onResetRecords,
   onReloadRecords,
 }: SettingsMenuProps) {
-  const [opened, openMenu, closeMenu] = useBackScreen<boolean>();
-  const [memoryOpen, openMemory, closeMemory] = useBackScreen<boolean>();
+  const [opened, openMenu, closeMenu] = useBackScreen<boolean>({ slide: true });
+  const [memoryOpen, openMemory, closeMemory] = useBackScreen<boolean>({ slide: true });
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const isLight = useComputedColorScheme('light') === 'light';
 
@@ -96,7 +96,7 @@ export default function SettingsMenu({
         onClose={close}
         fullScreen
         withCloseButton={false}
-        transitionProps={{ transition: 'slide-left', duration: 250 }}
+        transitionProps={{ duration: 0 }}
         title={
           <Group gap="xs" wrap="nowrap" w="100%">
             <ActionIcon variant="subtle" color="gray" size={36} onClick={close} aria-label="Назад">

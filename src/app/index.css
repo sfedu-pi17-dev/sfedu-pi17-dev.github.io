@@ -80,3 +80,70 @@ html[data-theme-surface='surface'] body {
     display: none;
   }
 }
+
+/* Переход между полноэкранными страницами с одинаковым фоном: старая и новая
+   страницы едут в одну сторону, как будто пользователь свайпнул. */
+@keyframes pageSlideForwardOut {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes pageSlideForwardIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes pageSlideBackOut {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pageSlideBackIn {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+html[data-page-transition]::view-transition-group(root) {
+  animation-duration: 250ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html[data-page-transition]::view-transition-old(root),
+html[data-page-transition]::view-transition-new(root) {
+  animation-duration: 250ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+
+html[data-page-transition='forward']::view-transition-old(root) {
+  animation-name: pageSlideForwardOut;
+}
+
+html[data-page-transition='forward']::view-transition-new(root) {
+  animation-name: pageSlideForwardIn;
+}
+
+html[data-page-transition='back']::view-transition-old(root) {
+  animation-name: pageSlideBackOut;
+}
+
+html[data-page-transition='back']::view-transition-new(root) {
+  animation-name: pageSlideBackIn;
+}

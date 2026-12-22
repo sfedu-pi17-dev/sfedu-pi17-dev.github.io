@@ -152,7 +152,7 @@ export default function MemoryScreen({
         onClose={onClose}
         fullScreen
         withCloseButton={false}
-        transitionProps={{ transition: 'slide-left', duration: 250 }}
+        transitionProps={{ duration: 0 }}
         title={
           <Group gap="xs" wrap="nowrap" w="100%">
             <ActionIcon

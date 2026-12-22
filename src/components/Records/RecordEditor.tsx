@@ -1998,7 +1998,7 @@ export default function RecordEditor({
         withCloseButton={false}
         // Переход рисуем сами (Web Animations API): встроенный slide-left не знает
         // про место карточки и не даёт растворить заголовок в фоне.
-        transitionProps={isBlock ? { transition: 'slide-left', duration: 250 } : { duration: 0 }}
+        transitionProps={{ duration: 0 }}
         overlayProps={{ backgroundOpacity: isBlock ? 0.5 : 0 }}
         zIndex={isBlock ? 300 : undefined}
         title={

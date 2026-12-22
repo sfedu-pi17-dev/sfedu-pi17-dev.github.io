@@ -11,15 +11,58 @@ import { pushBackHandler } from '@/pkg/backNavigation';
 // анимация закрытия успевает доиграть (и при системном «назад» тоже).
 type ExitHandler = () => unknown;
 
-export function useBackScreen<T = unknown>(): [
+type SlideOptions = { slide?: boolean };
+type PageTransitionDirection = 'forward' | 'back';
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (callback: () => void | Promise<void>) => { finished: Promise<void> };
+};
+
+// Переход между страницами с одинаковым фоном: обе страницы едут в одну сторону,
+// как при свайпе. View Transitions снимает и старую, и новую страницу разом;
+// браузеры без API и режим уменьшенного движения просто переключают слой сразу.
+function runPageTransition(direction: PageTransitionDirection, update: () => void): void {
+  const doc = document as ViewTransitionDocument;
+  const reduceMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (!doc.startViewTransition || reduceMotion) {
+    update();
+    return;
+  }
+
+  const root = document.documentElement;
+  root.dataset.pageTransition = direction;
+  const transition = doc.startViewTransition(() => {
+    update();
+    // Даём React коммит после state-update и только потом просим браузер снять
+    // новую страницу. requestAnimationFrame здесь не подходит: на время
+    // update-колбэка браузер приостанавливает отрисовку.
+    return new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 0);
+    });
+  });
+  void transition.finished
+    .catch(() => undefined)
+    .finally(() => {
+      if (root.dataset.pageTransition === direction) delete root.dataset.pageTransition;
+    });
+}
+
+export function useBackScreen<T = unknown>(
+  options?: SlideOptions,
+): [
   T | null,
-  (next: T | null | undefined, onExit?: ExitHandler) => void,
+  (next: T | null | undefined, onExit?: ExitHandler, openOptions?: SlideOptions) => void,
   () => void,
 ] {
   const [value, setValue] = useState<T | null>(null);
   const backRef = useRef<(() => void) | null>(null);
   const exitRef = useRef<ExitHandler | null>(null);
   const closingRef = useRef(false);
+  const slideDefault = options?.slide ?? false;
+  const slideRef = useRef(slideDefault);
 
   const finish = useCallback(() => {
     if (closingRef.current) return;
@@ -33,14 +76,23 @@ export function useBackScreen<T = unknown>(): [
       });
       return;
     }
-    setValue(null);
+    if (slideRef.current) {
+      runPageTransition('back', () => setValue(null));
+    } else {
+      setValue(null);
+    }
   }, []);
 
   const open = useCallback(
-    (next: T | null | undefined, onExit?: ExitHandler) => {
+    (next: T | null | undefined, onExit?: ExitHandler, openOptions?: SlideOptions) => {
       if (next === null || next === undefined) return;
       exitRef.current = typeof onExit === 'function' ? onExit : null;
-      setValue(next);
+      slideRef.current = openOptions?.slide ?? slideDefault;
+      if (slideRef.current) {
+        runPageTransition('forward', () => setValue(next));
+      } else {
+        setValue(next);
+      }
       // Запись могла остаться от предыдущего открытия, пока браузер не обработал
       // возврат: второй pushState добавил бы лишний шаг в истории.
       if (backRef.current) return;
@@ -49,7 +101,7 @@ export function useBackScreen<T = unknown>(): [
         finish();
       });
     },
-    [finish],
+    [finish, slideDefault],
   );
 
   const close = useCallback(() => {
