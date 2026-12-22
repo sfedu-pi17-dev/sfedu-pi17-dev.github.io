@@ -1159,16 +1159,19 @@ export default function RecordEditor({
     }
     // Любой выход — это сохранение: отдельной галочки в шапке больше нет.
     saveNote();
-    // Системная панель не перекрывается анимацией страницы, поэтому меняем её
-    // цвет сразу при старте выхода, а не после завершения перехода.
-    setThemeColorSurface('page');
-    if (isBlock || prefersReducedMotion()) return undefined;
+    if (isBlock || prefersReducedMotion()) {
+      setThemeColorSurface('page');
+      return undefined;
+    }
     // Даём кадр на blur и отрисовку новой карточки: без этого копия заголовка
     // летела бы в пустоту или мерила ещё не обновлённую раскладку.
     await nextFrame();
     const content = findEditorContent(bodyRef.current);
     const titleElement = titleInputRef.current;
-    if (!content) return undefined;
+    if (!content) {
+      setThemeColorSurface('page');
+      return undefined;
+    }
 
     const titleRect = titleElement?.getBoundingClientRect();
     const text = titleElement?.value.trim() || origin?.text || '';
@@ -1271,7 +1274,20 @@ export default function RecordEditor({
       );
     }
 
+    // Системная панель не перекрывается анимацией страницы, поэтому меняем её
+    // цвет, когда большая часть перехода уже прошла, но переход ещё не оборван.
+    const totalCloseMs = swapAt + SWAP_MS;
+    let barSwitched = false;
+    const switchBarColor = () => {
+      if (barSwitched) return;
+      barSwitched = true;
+      setThemeColorSurface('page');
+    };
+    const barTimer = window.setTimeout(switchBarColor, Math.round((totalCloseMs * 2) / 3));
+
     return transition.settled().then(() => {
+      window.clearTimeout(barTimer);
+      switchBarColor();
       if (titleElement) titleElement.style.visibility = '';
       // Отмена анимаций возвращает контенту полную непрозрачность, а модалка
       // редактора снимается следующим кадром — без этой маски успевал мелькнуть
