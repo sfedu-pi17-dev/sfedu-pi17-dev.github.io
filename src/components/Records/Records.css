@@ -680,6 +680,22 @@
   --glass-background: var(--glass-background-hover);
 }
 
+/* Плавающие нижние кнопки стоят в 8px над системной полосой. Тень подобрана
+   так, чтобы она плавно сходила на нет за ~6px вниз и не доходила до бара. */
+.recordsNewTaskBtn.glassSurface.glassSurface,
+.recordsEditorToolbar.glassSurface.glassSurface {
+  box-shadow:
+    var(--glass-inset-shadow),
+    0 2px 5px rgb(0 0 0 / 18%);
+}
+
+[data-mantine-color-scheme='dark'] .recordsNewTaskBtn.glassSurface.glassSurface,
+[data-mantine-color-scheme='dark'] .recordsEditorToolbar.glassSurface.glassSurface {
+  box-shadow:
+    var(--glass-inset-shadow),
+    0 2px 5px rgb(0 0 0 / 38%);
+}
+
 .recordsEmpty {
   display: flex;
   flex: 1 0 auto;

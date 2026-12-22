@@ -11,7 +11,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background-color: var(--mantine-color-gray-2);
+  background-color: #edf0f2;
 }
 
 [data-mantine-color-scheme='dark'] .memoryScreenContent.memoryScreenContent {
@@ -30,7 +30,7 @@
   padding: env(safe-area-inset-top, 0px)
     calc(var(--mantine-spacing-md) + env(safe-area-inset-right, 0px)) 0
     calc(var(--mantine-spacing-md) + env(safe-area-inset-left, 0px));
-  background-color: var(--mantine-color-gray-2);
+  background-color: #edf0f2;
   border-bottom: none;
 }
 

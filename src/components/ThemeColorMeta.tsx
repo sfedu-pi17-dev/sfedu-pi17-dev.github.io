@@ -26,6 +26,11 @@ export function ThemeColorMeta() {
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', surface === 'surface' ? colors.surface : colors.page);
     document.querySelector('link[rel="manifest"]')?.setAttribute('href', colors.manifest);
+    if (surface === 'surface') {
+      document.documentElement.dataset.themeSurface = 'surface';
+    } else {
+      delete document.documentElement.dataset.themeSurface;
+    }
   }, [scheme, surface]);
 
   return null;

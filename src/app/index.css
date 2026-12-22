@@ -38,9 +38,23 @@ body {
   background-color: #edf0f2;
 }
 
+/* Mantine подключается после этого файла и перебивает body белым
+   (--mantine-color-body), поэтому в светлой теме фиксируем фон явно. */
+html[data-mantine-color-scheme='light'],
+[data-mantine-color-scheme='light'] body {
+  background-color: #edf0f2;
+}
+
 html[data-mantine-color-scheme='dark'],
 [data-mantine-color-scheme='dark'] body {
   background-color: var(--mantine-color-dark-7);
+}
+
+/* В полноэкранном редакторе фон страницы светлее/темнее подложки; корневой
+   холст под системной жестовой панелью браузера должен совпадать с ним. */
+html[data-theme-surface='surface'],
+html[data-theme-surface='surface'] body {
+  background-color: var(--mantine-color-default);
 }
 
 #root {
