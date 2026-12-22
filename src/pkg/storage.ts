@@ -227,8 +227,8 @@ export function saveInstallPromptDismissals(count: number): void {
   }
 }
 
-// Момент последнего показа баннера установки: по нему решаем, показывать ли его
-// снова — не чаще раза в день.
+// Момент последнего закрытия баннера установки: по нему решаем, показывать ли его
+// снова — не чаще раза в день. Пишем только после закрытия, не при показе.
 const INSTALL_PROMPT_SHOWN_AT_KEY = 'sfedu.installPromptShownAt';
 
 export function loadInstallPromptShownAt(): number {

@@ -12,7 +12,6 @@ function renderHeader(overrides: Partial<Parameters<typeof WeekHeader>[0]> = {})
   renderWithProviders(
     <WeekHeader
       isUpper
-      isPrevDisabled={false}
       onPrevWeek={onPrevWeek}
       onNextWeek={onNextWeek}
       isTodayView={false}
@@ -32,11 +31,6 @@ describe('WeekHeader', () => {
   it('показывает нижнюю неделю по флагу', () => {
     renderHeader({ isUpper: false });
     expect(screen.getByText('Нижняя')).toBeInTheDocument();
-  });
-
-  it('блокирует переход назад на первой доступной неделе', () => {
-    renderHeader({ isPrevDisabled: true });
-    expect(screen.getByRole('button', { name: 'Предыдущая неделя' })).toBeDisabled();
   });
 
   it('переключает недели и возвращает к сегодняшнему дню', () => {

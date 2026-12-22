@@ -1,3 +1,4 @@
+import type { ExamSession, VacationPeriod } from '@/pkg/calendar';
 import { getMinutesRemaining, getPairBreakInfo, LECTURE_TIMES } from '@/pkg/domain';
 import type { DayCode, LectureTimes, LectureTimeState, WeekType } from '@/pkg/types';
 
@@ -13,6 +14,14 @@ export const DAY_LABELS: Record<DayCode, string> = {
 // Дата в формате дд.мм для подписи под днём недели.
 export const formatDayDate = (d: Date): string =>
   `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+const formatDateKey = (key: string): string => {
+  const [year, month, day] = key.split('-');
+  return `${day}.${month}.${year}`;
+};
+
+export const formatPeriodRange = (period: VacationPeriod | ExamSession): string =>
+  `${formatDateKey(period.start)} — ${formatDateKey(period.end)}`;
 
 export type RemainingLabel = {
   label: string;

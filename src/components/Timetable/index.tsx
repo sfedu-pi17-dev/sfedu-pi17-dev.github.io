@@ -13,6 +13,7 @@ import { useNow } from '@/hooks/useNow';
 import { usePairSelection } from '@/hooks/usePairSelection';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import type { useRecords } from '@/hooks/useRecords';
+import { isDayOff } from '@/pkg/calendar';
 import {
   buildDayTimes,
   buildReviewSteps,
@@ -84,9 +85,6 @@ export default function Timetable({ recordsEnabled = false, recordsSel }: Timeta
   const week = weekOffset % 2 === 0 ? currentWeek : currentWeek === 'upper' ? 'lower' : 'upper';
   // Зелёная обводка дня недели актуальна только когда показана текущая неделя.
   const isCurrentWeek = weekOffset === 0;
-  // Назад (в прошлые недели) можно листать только когда это не текущая неделя:
-  // у сегодняшней даты прошлого больше нет.
-  const isPrevDisabled = weekOffset <= 0;
 
   // Подсветка текущей/следующей пары осмысленна только для сегодняшнего дня в текущей неделе.
   const isTodayView = isCurrentWeek && selectedDay === todayDay;
@@ -166,6 +164,7 @@ export default function Timetable({ recordsEnabled = false, recordsSel }: Timeta
   // Пара доступна, если на этот день есть запись и она не отменена; пустые и
   // отменённые пропускаем при подсветке, показывая следующую актуальную.
   const isAvailableLecture = (day: DayCode, num: number) => {
+    if (isDayOff(dayDates[selectedDay])) return false;
     const slot = { week, day, lectureNumber: num };
     // Физ-ра — посещаемая активность поверх расписания: на такой паре «ходим», даже если
     // слота нет (пара пустая) или пара исключена («не ходить»), поэтому подсвечиваем её как
@@ -193,8 +192,7 @@ export default function Timetable({ recordsEnabled = false, recordsSel }: Timeta
     return !!dd && Object.keys(dd).length > 0;
   };
 
-  // Листание недель вперёд — бесконечно, назад — только до текущей.
-  const prevWeek = () => setWeekOffset((o) => Math.max(o - 1, 0));
+  const prevWeek = () => setWeekOffset((o) => o - 1);
   const nextWeek = () => setWeekOffset((o) => o + 1);
   const isUpper = week === 'upper';
 
@@ -290,7 +288,6 @@ export default function Timetable({ recordsEnabled = false, recordsSel }: Timeta
           {/* Шапка: неделя по центру, «Сегодня» в правом углу */}
           <WeekHeader
             isUpper={isUpper}
-            isPrevDisabled={isPrevDisabled}
             onPrevWeek={prevWeek}
             onNextWeek={nextWeek}
             isTodayView={isTodayView}

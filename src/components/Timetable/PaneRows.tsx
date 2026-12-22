@@ -1,8 +1,9 @@
 import { Menu, Text } from '@mantine/core';
-import { IconDotsVertical } from '@tabler/icons-react';
+import { IconChristmasTree, IconDotsVertical } from '@tabler/icons-react';
 
 import RecordsButton from '@/components/Records/RecordsButton';
-import { dateKey, formatTeacher, getSlotState, isCancelledOn, isSummerBreak } from '@/pkg/domain';
+import { getDayOff } from '@/pkg/calendar';
+import { dateKey, formatTeacher, getSlotState, isCancelledOn } from '@/pkg/domain';
 import { GYM_DISCIPLINE } from '@/pkg/records';
 import type {
   DayCode,
@@ -17,7 +18,7 @@ import type {
 
 import { ChangedAudience, ChangedDiscipline } from './DiffCells';
 import TimeRange from './TimeRange';
-import { formatRemainingLabel, isNumericAudience } from './utils';
+import { formatPeriodRange, formatRemainingLabel, isNumericAudience } from './utils';
 
 type Pane = {
   day: DayCode;
@@ -102,13 +103,38 @@ export default function PaneRows({
   const pairChange = (day: string, num: number): ScheduleChange | null =>
     weekChanges[day]?.[num] || null;
   const lectureRemaining = highlight ? formatRemainingLabel(highlight, now, times) : null;
+  const dayOff = getDayOff(dayDates[day]);
+
+  if (dayOff) {
+    const title =
+      dayOff.kind === 'vacation'
+        ? dayOff.period.title
+        : dayOff.kind === 'exam'
+          ? 'Сессия'
+          : 'Выходной';
+    const detail =
+      dayOff.kind === 'vacation'
+        ? formatPeriodRange(dayOff.period)
+        : dayOff.kind === 'exam'
+          ? `${dayOff.period.title} · ${formatPeriodRange(dayOff.period)}`
+          : dayOff.newYear
+            ? 'Новогодние праздники'
+            : 'Нерабочий праздничный день';
+    return (
+      <div className="scheduleDayOff" role="row">
+        {dayOff.kind === 'holiday' && dayOff.newYear && (
+          <IconChristmasTree size={32} className="scheduleDayOffIcon" aria-hidden />
+        )}
+        <div className="scheduleDayOffTitle">{title}</div>
+        <div className="scheduleDayOffDetail">{detail}</div>
+      </div>
+    );
+  }
 
   return Array.from({ length: 6 }, (_, i) => {
     const number = i + 1;
-    // Летом (июль–август) пар нет — не показываем их даже если тип недели совпадает с учебной.
-    const summerBreak = isSummerBreak(dayDates[day]);
-    const entry = summerBreak ? null : weekDayMap[day][number];
-    const change = summerBreak ? null : pairChange(day, number);
+    const entry = weekDayMap[day][number];
+    const change = pairChange(day, number);
     const cancelled = isCancelledOn(entry?.cancelDate, dayDates[day]);
     // Состояние слота (пустой/«не ходить»/физ-ра/добор/посещаемая) и доступные действия меню —
     // чистая функция в domain.js. Тут только читаем результат и дергаем выбранные ходы:

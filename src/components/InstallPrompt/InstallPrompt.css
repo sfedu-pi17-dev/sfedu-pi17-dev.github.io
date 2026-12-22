@@ -1,6 +1,18 @@
 /* Баннер — отдельный слой поверх расписания, как модалка: контент под ним не
-   сжимается и не съезжает. Модалки приложения выше по z-index и закрывают его. */
-.installPrompt {
+   сжимается и не съезжает. Модалки приложения выше по z-index и закрывают его.
+   Поверхность непрозрачная, в стиле карточек настроек, без стекла. */
+.installPromptBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 149;
+  background-color: rgb(0 0 0 / 32%);
+}
+
+[data-mantine-color-scheme='dark'] .installPromptBackdrop {
+  background-color: rgb(0 0 0 / 56%);
+}
+
+.installPrompt.installPrompt {
   position: fixed;
   top: calc(var(--app-shell-header-offset, 3rem) + 8px);
   right: 8px;
@@ -9,10 +21,71 @@
   max-width: 480px;
   margin: 0 auto;
   padding: 12px;
-  border: 1px solid var(--mantine-color-gray-6);
+  border-radius: var(--mantine-radius-xl);
+  background-color: var(--mantine-color-body);
 }
 
-/* В тёмной схеме серый-6 сливался бы с фоном подложки, поэтому шаг светлее. */
-[data-mantine-color-scheme='dark'] .installPrompt {
-  border-color: var(--mantine-color-dark-2);
+.installPromptMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.installPromptIcon {
+  color: var(--mantine-color-dimmed);
+  flex-shrink: 0;
+}
+
+.installPromptText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.installPromptTitle {
+  line-height: 20px;
+}
+
+.installPromptDescription {
+  line-height: 16px;
+}
+
+.installPromptDetails {
+  margin-top: 4px;
+}
+
+.installPromptDetailsSummary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.installPromptDetailsSummary::-webkit-details-marker {
+  display: none;
+}
+
+.installPromptDetailsChevron {
+  transition: transform 150ms ease;
+}
+
+.installPromptDetails[open] .installPromptDetailsChevron {
+  transform: rotate(180deg);
+}
+
+.installPromptDetailsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.installPromptNoteText {
+  line-height: 16px;
 }

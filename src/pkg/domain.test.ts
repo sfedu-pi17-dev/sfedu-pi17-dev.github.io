@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { LectureTimes, ScheduleRecord } from '@/pkg/types';
 
+import { getDayOff, getVacationFor, isVacation } from './calendar';
 import {
   buildDayTimes,
   buildReviewSteps,
@@ -20,7 +21,6 @@ import {
   groupByWeekDay,
   isCancelledOn,
   isSelectableRecord,
-  isSummerBreak,
   LECTURE_TIMES,
   normalizeOverrideTime,
   pairKey,
@@ -810,12 +810,54 @@ describe('formatTeacher с мусором в инициалах', () => {
 describe('защита от некорректных данных', () => {
   const monday = new Date(2026, 11, 14);
 
-  it('isSummerBreak: июль-август и 1 сентября', () => {
-    expect(isSummerBreak(new Date(2026, 6, 15))).toBe(true);
-    expect(isSummerBreak(new Date(2026, 7, 15))).toBe(true);
-    expect(isSummerBreak(new Date(2026, 8, 1))).toBe(true);
-    expect(isSummerBreak(new Date(2026, 8, 2))).toBe(false);
-    expect(isSummerBreak(new Date(2026, 4, 15))).toBe(false);
+  it('каникулы по учебному календарю 2026/2027', () => {
+    const winterStart = new Date(2027, 0, 26);
+    expect(isVacation(winterStart)).toBe(true);
+    expect(getVacationFor(winterStart)?.title).toBe('Зимние каникулы');
+    expect(isVacation(new Date(2027, 0, 25))).toBe(false);
+    expect(isVacation(new Date(2027, 1, 8))).toBe(true);
+    expect(isVacation(new Date(2027, 1, 9))).toBe(false);
+    expect(isVacation(new Date(2027, 6, 6))).toBe(false);
+    expect(isVacation(new Date(2027, 6, 7))).toBe(true);
+    expect(isVacation(new Date(2027, 7, 31))).toBe(true);
+    expect(isVacation(new Date(2027, 8, 1))).toBe(false);
+    expect(isVacation(new Date(2026, 11, 22))).toBe(false);
+  });
+
+  it('день без занятий: сессия и праздничный выходной', () => {
+    expect(getDayOff(new Date(2027, 0, 21))?.kind).toBe('exam');
+    expect(getDayOff(new Date(2027, 0, 25))?.kind).toBe('exam');
+    expect(getDayOff(new Date(2027, 0, 26))?.kind).toBe('vacation');
+    expect(getDayOff(new Date(2027, 0, 1))).toEqual({
+      kind: 'holiday',
+      date: '2027-01-01',
+      newYear: true,
+    });
+    expect(getDayOff(new Date(2027, 0, 3))).toBeNull();
+    expect(getDayOff(new Date(2027, 1, 23))).toEqual({
+      kind: 'holiday',
+      date: '2027-02-23',
+      newYear: false,
+    });
+    expect(getDayOff(new Date(2027, 1, 24))).toBeNull();
+  });
+
+  it('getNextDisciplinePairDate пропускает каникулы', () => {
+    const vacationDay = new Date(2027, 0, 26);
+    const next = getNextDisciplinePairDate(
+      [
+        record({
+          week: getCurrentWeekType(vacationDay),
+          day: 'вт',
+          discipline: 'Физика',
+        }),
+      ],
+      'Физика',
+      vacationDay,
+    );
+    expect(next).not.toBeNull();
+    expect(dateKey(next)).not.toBe(dateKey(vacationDay));
+    expect(isVacation(next as Date)).toBe(false);
   });
 
   it('getNextDisciplinePairDate: пустое имя, не-строка, не-массив', () => {

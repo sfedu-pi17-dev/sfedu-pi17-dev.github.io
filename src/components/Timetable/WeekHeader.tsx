@@ -3,7 +3,6 @@ import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 
 type WeekHeaderProps = {
   isUpper: boolean;
-  isPrevDisabled: boolean;
   onPrevWeek: () => void;
   onNextWeek: () => void;
   isTodayView: boolean;
@@ -13,7 +12,6 @@ type WeekHeaderProps = {
 // Шапка: переключение недели (верхняя/нижняя) по центру и кнопка «Сегодня» справа.
 export default function WeekHeader({
   isUpper,
-  isPrevDisabled,
   onPrevWeek,
   onNextWeek,
   isTodayView,
@@ -26,7 +24,6 @@ export default function WeekHeader({
           variant="default"
           aria-label="Предыдущая неделя"
           onClick={onPrevWeek}
-          disabled={isPrevDisabled}
           className="mutedBtn"
         >
           <IconChevronLeft size={20} />

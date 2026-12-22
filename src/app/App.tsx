@@ -66,9 +66,8 @@ export default function App() {
     if (liquidGlassEnabled) document.documentElement.dataset.liquidGlass = 'true';
     else delete document.documentElement.dataset.liquidGlass;
   }, [liquidGlassEnabled]);
-  // Баннер установки предлагаем не чаще раза в день: день показа запоминаем
-  // при появлении. Всего предложений три — после третьего закрытия больше не
-  // показываем; в пределах сессии закрытый баннер не всплывает.
+  // Баннер установки предлагаем не чаще раза в день и не больше трёх раз:
+  // данные в localStorage фиксируем только после закрытия баннера, а не при показе.
   const { canInstall, promptInstall } = useInstallPrompt();
   const [installDismissals, setInstallDismissals] = useState(loadInstallPromptDismissals);
   const [installShownAt] = useState(loadInstallPromptShownAt);
@@ -78,6 +77,7 @@ export default function App() {
   const dismissInstall = () => {
     const next = Math.min(installDismissals + 1, INSTALL_PROMPT_MAX_DISMISSALS);
     saveInstallPromptDismissals(next);
+    saveInstallPromptShownAt(Date.now());
     setInstallDismissals(next);
     setInstallDismissedHere(true);
   };
@@ -88,10 +88,6 @@ export default function App() {
     !installDismissedHere &&
     installDismissals < INSTALL_PROMPT_MAX_DISMISSALS &&
     !installShownToday;
-
-  useEffect(() => {
-    if (showInstallPrompt) saveInstallPromptShownAt(Date.now());
-  }, [showInstallPrompt]);
   // Записи и срок автоочистки архива нужны и меню настроек, и расписанию, поэтому
   // состояние живёт здесь, а вниз уходит уже готовый набор операций.
   const recordsSel = useRecords();

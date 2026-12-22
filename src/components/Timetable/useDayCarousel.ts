@@ -87,8 +87,6 @@ export function useDayCarousel({
     let commit: { day: string; weekOffset: number } | null = null;
     if (Math.abs(g.lastDx) > threshold) {
       commit = shiftDay(selectedDay, weekOffset, g.dir === 'next' ? 1 : -1);
-      // Уважаем кламп недель: назад из самой нижней недели не уходим, а возвращаемся.
-      if (commit.weekOffset < 0) commit = null;
     }
     pendingCommitRef.current = commit;
     setDrag({ x: commit ? (g.dir === 'next' ? -width : width) : 0 });

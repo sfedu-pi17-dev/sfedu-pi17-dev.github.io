@@ -3,6 +3,7 @@
 // Здесь только правила предметной области:
 // порядок дней, время пар, чередование недель, сравнение и группировка записей.
 
+import { isDayOff } from './calendar';
 import type {
   DayCode,
   LectureTimes,
@@ -242,7 +243,7 @@ export function getNextDisciplinePairDate(
     const date = new Date(today);
     date.setDate(today.getDate() + offset);
     // Воскресенья в расписании нет; getTodayDayCode вернул бы для него «пн».
-    if (date.getDay() === 0 || isSummerBreak(date)) continue;
+    if (date.getDay() === 0 || isDayOff(date)) continue;
     const day = getTodayDayCode(date);
     const week = getCurrentWeekType(date);
     const hasPair = schedule.some(
@@ -271,13 +272,6 @@ export function shiftDay(
   if (next < 0) return { day: DAY_ORDER[DAY_ORDER.length - 1], weekOffset: weekOffset - 1 };
   if (next >= DAY_ORDER.length) return { day: DAY_ORDER[0], weekOffset: weekOffset + 1 };
   return { day: DAY_ORDER[next], weekOffset };
-}
-
-// Летние каникулы: пар нет с июля по 1 сентября включительно (месяцы 6, 7 и 8-го числа 1).
-export function isSummerBreak(date: Date): boolean {
-  const m = date.getMonth();
-  if (m === 6 || m === 7) return true;
-  return m === 8 && date.getDate() === 1;
 }
 
 // Пара отменена, если cancelDate совпадает с датой показа. Поддерживаем форматы
