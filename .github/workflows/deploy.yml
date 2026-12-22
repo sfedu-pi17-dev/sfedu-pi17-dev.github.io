@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [master]
+    branches: [master, dev]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +16,9 @@ concurrency:
 
 jobs:
   build:
+    if: >
+      (github.repository == 'sfedu-pi17/sfedu-pi17.github.io' && github.ref_name == 'master') ||
+      (github.repository == 'sfedu-pi17-dev/sfedu-pi17-dev.github.io' && github.ref_name == 'dev')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -39,6 +42,8 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+        env:
+          VITE_APP_NAME: ${{ github.repository == 'sfedu-pi17-dev/sfedu-pi17-dev.github.io' && 'Расписание DEV' || '' }}
       - name: Upload dist as Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

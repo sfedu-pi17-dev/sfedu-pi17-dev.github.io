@@ -8,9 +8,25 @@ import { defineConfig } from 'vitest/config';
 // https://vite.dev/config/
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+function appNamePlugin() {
+  return {
+    name: 'app-name',
+    transformIndexHtml(html: string) {
+      const appName = process.env.VITE_APP_NAME?.trim();
+      if (!appName) return html;
+      return html
+        .replace('<title>schedule</title>', `<title>${appName}</title>`)
+        .replace(/(<meta name="apple-mobile-web-app-title" content=")[^"]*(")/, `$1${appName}$2`)
+        .replaceAll('/manifest-light.webmanifest', '/manifest-dev-light.webmanifest')
+        .replaceAll('/manifest-dark.webmanifest', '/manifest-dev-dark.webmanifest');
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
+    appNamePlugin(),
     VitePWA({
       // SW сам обновляет прекэш при новом деплое и перезагружает страницу один раз.
       // skipWaiting / clientsClaim ставит сам плагин — вручную не добавляем.

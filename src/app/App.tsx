@@ -31,6 +31,8 @@ import {
   saveRecordsEnabled,
 } from '@/pkg/storage';
 
+const APP_NAME = import.meta.env.VITE_APP_NAME?.trim() || 'Расписание';
+
 export default function App() {
   const isOnline = useIsOnline();
   const { isRefreshing } = useScheduleStatus();
@@ -115,7 +117,7 @@ export default function App() {
         <AppShell.Header className="appHeader">
           <Group justify="space-between" h="100%" px="md">
             <Group gap="xs">
-              {isConnecting ? <ConnectingText /> : <Title order={3}>Расписание</Title>}
+              {isConnecting ? <ConnectingText /> : <Title order={3}>{APP_NAME}</Title>}
             </Group>
             <SettingsMenu
               recordsEnabled={recordsEnabled}
