@@ -7,6 +7,7 @@
   --memory-series-prefs: #1baf7a;
   --memory-series-homework: #eda100;
   --memory-series-archive: #e87ba4;
+  --memory-series-other: #8d949e;
   --memory-track: var(--mantine-color-gray-3);
   display: flex;
   flex-direction: column;
@@ -100,33 +101,38 @@
   height: 184px;
 }
 
-.memoryRing {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background-color: var(--memory-track);
-  -webkit-mask: radial-gradient(circle closest-side, transparent 53%, #000 54%);
-  mask: radial-gradient(circle closest-side, transparent 53%, #000 54%);
-}
-
-.memoryRingInteractive {
+.memoryRingWrapInteractive {
   cursor: pointer;
 }
 
+.memoryRing {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.memoryRingTrack,
+.memoryRingArc {
+  fill: none;
+  stroke-width: 24;
+  pointer-events: none;
+}
+
+.memoryRingTrack {
+  stroke: var(--memory-track);
+}
+
 .memoryRingSelection {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
   opacity: 0;
   transform: scale(1);
   filter: brightness(1);
+  transform-box: view-box;
+  transform-origin: 50% 50%;
   transition:
     opacity var(--sfedu-motion-duration) var(--sfedu-motion-easing),
     transform var(--sfedu-motion-duration) var(--sfedu-motion-easing),
     filter var(--sfedu-motion-duration) var(--sfedu-motion-easing);
   will-change: opacity, transform;
-  -webkit-mask: radial-gradient(circle closest-side, transparent 53%, #000 54%);
-  mask: radial-gradient(circle closest-side, transparent 53%, #000 54%);
   pointer-events: none;
 }
 

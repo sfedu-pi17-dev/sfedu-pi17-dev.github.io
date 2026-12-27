@@ -102,6 +102,12 @@ export default function MemoryScreen({
 
   const busy = backup.busy || clearingId !== null || clearingDiscipline !== null || clearingAll;
 
+  const selectCategory = (id: MemoryCategoryId, moveToTop: boolean) => {
+    setSelection((current) => (current?.id === id ? null : { id, moveToTop }));
+    // Разворот может остаться только у выбранной категории; чужой закрываем.
+    setExpandedCategory((current) => (current === id ? current : null));
+  };
+
   const requestClear = (category: MemoryCategory) => {
     if (category.safe) {
       // После очистки разбивка устарела бы, поэтому разворот этой категории закрываем.
@@ -201,9 +207,7 @@ export default function MemoryScreen({
                   categories={categories}
                   total={total}
                   selectedId={selectedCategory}
-                  onSelect={(id) =>
-                    setSelection((current) => (current?.id === id ? null : { id, moveToTop: true }))
-                  }
+                  onSelect={(id) => selectCategory(id, true)}
                 />
               )}
               {!loading && (
@@ -241,13 +245,7 @@ export default function MemoryScreen({
                             disabled={busy}
                             expanded={expanded}
                             highlighted={category.id === selectedCategory}
-                            onSelect={() =>
-                              setSelection((current) =>
-                                current?.id === category.id
-                                  ? null
-                                  : { id: category.id, moveToTop: false },
-                              )
-                            }
+                            onSelect={() => selectCategory(category.id, false)}
                             onClear={() => requestClear(category)}
                             onOpen={
                               target
@@ -282,7 +280,7 @@ export default function MemoryScreen({
                 variant="default"
                 fullWidth
                 mt="sm"
-                mb={60}
+                mb="2xl"
                 radius="lg"
                 leftSection={<IconTrash size={20} />}
                 disabled={busy || loading || total === 0}
