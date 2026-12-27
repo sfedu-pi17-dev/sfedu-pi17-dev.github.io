@@ -1134,6 +1134,16 @@
   border-radius: 50%;
 }
 
+/* У маленьких кнопок шапки блик сверху складывался с рамкой и давал мыльный
+   ободок — оставляем чёткую границу ровно 1px. */
+.recordsEditorScreenContent .recordsScreenHeader .mantine-ActionIcon-root.glassSurface.glassSurface,
+.recordsDisciplineScreenContent
+  .recordsScreenHeader
+  .mantine-ActionIcon-root.glassSurface.glassSurface {
+  --glass-inset-shadow: 0 0 0 rgb(0 0 0 / 0);
+  border: 1px solid var(--glass-border-color);
+}
+
 .recordsScrolled .recordsScreenHeader .mantine-ActionIcon-root.glassSurface.glassSurface {
   --glass-shadow: 0 1px 6px rgb(0 0 0 / calc(0.1 * var(--records-scroll-progress, 1)));
   border-radius: 50%;
