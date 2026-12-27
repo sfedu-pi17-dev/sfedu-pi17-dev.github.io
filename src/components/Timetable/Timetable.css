@@ -527,9 +527,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.groupMenuBtn:hover {
-  background-color: var(--mantine-color-default-hover);
-  color: var(--mantine-color-text);
+@media (hover: hover) and (pointer: fine) {
+  .groupMenuBtn:hover {
+    background-color: var(--mantine-color-default-hover);
+    color: var(--mantine-color-text);
+  }
 }
 
 /* Пункты меню пары: длинное название дисциплины не переносится на вторую строку,

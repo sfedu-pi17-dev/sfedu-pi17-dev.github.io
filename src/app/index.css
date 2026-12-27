@@ -14,6 +14,12 @@
   outline: none !important;
 }
 
+/* Иконочные кнопки Mantine по умолчанию квадратные со скруглением 4px,
+   а по дизайн-системе это круги — как кнопки в шапках. */
+.mantine-ActionIcon-root.mantine-ActionIcon-root {
+  border-radius: 50%;
+}
+
 /* Mantine красит рамку поля в синий на фокусе — оставляем нейтральную */
 :root[data-mantine-color-scheme='light'] .m_6c018570.m_6c018570 {
   --input-bd-focus: var(--mantine-color-gray-4);

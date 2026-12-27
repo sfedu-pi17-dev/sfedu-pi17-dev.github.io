@@ -110,8 +110,10 @@ button.settingsRow {
   cursor: pointer;
 }
 
-button.settingsRow:hover:not(:disabled) {
-  background-color: var(--mantine-color-default-hover);
+@media (hover: hover) and (pointer: fine) {
+  button.settingsRow:hover:not(:disabled) {
+    background-color: var(--mantine-color-default-hover);
+  }
 }
 
 button.settingsRow:disabled {
